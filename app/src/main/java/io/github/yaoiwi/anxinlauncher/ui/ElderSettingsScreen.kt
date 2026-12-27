@@ -10,6 +10,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -649,8 +650,6 @@ fun ElderSettingsScreen(
     val settingsScroll = rememberScrollState()
     LaunchedEffect(selectedSettingsTab) { settingsScroll.scrollTo(0) }
 
-    // v0.15.40：液态玻璃导航采样宿主（参考 VpnAutoSwitch 实现），玻璃下方实时折射滚动内容
-    SettingsGlassBlurHost(backgroundColor = SettingsBg) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -658,8 +657,7 @@ fun ElderSettingsScreen(
     ) {
     Column(
         modifier = Modifier
-            .fillMaxSize()
-            .settingsGlassSource(LocalSettingsGlassBackdrop.current),
+            .fillMaxSize(),
     ) {
         // 固定头部：标题与搜索框在所有 Tab 下常驻（v0.15.40 去掉简介文字）
         Column(
@@ -1465,7 +1463,12 @@ fun ElderSettingsScreen(
                                                             .weight(1f)
                                                             .height(48.dp)
                                                             .clip(RoundedCornerShape(14.dp))
-                                                            .background(if (selected) SettingsAccentFill else SettingsSegmentOff)
+                                                            .background(if (selected) SettingsHintBg else SettingsSegmentOff)
+                                        .border(
+                                            width = if (selected) 1.5.dp else 0.dp,
+                                            color = if (selected) SettingsAccent else Color.Transparent,
+                                            shape = RoundedCornerShape(14.dp),
+                                        )
                                                             .clickable {
                                                                 prefs.fontTier = tier
                                                                 fontTier = tier
@@ -1477,7 +1480,7 @@ fun ElderSettingsScreen(
                                                             text = if (selected) "${ElderFontTier.label(tier)} ✓" else ElderFontTier.label(tier),
                                                             fontSize = 16.sp,
                                                             fontWeight = FontWeight.SemiBold,
-                                                            color = if (selected) SettingsOnAccent else SettingsInk,
+                                                            color = if (selected) SettingsAccent else SettingsInk,
                                                         )
                                                     }
                                                 }
@@ -1512,7 +1515,12 @@ fun ElderSettingsScreen(
                                         .weight(1f)
                                         .height(48.dp)
                                         .clip(RoundedCornerShape(14.dp))
-                                        .background(if (selected) SettingsAccentFill else SettingsSegmentOff)
+                                        .background(if (selected) SettingsHintBg else SettingsSegmentOff)
+                                        .border(
+                                            width = if (selected) 1.5.dp else 0.dp,
+                                            color = if (selected) SettingsAccent else Color.Transparent,
+                                            shape = RoundedCornerShape(14.dp),
+                                        )
                                         .clickable(enabled = !selected) { onDarkModeChange(mode) },
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -1520,7 +1528,7 @@ fun ElderSettingsScreen(
                                         text = if (selected) "$label ✓" else label,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = if (selected) SettingsOnAccent else SettingsInk,
+                                        color = if (selected) SettingsAccent else SettingsInk,
                                         maxLines = 1,
                                     )
                                 }
@@ -1557,7 +1565,12 @@ fun ElderSettingsScreen(
                                         .weight(1f)
                                         .height(48.dp)
                                         .clip(RoundedCornerShape(14.dp))
-                                        .background(if (selected) SettingsAccentFill else SettingsSegmentOff)
+                                        .background(if (selected) SettingsHintBg else SettingsSegmentOff)
+                                        .border(
+                                            width = if (selected) 1.5.dp else 0.dp,
+                                            color = if (selected) SettingsAccent else Color.Transparent,
+                                            shape = RoundedCornerShape(14.dp),
+                                        )
                                         .clickable {
                                             prefs.homeStyle = style
                                             homeStyle = style
@@ -1569,7 +1582,7 @@ fun ElderSettingsScreen(
                                         text = if (selected) "$label ✓" else label,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = if (selected) SettingsOnAccent else SettingsInk,
+                                        color = if (selected) SettingsAccent else SettingsInk,
                                         maxLines = 1,
                                     )
                                 }
@@ -1595,7 +1608,12 @@ fun ElderSettingsScreen(
                                         .weight(1f)
                                         .height(48.dp)
                                         .clip(RoundedCornerShape(14.dp))
-                                        .background(if (selected) SettingsAccentFill else SettingsSegmentOff)
+                                        .background(if (selected) SettingsHintBg else SettingsSegmentOff)
+                                        .border(
+                                            width = if (selected) 1.5.dp else 0.dp,
+                                            color = if (selected) SettingsAccent else Color.Transparent,
+                                            shape = RoundedCornerShape(14.dp),
+                                        )
                                         .clickable {
                                             prefs.tileSizeMode = modeVal
                                             tileSizeMode = prefs.tileSizeMode
@@ -1607,7 +1625,7 @@ fun ElderSettingsScreen(
                                         text = if (selected) "$modeName ✓" else modeName,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = if (selected) SettingsOnAccent else SettingsInk,
+                                        color = if (selected) SettingsAccent else SettingsInk,
                                         maxLines = 1,
                                     )
                                 }
@@ -1779,23 +1797,22 @@ fun ElderSettingsScreen(
         }
     }
 
-        // v0.15.40：悬浮液态玻璃底部导航栏（叠在内容之上，Miuix 官方图标 + 点击震动反馈）；搜索时隐藏
+        // v0.15.42：纯色圆角胶囊底部导航栏（Miuix 官方图标 + 大间距 + 点击震动反馈）；搜索时隐藏
         if (ElderSettingsTabs.showBottomBar(search.active)) {
             val permissionsMissing = permissionStatus.values.count { it } < permissionItems.size
-            ElderSettingsLiquidGlassBar(
+            ElderSettingsSolidBottomBar(
                 selectedTabIndex = { selectedSettingsTab },
                 onTabSelected = { selectedSettingsTab = it },
                 items = listOf(
-                    SettingsGlassNavItem(MiuixIcons.Home, ElderSettingsTabs.label(ElderSettingsTabs.COMMON), badge = permissionsMissing),
-                    SettingsGlassNavItem(MiuixIcons.GridView, ElderSettingsTabs.label(ElderSettingsTabs.LOOK)),
-                    SettingsGlassNavItem(MiuixIcons.Alarm, ElderSettingsTabs.label(ElderSettingsTabs.REMIND)),
-                    SettingsGlassNavItem(MiuixIcons.Phone, ElderSettingsTabs.label(ElderSettingsTabs.CALL)),
-                    SettingsGlassNavItem(MiuixIcons.MoreCircle, ElderSettingsTabs.label(ElderSettingsTabs.MORE)),
+                    SettingsBottomNavItem(MiuixIcons.Home, ElderSettingsTabs.label(ElderSettingsTabs.COMMON), badge = permissionsMissing),
+                    SettingsBottomNavItem(MiuixIcons.GridView, ElderSettingsTabs.label(ElderSettingsTabs.LOOK)),
+                    SettingsBottomNavItem(MiuixIcons.Alarm, ElderSettingsTabs.label(ElderSettingsTabs.REMIND)),
+                    SettingsBottomNavItem(MiuixIcons.Phone, ElderSettingsTabs.label(ElderSettingsTabs.CALL)),
+                    SettingsBottomNavItem(MiuixIcons.MoreCircle, ElderSettingsTabs.label(ElderSettingsTabs.MORE)),
                 ),
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
-    }
     }
     // v0.13.0：备份口令加密导出 / 加密信封导入
     if (showExportDialog) {

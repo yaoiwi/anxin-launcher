@@ -9,10 +9,6 @@
       天气功能不读取定位（原有 ACCESS_COARSE_LOCATION 仅供 SOS 紧急求助），CALL_PHONE 仅用于可选的一键直拨。
       v0.15.0：新增 INTERNET 仅用于子女手动开启天气后请求免 Key 的 Open-Meteo 公共天气接口，不上传个人数据。
     -->
-    <!-- v0.15.40：miuix-blur 声明 minSdk 33；仅用于子女设置液态玻璃底栏，代码已用 isRuntimeShaderSupported()
-         把关，Android 13 以下自动回退普通悬浮栏，应用自身 minSdk 仍保持 26 -->
-    <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur" />
-
     <queries>
         <!-- 磁贴可选应用：有启动入口的应用 -->
         <intent>

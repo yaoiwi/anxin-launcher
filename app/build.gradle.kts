@@ -12,8 +12,8 @@ fun signingValue(env: String, prop: String): String? =
 
 // 安心桌面 / AnxinLauncher（长辈桌面）独立源码工程 0.14.2
 // 包名 io.github.yaoiwi.anxinlauncher，无 root / 无 Xposed；仅手动开启可选天气时联网
-val appVersionCode = 84
-val appVersionName = "0.15.40"
+val appVersionCode = 88
+val appVersionName = "0.15.44"
 
 val storePath = signingValue("KEYSTORE_FILE", "storeFile")
 val storePwd = signingValue("KEYSTORE_PASSWORD", "storePassword")
@@ -90,8 +90,7 @@ tasks.matching { it.name.startsWith("check") && it.name.endsWith("AarMetadata") 
 dependencies {
     // Miuix（HyperOS 风格组件库）+ Compose；桌面版只用基础 UI，无 Xposed / Shizuku
     implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.4")
-    // v0.15.40：子女设置底部液态玻璃导航栏（折射模糊）与 Miuix 官方图标库
-    implementation("top.yukonga.miuix.kmp:miuix-blur-android:0.9.4")
+    // Miuix 官方图标库（子女设置底部导航栏使用；v0.15.42 已移除液态玻璃 miuix-blur 依赖）
     implementation("top.yukonga.miuix.kmp:miuix-icons-android:0.9.4")
     implementation("org.jetbrains.compose.runtime:runtime-android:1.12.0")
     implementation("org.jetbrains.compose.foundation:foundation-android:1.12.0")
