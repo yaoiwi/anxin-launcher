@@ -95,7 +95,7 @@ class ElderV158LogicTest {
 
     @Test
     fun nonWindowsThemes_stillUseOriginalSkinFunction() {
-        // 普通应用未手动改色时，原 elderTileSkin 逻辑仍是石板灰（大字单列不受影响）；
+        // 普通应用未手动改色时，原 elderTileSkin 逻辑仍是石板灰（大图标主题不受影响）；
         // startTileSkin 是 Windows 专用入口，纯数据表只供它读取。
         assertNull(ElderAppTileIcons.specFor(ElderGuard.ACTION_CAMERA))
         assertNull(ElderAppTileIcons.specFor(ElderGuard.ACTION_FAMILY))

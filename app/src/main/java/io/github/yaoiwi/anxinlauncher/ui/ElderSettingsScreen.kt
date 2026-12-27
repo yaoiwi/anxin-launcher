@@ -1504,7 +1504,7 @@ fun ElderSettingsScreen(
                         Text("磁贴主题", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = SettingsInk)
                         Spacer(Modifier.height(3.dp))
                         Text(
-                            "当前：${ElderHomeStyle.label(homeStyle)}。Windows 开始屏幕：顶部固定大时钟 + 纯平色块动态磁贴，底部名称常驻；简约卡片：白底圆角一行一张；大字单列：整行一块超大磁贴。长按卡片可换颜色、调单卡大小。",
+                            "当前：${ElderHomeStyle.label(homeStyle)}。Windows 开始屏幕：顶部固定大时钟 + 纯平色块动态磁贴，底部名称常驻；简约卡片：白底圆角一行一张；大图标：深色底 + 2×3 彩色圆角大块图标，标签常驻块下方。长按卡片可换颜色、改名字。",
                             fontSize = 13.sp, lineHeight = 19.sp, color = SettingsSubInk,
                         )
                         Spacer(Modifier.height(10.dp))
@@ -1515,7 +1515,7 @@ fun ElderSettingsScreen(
                             listOf(
                                 ElderHomeStyle.CLASSIC to "简约卡片",
                                 ElderHomeStyle.WINDOWS to "Windows 磁贴",
-                                ElderHomeStyle.SINGLE to "大字单列",
+                                ElderHomeStyle.BIG_ICON to "大图标",
                             ).forEach { (style, label) ->
                                 val selected = style == ElderHomeStyle.clamp(homeStyle)
                                 Box(

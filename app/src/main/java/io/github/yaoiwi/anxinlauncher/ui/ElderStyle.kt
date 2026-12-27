@@ -174,30 +174,25 @@ internal fun elderAvatarColor(name: String): Color =
     ElderAvatarColors[(name.hashCode() and 0x7fffffff) % ElderAvatarColors.size]
 
 /**
- * v0.4.3 / v0.5.0 首页磁贴主题档位：
+ * 首页磁贴主题档位（三套）：
  *  0 = 简约卡片（白底圆角、一行一张，v0.4.1 及之前的样式）
  *  1 = Windows 磁贴（纯平色块、直角、大小混排、动态信息，v0.4.2 引入）
- *  2 = 大字单列（v0.5.0：整行一块超大磁贴，字最大、最好点）
+ *  2 = 大图标（v0.15.36：深色底 + 2×3 圆角渐变大块 + 白色实心图标，标签在块下方）
+ *
+ * v0.15.36 起移除原 2 号「大字单列」主题；设置里存过的 2 直接按「大图标」生效，无需迁移。
  */
 internal object ElderHomeStyle {
     const val CLASSIC = 0
     const val WINDOWS = 1
-    const val SINGLE = 2
+    const val BIG_ICON = 2
 
-    fun clamp(value: Int): Int = value.coerceIn(CLASSIC, SINGLE)
+    fun clamp(value: Int): Int = value.coerceIn(CLASSIC, BIG_ICON)
 
     fun label(value: Int): String = when (clamp(value)) {
         CLASSIC -> "简约卡片"
         WINDOWS -> "Windows 开始屏幕"
-        else -> "大字单列"
+        else -> "大图标"
     }
-}
-
-/** 「大字单列」主题的整行磁贴高度（比两列方块更高，字更大） */
-internal fun tileSingleHeightDp(tier: Int): Dp = when (ElderFontTier.clamp(tier)) {
-    ElderFontTier.LARGE -> 162.dp
-    ElderFontTier.XLARGE -> 178.dp
-    else -> 146.dp
 }
 
 /** 简约卡片主题的卡片高度（恢复 v0.4.1 尺寸，横向一行一张） */

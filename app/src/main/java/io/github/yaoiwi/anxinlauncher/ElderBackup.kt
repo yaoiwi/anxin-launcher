@@ -35,7 +35,7 @@ object ElderBackup {
         val darkModeMode: String = ElderGuard.DARK_MODE_SYSTEM,
         val directDial: Boolean = false,
         val wxAutoAnswer: Boolean = false,
-        /** v0.4.3：磁贴主题 0 简约卡片 / 1 Windows 磁贴 / 2 大字单列；旧备份缺字段回落 Windows 磁贴 */
+        /** 磁贴主题 0 简约卡片 / 1 Windows 磁贴 / 2 大图标（v0.15.36 起 2 由原大字单列改为大图标）；旧备份缺字段回落 Windows 磁贴 */
         val homeStyle: Int = ElderGuard.DEFAULT_HOME_STYLE,
         /** v0.5.0：SOS 自动短信开关（权限需在新设备上重新授予） */
         val sosAutoSms: Boolean = false,

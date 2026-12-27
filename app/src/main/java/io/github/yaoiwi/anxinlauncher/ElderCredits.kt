@@ -19,6 +19,12 @@ object ElderCredits {
     /** v0.7.8：直接使用的开源库与构建 / 测试工具 */
     val libraries: List<ElderCredit> = listOf(
         ElderCredit(
+            name = "Phosphor Icons（大图标主题图标）",
+            license = "MIT",
+            url = "https://phosphoricons.com/",
+            note = "「大图标」主题的 22 个白色实心图形（Fill 字重）：电话、家人、扫码、付款码等内置动作图标",
+        ),
+        ElderCredit(
             name = "Open-Meteo（天气数据）",
             license = "CC BY 4.0（非商业免费）",
             url = "https://open-meteo.com/",

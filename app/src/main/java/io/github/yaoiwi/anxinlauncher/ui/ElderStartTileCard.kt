@@ -397,7 +397,7 @@ private fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier =
 
 /**
  * v0.15.3：可复用的顶部天气块——纯展示（不带任何 clickable、不播报），高温暖红/低温深蓝/雨雪雨蓝。
- * Windows 开始屏幕与「简约卡片 / 大字单列」主题共用。
+ * Windows 开始屏幕与「简约卡片」主题共用；「大图标」主题传 darkBg = true。
  */
 @Composable
 internal fun WeatherInlineBlock(
@@ -409,12 +409,14 @@ internal fun WeatherInlineBlock(
     compactText: Boolean = false,
     hideRange: Boolean = false,
     endPaddingDp: Float = 4f,
+    darkBg: Boolean = false,
 ) {
     if (weather == null) return
+    // v0.15.36：大图标主题用固定深色底，高温红 / 低温蓝换成更亮的色阶保证对比度
     val weatherColor = when (ElderWeatherLogic.tempEmphasis(weather)) {
-        ElderWeatherLogic.TempEmphasis.HOT -> Color(0xFFC62828)
-        ElderWeatherLogic.TempEmphasis.COLD -> Color(0xFF1565C0)
-        ElderWeatherLogic.TempEmphasis.PRECIP -> Color(0xFF0277BD)
+        ElderWeatherLogic.TempEmphasis.HOT -> if (darkBg) Color(0xFFFF8A80) else Color(0xFFC62828)
+        ElderWeatherLogic.TempEmphasis.COLD -> if (darkBg) Color(0xFF90CAF9) else Color(0xFF1565C0)
+        ElderWeatherLogic.TempEmphasis.PRECIP -> if (darkBg) Color(0xFF81D4FA) else Color(0xFF0277BD)
         ElderWeatherLogic.TempEmphasis.NONE -> ElderInk
     }
     Column(
@@ -439,7 +441,7 @@ internal fun WeatherInlineBlock(
                 fontSize = rangeSp.sp,
                 lineHeight = (rangeSp * 1.3f).sp,
                 fontWeight = FontWeight.Medium,
-                color = ElderSubInk,
+                color = if (darkBg) Color(0xB3FFFFFF) else ElderSubInk,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,

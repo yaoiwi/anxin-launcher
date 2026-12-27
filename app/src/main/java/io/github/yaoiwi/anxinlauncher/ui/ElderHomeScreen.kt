@@ -63,6 +63,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -85,6 +86,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.yaoiwi.anxinlauncher.ElderBackupHint
 import io.github.yaoiwi.anxinlauncher.ElderBattery
+import io.github.yaoiwi.anxinlauncher.ElderBigTileLogic
 import io.github.yaoiwi.anxinlauncher.ElderBatteryWatch
 import io.github.yaoiwi.anxinlauncher.ElderBrightness
 import io.github.yaoiwi.anxinlauncher.ElderCallTab
@@ -392,8 +394,15 @@ fun ElderHomeScreen(
         Toast.makeText(context, "已经是桌面了", Toast.LENGTH_SHORT).show()
     }
 
-    ElderTheme(dark = darkMode) {
-        Box(modifier = Modifier.fillMaxSize().background(ElderBg)) {
+    // v0.15.36：大图标主题固定深色底，临时按深色语义色板渲染（状态栏 / 弹窗 / 二级页同步深色）
+    val bigIconTheme = ElderHomeStyle.clamp(homeStyle) == ElderHomeStyle.BIG_ICON
+    ElderTheme(dark = darkMode || bigIconTheme) {
+        val rootModifier = if (bigIconTheme) {
+            Modifier.fillMaxSize().background(Brush.verticalGradient(ElderBigIconColors.screenGradient))
+        } else {
+            Modifier.fillMaxSize().background(ElderBg)
+        }
+        Box(modifier = rootModifier) {
             Box(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
                 when (overlay) {
                     HomeOverlay.FAMILY -> FamilyOverlay(
@@ -788,10 +797,10 @@ private fun HomeContent(
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    // v0.4.3 / v0.5.0 三套磁贴主题：Windows 磁贴 / 简约卡片 / 大字单列
+    // 三套磁贴主题：Windows 磁贴 / 简约卡片 / 大图标（v0.15.36 替换原大字单列）
     val style = ElderHomeStyle.clamp(homeStyle)
     val wpStyle = style == ElderHomeStyle.WINDOWS
-    val singleStyle = style == ElderHomeStyle.SINGLE
+    val bigIconStyle = style == ElderHomeStyle.BIG_ICON
     LaunchedEffect(style) {
         while (true) {
             now = System.currentTimeMillis()
@@ -1134,6 +1143,21 @@ private fun HomeContent(
                     nowMillis = now,
                     fontTier = fontTier,
                     weather = weatherReading,
+                    onOpenSettings = {
+                        onRefreshTiles()
+                        context.startActivity(Intent(context, ElderSettingsActivity::class.java))
+                    },
+                )
+            } else if (bigIconStyle) {
+                BigIconClockHeader(
+                    nowMillis = now,
+                    fontTier = fontTier,
+                    weather = weatherReading,
+                    nextMedLine = nextMedLine,
+                    nextReminderLine = nextReminderLine,
+                    missedCount = missedCount,
+                    onSpeakTime = { speakTime(context, now) },
+                    onOpenMissed = { onOpenMissed() },
                     onOpenSettings = {
                         onRefreshTiles()
                         context.startActivity(Intent(context, ElderSettingsActivity::class.java))
@@ -1502,10 +1526,49 @@ private fun HomeContent(
                     )
                 }
             }
+        } else if (bigIconStyle) {
+            // v0.15.36 大图标主题：固定 2 列正方形圆角大块，标签常驻块下方
+            val gridItems = remember(tiles) { ElderStartScreenLogic.ensureFamilyTile(tiles) }
+            BoxWithConstraints(modifier = Modifier.weight(1f, fill = true).fillMaxWidth()) {
+                val containerW = maxWidth.value
+                val tileWDp = ElderBigTileLogic.tileWidthDp(containerW)
+                val rowCount = ElderBigTileLogic.rows(gridItems.size)
+                val rowBounds = remember(tileWDp, fontTier, rowCount) {
+                    ElderBigTileLogic.rowBounds(tileWDp, fontTier, rowCount)
+                }
+                val gridTargetH = ElderStartScreenLogic.peekViewportHeightDp(maxHeight.value, rowBounds)
+                val gridState = rememberLazyGridState()
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(ElderBigTileLogic.GRID_COLUMNS),
+                    state = gridState,
+                    modifier = Modifier.fillMaxWidth().height(gridTargetH.dp),
+                    verticalArrangement = Arrangement.spacedBy(ElderBigTileLogic.ROW_GAP_DP.dp),
+                    horizontalArrangement = Arrangement.spacedBy(ElderBigTileLogic.GRID_GAP_DP.dp),
+                ) {
+                    itemsIndexed(gridItems, key = { _, key -> key }) { _, rawKey ->
+                        val isFallback = rawKey == ElderStartScreenLogic.FALLBACK_FAMILY_KEY
+                        val key = if (isFallback) ElderGuard.ACTION_FAMILY else rawKey
+                        BigIconTile(
+                            tileKey = key,
+                            label = elderCardLabel(context, key, tileLabels),
+                            avatar = if (isFallback) null else tileAvatarContact(key, familyList),
+                            gradient = ElderBigTileLogic.gradientFor(key, tileColors[key]),
+                            glyphPath = ElderBigTileLogic.glyphPath(key),
+                            tileSize = tileWDp.dp,
+                            fontTier = fontTier,
+                            badgeCount = if (isFallback) 0 else ElderStartScreenLogic.badgeCount(
+                                key, missedCount, missedItems.size,
+                            ),
+                            onClick = { if (isFallback) onOpenFamily() else handleTile(key) },
+                            onLongClick = { if (isFallback) onOpenFamily() else onEditCard(key) },
+                        )
+                    }
+                }
+            }
         } else {
             BoxWithConstraints(modifier = Modifier.weight(1f, fill = true).fillMaxWidth()) {
-                val gridCols = if (singleStyle) 1 else 2
-                val cardRowHDp = (if (singleStyle) tileSingleHeightDp(fontTier) else tileClassicHeightDp(fontTier)).value
+                val gridCols = 2
+                val cardRowHDp = tileClassicHeightDp(fontTier).value
                 // v0.15.6：所有主题底部都不再放「家人」大按钮；若家人磁贴被删则网格末尾兜底补一张
                 val gridItems = remember(tiles) { ElderStartScreenLogic.ensureFamilyTile(tiles) }
                 val rowCount = (gridItems.size + gridCols - 1) / gridCols
@@ -1528,30 +1591,15 @@ private fun HomeContent(
                         val isFallback = rawKey == ElderStartScreenLogic.FALLBACK_FAMILY_KEY
                         val key = if (isFallback) ElderGuard.ACTION_FAMILY else rawKey
                         val sub = tileSubInfo(key, familyList, infoCardName, missedCount)
-                        if (singleStyle) {
-                            ElderTileCard(
-                                tileKey = key,
-                                label = elderCardLabel(context, key, tileLabels),
-                                wide = false,
-                                single = true,
-                                colorOverride = tileColors[key],
-                                sub = sub,
-                                avatar = tileAvatarContact(key, familyList),
-                                fontTier = fontTier,
-                                onClick = { if (isFallback) onOpenFamily() else handleTile(key) },
-                                onLongClick = { if (isFallback) onOpenFamily() else onEditCard(key) },
-                            )
-                        } else {
-                            ElderTileCardClassic(
-                                tileKey = key,
-                                label = elderCardLabel(context, key, tileLabels),
-                                sub = sub,
-                                avatar = tileAvatarContact(key, familyList),
-                                fontTier = fontTier,
-                                onClick = { if (isFallback) onOpenFamily() else handleTile(key) },
-                                onLongClick = { if (isFallback) onOpenFamily() else onEditCard(key) },
-                            )
-                        }
+                        ElderTileCardClassic(
+                            tileKey = key,
+                            label = elderCardLabel(context, key, tileLabels),
+                            sub = sub,
+                            avatar = tileAvatarContact(key, familyList),
+                            fontTier = fontTier,
+                            onClick = { if (isFallback) onOpenFamily() else handleTile(key) },
+                            onLongClick = { if (isFallback) onOpenFamily() else onEditCard(key) },
+                        )
                     }
                 }
             }
