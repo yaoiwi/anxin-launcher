@@ -64,6 +64,14 @@ class ElderV1539LogicTest {
     }
 
     @Test
+    fun bottomSpacer_leavesRoomForFloatingGlassBar_onlyWhenVisible() {
+        assertTrue(ElderSettingsTabs.bottomSpacerDp(false) >= 100f)
+        assertEquals(ElderSettingsTabs.BOTTOM_CLEARANCE_DP, ElderSettingsTabs.bottomSpacerDp(false))
+        assertTrue(ElderSettingsTabs.bottomSpacerDp(true) < 24f)
+        assertEquals(ElderSettingsTabs.SEARCH_BOTTOM_SPACER_DP, ElderSettingsTabs.bottomSpacerDp(true))
+    }
+
+    @Test
     fun searchIntegration_matchesGroupTitlesInsideTabs() {
         // 在「更多」Tab 里搜索其它 Tab 的关键词，仍能命中对应分组（跨 Tab 搜索）
         val s = ElderSettingsSearch("夜间勿扰")

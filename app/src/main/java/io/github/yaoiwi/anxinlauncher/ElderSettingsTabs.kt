@@ -70,6 +70,13 @@ object ElderSettingsTabs {
     /** 搜索时隐藏底部导航栏（键盘弹起时让搜索结果占满高度），清空搜索恢复 */
     fun showBottomBar(searchActive: Boolean): Boolean = !searchActive
 
+    /** v0.15.40：悬浮液态玻璃底栏高度 + 外边距预留，让列表最后一项也能滚到玻璃上方 */
+    const val BOTTOM_CLEARANCE_DP: Float = 112f
+    const val SEARCH_BOTTOM_SPACER_DP: Float = 12f
+
+    fun bottomSpacerDp(searchActive: Boolean): Float =
+        if (searchActive) SEARCH_BOTTOM_SPACER_DP else BOTTOM_CLEARANCE_DP
+
     /** 「常用」Tab 右上角的权限未开全小红点 */
     fun showBadge(tab: Int, permissionsMissing: Boolean): Boolean =
         clamp(tab) == COMMON && permissionsMissing

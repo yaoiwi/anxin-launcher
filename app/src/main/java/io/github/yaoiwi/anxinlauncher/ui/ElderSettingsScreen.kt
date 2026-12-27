@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -68,6 +68,12 @@ import io.github.yaoiwi.anxinlauncher.ElderReminderAlarm
 import io.github.yaoiwi.anxinlauncher.ElderRemindersStore
 import io.github.yaoiwi.anxinlauncher.ElderRemoteSms
 import io.github.yaoiwi.anxinlauncher.ElderSettingsKeywords as K
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Alarm
+import top.yukonga.miuix.kmp.icon.extended.GridView
+import top.yukonga.miuix.kmp.icon.extended.Home
+import top.yukonga.miuix.kmp.icon.extended.MoreCircle
+import top.yukonga.miuix.kmp.icon.extended.Phone
 import io.github.yaoiwi.anxinlauncher.ElderSettingsTabs
 import io.github.yaoiwi.anxinlauncher.ElderSettingsSearch
 import io.github.yaoiwi.anxinlauncher.ElderSosSms
@@ -643,28 +649,30 @@ fun ElderSettingsScreen(
     val settingsScroll = rememberScrollState()
     LaunchedEffect(selectedSettingsTab) { settingsScroll.scrollTo(0) }
 
+    // v0.15.40：液态玻璃导航采样宿主（参考 VpnAutoSwitch 实现），玻璃下方实时折射滚动内容
+    SettingsGlassBlurHost(backgroundColor = SettingsBg) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SettingsBg),
+    ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(SettingsBg)
-            .safeDrawingPadding(),
+            .settingsGlassSource(LocalSettingsGlassBackdrop.current),
     ) {
-        // 固定头部：标题与搜索框在所有 Tab 下常驻，切 Tab 或下滑后都能直接搜索
+        // 固定头部：标题与搜索框在所有 Tab 下常驻（v0.15.40 去掉简介文字）
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .statusBarsPadding()
                 .padding(horizontal = 16.dp)
                 .padding(top = 14.dp),
         ) {
         Text("安心桌面 · 子女设置", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = SettingsInk)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "独立长辈桌面：无 root 可用，不联网；「打电话」内置联系人列表（授权读取）与拨号键盘，一键直拨需手动开启并授权。",
-            fontSize = 14.sp, color = SettingsSubInk,
-        )
 
         // v0.13.0：设置页搜索框（输入即过滤下方设置分组，清空恢复全部）
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
         TextField(
             value = settingsQuery,
             onValueChange = { settingsQuery = it },
@@ -1767,17 +1775,27 @@ fun ElderSettingsScreen(
             fontSize = 12.sp, color = SettingsSubInk,
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(ElderSettingsTabs.bottomSpacerDp(search.active).dp))
         }
+    }
 
-        // v0.15.39：底部导航栏（Miuix NavigationBar）；搜索时隐藏让结果占满屏幕
+        // v0.15.40：悬浮液态玻璃底部导航栏（叠在内容之上，Miuix 官方图标 + 点击震动反馈）；搜索时隐藏
         if (ElderSettingsTabs.showBottomBar(search.active)) {
-            ElderSettingsBottomBar(
-                selectedTab = selectedSettingsTab,
-                permissionsMissing = permissionStatus.values.count { it } < permissionItems.size,
-                onSelect = { selectedSettingsTab = it },
+            val permissionsMissing = permissionStatus.values.count { it } < permissionItems.size
+            ElderSettingsLiquidGlassBar(
+                selectedTabIndex = { selectedSettingsTab },
+                onTabSelected = { selectedSettingsTab = it },
+                items = listOf(
+                    SettingsGlassNavItem(MiuixIcons.Home, ElderSettingsTabs.label(ElderSettingsTabs.COMMON), badge = permissionsMissing),
+                    SettingsGlassNavItem(MiuixIcons.GridView, ElderSettingsTabs.label(ElderSettingsTabs.LOOK)),
+                    SettingsGlassNavItem(MiuixIcons.Alarm, ElderSettingsTabs.label(ElderSettingsTabs.REMIND)),
+                    SettingsGlassNavItem(MiuixIcons.Phone, ElderSettingsTabs.label(ElderSettingsTabs.CALL)),
+                    SettingsGlassNavItem(MiuixIcons.MoreCircle, ElderSettingsTabs.label(ElderSettingsTabs.MORE)),
+                ),
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
+    }
     }
     // v0.13.0：备份口令加密导出 / 加密信封导入
     if (showExportDialog) {

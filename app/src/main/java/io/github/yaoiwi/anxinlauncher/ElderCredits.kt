@@ -34,7 +34,7 @@ object ElderCredits {
             name = "Miuix",
             license = "Apache-2.0",
             url = "https://github.com/compose-miuix-ui/miuix",
-            note = "界面组件库：卡片、弹窗、按钮与主题样式（top.yukonga.miuix.kmp，0.9.4）",
+            note = "界面组件库：卡片、弹窗、按钮、官方图标（miuix-icons）与液态玻璃模糊折射（miuix-blur），版本 0.9.4",
         ),
         ElderCredit(
             name = "Jetpack Compose / Compose Multiplatform",
@@ -82,6 +82,12 @@ object ElderCredits {
 
     /** 设计、思路与社区方案上参考过的开源项目 */
     val references: List<ElderCredit> = listOf(
+        ElderCredit(
+            name = "VpnAutoSwitch / HyperIsland（液态玻璃底栏参考）",
+            license = "Apache-2.0",
+            url = "https://github.com/yaoiwi/VpnAutoSwitch",
+            note = "子女设置底部液态玻璃导航栏移植自 VpnAutoSwitch（其上游参考 HyperIsland 与 compose-miuix-ui 示例），含透镜折射与拖拽弹性动效",
+        ),
         ElderCredit(
             name = "奶奶的家 Grandma Home",
             license = "MIT",
