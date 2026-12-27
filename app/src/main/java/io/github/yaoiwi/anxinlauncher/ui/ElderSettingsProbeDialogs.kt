@@ -26,6 +26,8 @@ import io.github.yaoiwi.anxinlauncher.WeChatCallLauncher
 import io.github.yaoiwi.anxinlauncher.WxProbeOutcome
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.foundation.layout.widthIn
+import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 
 /**
  * v0.9.0：从 ElderSettingsScreen 拆出的公共部分——
@@ -40,7 +42,7 @@ internal fun WxProbeNotReadyDialog(
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            modifier = Modifier.fillMaxWidth(0.9f).clip(RoundedCornerShape(24.dp))
+            modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface).padding(20.dp),
         ) {
             Text(if (switchAlreadyOn) "微信通话助手正在连接" else "微信通话助手还没开启", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
@@ -67,7 +69,7 @@ internal fun WxProbeNotReadyDialog(
 internal fun WxProbeConfirmDialog(onDismiss: () -> Unit, onStart: () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            modifier = Modifier.fillMaxWidth(0.9f).clip(RoundedCornerShape(24.dp))
+            modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface).padding(20.dp),
         ) {
             Text("开始微信通话助手自检？", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
@@ -95,7 +97,7 @@ internal fun WxProbeResultDialog(
     val context = LocalContext.current
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            modifier = Modifier.fillMaxWidth(0.92f).clip(RoundedCornerShape(24.dp))
+            modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface).padding(20.dp),
         ) {
             Text("微信通话助手自检结果", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)

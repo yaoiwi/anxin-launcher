@@ -43,6 +43,7 @@ object ElderHourlyChime {
         val app = context.applicationContext
         val prefs = try { ElderPrefs(app) } catch (_: Throwable) { return }
         if (!prefs.hourlyChime) {
+            ElderLog.log(app, "CHIME", "整点报时开关关闭，取消闹钟")
             cancel(app)
             return
         }
@@ -54,9 +55,16 @@ object ElderHourlyChime {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         try {
-            val am = app.getSystemService(AlarmManager::class.java) ?: return
+            val am = app.getSystemService(AlarmManager::class.java)
+            if (am == null) {
+                ElderLog.log(app, "CHIME", "排程失败：AlarmManager 不可用")
+                return
+            }
             am.setAlarmClock(AlarmManager.AlarmClockInfo(fireAt, pi), pi)
-        } catch (_: Throwable) { /* 个别 ROM 限制闹钟时静默，下次开关或开机重排 */ }
+            ElderLog.log(app, "CHIME", "排程成功：下次整点=$fireAt")
+        } catch (e: Throwable) {
+            ElderLog.log(app, "CHIME", "排程失败：${e.javaClass.simpleName} ${e.message.orEmpty()}")
+        }
     }
 
     fun cancel(context: Context) {
@@ -81,6 +89,7 @@ class ElderHourlyChimeReceiver : BroadcastReceiver() {
         val prefs = try { ElderPrefs(app) } catch (_: Throwable) { return }
         if (!prefs.hourlyChime) return
         val now = System.currentTimeMillis()
+        ElderLog.log(app, "CHIME", "整点报时触发：$now")
         ElderHourlyChime.scheduleNext(app, now + 60_000L)
         try {
             val pending = goAsync()
@@ -96,6 +105,8 @@ class ElderHourlyChimeReceiver : BroadcastReceiver() {
                 try { wakeLock?.release() } catch (_: Throwable) {}
                 try { pending.finish() } catch (_: Throwable) {}
             }, 15_000L)
-        } catch (_: Throwable) {}
+        } catch (e: Throwable) {
+            ElderLog.log(app, "CHIME", "播报失败：${e.javaClass.simpleName} ${e.message.orEmpty()}")
+        }
     }
 }

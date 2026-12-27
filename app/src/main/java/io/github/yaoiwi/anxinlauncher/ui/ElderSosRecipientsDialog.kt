@@ -33,6 +33,8 @@ import io.github.yaoiwi.anxinlauncher.ElderSosSms
 import io.github.yaoiwi.anxinlauncher.FamilyContact
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.foundation.layout.widthIn
+import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 
 /**
  * v0.15.3：紧急求助自动短信「指定接收人」选择弹窗——最多勾选 3 位；
@@ -55,7 +57,7 @@ internal fun ElderSosRecipientsDialog(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             modifier = Modifier
-                .fillMaxWidth(0.92f)
+                .fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface)
                 .padding(20.dp),

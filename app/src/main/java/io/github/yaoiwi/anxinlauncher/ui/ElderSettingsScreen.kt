@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,12 +42,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import io.github.yaoiwi.anxinlauncher.BuildConfig
 import io.github.yaoiwi.anxinlauncher.ElderBackup
 import io.github.yaoiwi.anxinlauncher.ElderBackupHint
 import io.github.yaoiwi.anxinlauncher.ElderCredits
@@ -58,6 +60,7 @@ import io.github.yaoiwi.anxinlauncher.ElderHourlyChime
 import io.github.yaoiwi.anxinlauncher.ElderHomeActivity
 import io.github.yaoiwi.anxinlauncher.ElderInfoCardStore
 import io.github.yaoiwi.anxinlauncher.ElderKeepAlive
+import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 import io.github.yaoiwi.anxinlauncher.ElderMedsStore
 import io.github.yaoiwi.anxinlauncher.ElderMedAlarm
 import io.github.yaoiwi.anxinlauncher.ElderMissedCalls
@@ -90,6 +93,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.foundation.layout.widthIn
 
 // 设置页配色跟随 ElderTheme 的语义色板，深色模式下与长辈桌面保持同一套色阶。
 internal val SettingsBg: Color
@@ -650,6 +654,10 @@ fun ElderSettingsScreen(
     val settingsScroll = rememberScrollState()
     LaunchedEffect(selectedSettingsTab) { settingsScroll.scrollTo(0) }
 
+    // v0.15.45：平板横屏表单限宽居中，避免一行文字与开关相隔过远；手机保持全宽
+    val settingsWindowWidthDp = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.width.toDp()
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -657,7 +665,9 @@ fun ElderSettingsScreen(
     ) {
     Column(
         modifier = Modifier
-            .fillMaxSize(),
+            .fillMaxHeight()
+            .width(ElderTabletLayout.settingsContentWidthDp(settingsWindowWidthDp.value).dp)
+            .align(Alignment.TopCenter),
     ) {
         // 固定头部：标题与搜索框在所有 Tab 下常驻（v0.15.40 去掉简介文字）
         Column(
@@ -1784,15 +1794,9 @@ fun ElderSettingsScreen(
                                 )
                             }
                         }
-                        Spacer(Modifier.height(14.dp))
         }
         }
 
-        Text(
-            "安心桌面 v${BuildConfig.VERSION_NAME} · GPL-3.0 开源 · 纯本地运行，不联网、免通讯录权限",
-            fontSize = 12.sp, color = SettingsSubInk,
-            modifier = Modifier.fillMaxWidth(),
-        )
         Spacer(Modifier.height(ElderSettingsTabs.bottomSpacerDp(search.active).dp))
         }
     }
@@ -2120,7 +2124,7 @@ fun ElderSettingsScreen(
     pendingImport?.let { data ->
         Dialog(onDismissRequest = { pendingImport = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(
-                modifier = Modifier.fillMaxWidth(0.9f).clip(RoundedCornerShape(24.dp))
+                modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
                     .background(MiuixTheme.colorScheme.surface).padding(20.dp),
             ) {
                 Text("确认导入备份？", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)

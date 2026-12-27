@@ -36,6 +36,8 @@ import io.github.yaoiwi.anxinlauncher.ElderKeepAlive
 import io.github.yaoiwi.anxinlauncher.ElderPermissions
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.foundation.layout.widthIn
+import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 
 /** 单条权限说明 + 状态 + 单独允许按钮（首次向导与设置页「权限管理」共用） */
 @Composable
@@ -90,7 +92,7 @@ internal fun ElderPermissionGuideDialog(
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            modifier = Modifier.fillMaxWidth(0.92f).clip(RoundedCornerShape(24.dp))
+            modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface).padding(20.dp),
         ) {
             Text("权限管理", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
@@ -215,6 +217,49 @@ internal fun FullScreenReminderHint(modifier: Modifier = Modifier) {
             }
             Spacer(Modifier.width(8.dp))
             AppButton(text = "去开启", onClick = { ElderKeepAlive.openFullScreenIntentSettings(context) })
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+/** 通知总开关没开时提醒：吃药与日程到点都不会弹消息（弹窗打开与回到前台时刷新状态） */
+@Composable
+internal fun NotificationPermissionHint(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var notificationsOn by remember {
+        mutableStateOf(ElderKeepAlive.status(context).notificationsOn)
+    }
+    val lifecycleOwner = context as? LifecycleOwner
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                notificationsOn = ElderKeepAlive.status(context).notificationsOn
+            }
+        }
+        lifecycleOwner?.lifecycle?.addObserver(observer)
+        onDispose { lifecycleOwner?.lifecycle?.removeObserver(observer) }
+    }
+    if (!notificationsOn) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(MiuixTheme.colorScheme.surfaceVariant)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("通知权限还没开", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    "不开启的话，吃药和日程到点都不会弹消息。请允许本应用发送通知。",
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            AppButton(text = "去开启", onClick = { ElderKeepAlive.openAppDetails(context) })
         }
         Spacer(Modifier.height(8.dp))
     }

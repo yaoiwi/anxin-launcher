@@ -44,6 +44,8 @@ import io.github.yaoiwi.anxinlauncher.FamilyContact
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.foundation.layout.widthIn
+import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 
 /**
  * 一键导航回家（零权限）：用 geo: URI 调起任意地图 App 搜索家庭住址。
@@ -244,8 +246,8 @@ internal fun ElderInfoCardDialog(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             modifier = Modifier
-                .fillMaxWidth(0.94f)
-                .heightIn(max = 680.dp)
+                .fillMaxWidth(0.94f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp)
+                .heightIn(max = elderDialogMaxHeightDp(680f).dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface)
                 .padding(horizontal = 20.dp, vertical = 18.dp),

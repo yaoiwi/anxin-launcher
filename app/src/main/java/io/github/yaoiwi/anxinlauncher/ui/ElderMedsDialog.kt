@@ -45,11 +45,17 @@ import io.github.yaoiwi.anxinlauncher.ElderMedAlarm
 import io.github.yaoiwi.anxinlauncher.ElderMedPhotos
 import io.github.yaoiwi.anxinlauncher.ElderMeds
 import io.github.yaoiwi.anxinlauncher.ElderMedsStore
+import io.github.yaoiwi.anxinlauncher.ElderTestReminder
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Calendar
 import java.util.UUID
+import androidx.compose.foundation.layout.widthIn
+import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 
 /**
  * 吃药提醒管理弹窗（子女设置 → 吃药提醒，v0.4.1）：
@@ -70,11 +76,11 @@ internal fun ElderMedsDialog(
     var photoFile by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
 
-    // 通知权限（API 33+ 运行时申请）：加第一种药时请求一次
+    // 通知权限（API 33+ 运行时申请）：每次添加药都检查，避免拒绝一次后不再提示
     val notifyPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (!granted) toast(context, "没给通知权限，到点提醒可能不会弹出；可在系统设置里再开")
+        if (!granted) toast(context, "没给通知权限，到点不会弹消息；可点上方「去开启」或到系统设置里打开")
     }
     val photoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
@@ -94,7 +100,7 @@ internal fun ElderMedsDialog(
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            modifier = Modifier.fillMaxWidth(0.92f).heightIn(max = 660.dp)
+            modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).heightIn(max = elderDialogMaxHeightDp(660f).dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface)
                 .padding(horizontal = 20.dp, vertical = 18.dp),
@@ -106,7 +112,22 @@ internal fun ElderMedsDialog(
                 fontSize = 12.sp, lineHeight = 18.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
             Spacer(Modifier.height(8.dp))
+            NotificationPermissionHint()
             FullScreenReminderHint()
+            // v0.15.47：自检入口，当场验证通知 / 全屏 / 震动 / 语音播报链路，不写服药记录
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "不确定到点会不会弹？先发一条测试提醒试试",
+                    fontSize = 12.sp, lineHeight = 18.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                AppButton(text = "发一条测试提醒", onClick = {
+                    ElderTestReminder.send(context, ElderTestReminder.KIND_MED)
+                    toast(context, "测试提醒已发出，请在通知栏或锁屏查看")
+                })
+            }
             Spacer(Modifier.height(2.dp))
 
             LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
@@ -213,9 +234,23 @@ internal fun ElderMedsDialog(
                             note = note,
                             photoFile = photoFile,
                         )
-                        if (meds.isEmpty()) requestNotifyIfNeeded(context, notifyPermission)
+                        requestNotifyIfNeeded(context, notifyPermission)
                         persist(meds + med)
-                        toast(context, "已添加，每天 $t 提醒吃「${name.trim()}」")
+                        val nowMs = System.currentTimeMillis()
+                        val zone = ZoneId.systemDefault()
+                        val fireDate = Instant.ofEpochMilli(ElderMeds.nextFireAt(t, nowMs) ?: nowMs)
+                            .atZone(zone).toLocalDate()
+                        val startsTomorrow = fireDate > LocalDate.now(zone)
+                        val notifyOn = try {
+                            context.getSystemService(android.app.NotificationManager::class.java)
+                                ?.areNotificationsEnabled() ?: true
+                        } catch (_: Throwable) { true }
+                        val msg = if (startsTomorrow) {
+                            "已添加「${name.trim()}」，今天 $t 已过，从明天 $t 开始提醒"
+                        } else {
+                            "已添加，每天 $t 提醒吃「${name.trim()}」"
+                        }
+                        toast(context, msg + if (notifyOn) "" else "（通知权限未开，请点上方去开启）")
                         name = ""; time = "08:00"; note = ""; photoFile = ""
                     }
                 })

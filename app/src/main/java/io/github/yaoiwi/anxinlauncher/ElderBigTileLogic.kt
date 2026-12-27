@@ -131,12 +131,20 @@ object ElderBigTileLogic {
 
     // —— 网格几何（纯函数，单位 dp；与界面 LazyVerticalGrid 的排布保持一致） ——
 
-    /** 行数：固定 2 列 */
-    fun rows(count: Int): Int = if (count <= 0) 0 else (count + GRID_COLUMNS - 1) / GRID_COLUMNS
+    /** 行数：手机 2 列，平板上按传入列数动态计算 */
+    fun rows(count: Int, columns: Int = GRID_COLUMNS): Int {
+        val cols = columns.coerceAtLeast(1)
+        return if (count <= 0) 0 else (count + cols - 1) / cols
+    }
 
-    /** 正方形磁贴边长：容器宽减去中间一条缝后平分两列（异常值回落 60dp） */
-    fun tileWidthDp(containerWidthDp: Float, gapDp: Float = GRID_GAP_DP): Float {
-        val raw = (containerWidthDp - gapDp) / GRID_COLUMNS
+    /** 正方形磁贴边长：容器宽减去缝隙后按列数平分（异常值回落 60dp） */
+    fun tileWidthDp(
+        containerWidthDp: Float,
+        gapDp: Float = GRID_GAP_DP,
+        columns: Int = GRID_COLUMNS,
+    ): Float {
+        val cols = columns.coerceAtLeast(1)
+        val raw = (containerWidthDp - (cols - 1) * gapDp) / cols
         return if (raw.isFinite() && raw >= 40f) raw else 60f
     }
 

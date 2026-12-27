@@ -44,6 +44,8 @@ import io.github.yaoiwi.anxinlauncher.readPickedContact
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.foundation.layout.widthIn
+import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 
 /**
  * 子女设置 → 管理家人（最多 6 位）。
@@ -165,8 +167,8 @@ fun ElderFamilyDialog(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             modifier = Modifier
-                .fillMaxWidth(0.94f)
-                .heightIn(max = 700.dp)
+                .fillMaxWidth(0.94f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp)
+                .heightIn(max = elderDialogMaxHeightDp(700f).dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface)
                 .padding(horizontal = 20.dp, vertical = 18.dp),
@@ -338,7 +340,7 @@ fun ElderFamilyDialog(
     if (editing != null) {
         Dialog(onDismissRequest = { editingWx = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(
-                modifier = Modifier.fillMaxWidth(0.86f).clip(RoundedCornerShape(24.dp))
+                modifier = Modifier.fillMaxWidth(0.86f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
                     .background(MiuixTheme.colorScheme.surface).padding(20.dp),
             ) {
                 Text("设置「${editing.name}」的微信名", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)

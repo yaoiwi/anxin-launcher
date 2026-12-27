@@ -22,6 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -30,10 +32,13 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import io.github.yaoiwi.anxinlauncher.ElderReminder
 import io.github.yaoiwi.anxinlauncher.ElderReminders
+import io.github.yaoiwi.anxinlauncher.ElderTestReminder
 import io.github.yaoiwi.anxinlauncher.ReminderRepeat
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.foundation.layout.widthIn
+import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 
 /** 通用提醒（复诊 / 缴费 / 生日）管理弹窗 */
 @Composable
@@ -49,10 +54,11 @@ internal fun ElderRemindersDialog(
     var note by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf(ReminderRepeat.ONCE) }
     var err by remember { mutableStateOf("") }
+    val context = LocalContext.current
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            modifier = Modifier.fillMaxWidth(0.94f).heightIn(max = 680.dp)
+            modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).heightIn(max = elderDialogMaxHeightDp(680f).dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface)
                 .padding(horizontal = 20.dp, vertical = 18.dp),
@@ -64,7 +70,22 @@ internal fun ElderRemindersDialog(
                 fontSize = 12.sp, lineHeight = 18.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
             Spacer(Modifier.height(8.dp))
+            NotificationPermissionHint()
             FullScreenReminderHint()
+            // v0.15.47：与吃药提醒一致的自检入口
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "不确定到点会不会弹？先发一条测试提醒试试",
+                    fontSize = 12.sp, lineHeight = 18.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                AppButton(text = "发一条测试提醒", onClick = {
+                    ElderTestReminder.send(context, ElderTestReminder.KIND_REMINDER)
+                    Toast.makeText(context, "测试提醒已发出，请在通知栏或锁屏查看", Toast.LENGTH_SHORT).show()
+                })
+            }
             Spacer(Modifier.height(2.dp))
             LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
                 items(items, key = { it.id }) { r ->
@@ -225,7 +246,7 @@ internal fun ElderSetupWizardDialog(
     )
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            modifier = Modifier.fillMaxWidth(0.92f).clip(RoundedCornerShape(24.dp))
+            modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface).padding(22.dp),
         ) {
             Text(titles[step], fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
@@ -303,7 +324,7 @@ internal fun ElderVoiceEngineDialog(
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            modifier = Modifier.fillMaxWidth(0.92f).clip(RoundedCornerShape(24.dp))
+            modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface).padding(20.dp),
         ) {
             Text("语音引擎设置", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
@@ -350,7 +371,7 @@ internal fun ElderHelperGuideDialog(
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            modifier = Modifier.fillMaxWidth(0.92f).clip(RoundedCornerShape(24.dp))
+            modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface).padding(20.dp),
         ) {
             Text(title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
@@ -380,7 +401,7 @@ internal fun ElderSimPickDialog(
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            modifier = Modifier.fillMaxWidth(0.92f).clip(RoundedCornerShape(24.dp))
+            modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface).padding(20.dp),
         ) {
             Text("默认电话卡", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)

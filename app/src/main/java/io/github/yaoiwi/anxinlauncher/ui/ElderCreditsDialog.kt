@@ -34,6 +34,8 @@ import io.github.yaoiwi.anxinlauncher.ElderCredit
 import io.github.yaoiwi.anxinlauncher.ElderCredits
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.foundation.layout.widthIn
+import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 
 /** 开源致谢：点一项用系统浏览器打开项目仓库；打不开（无浏览器）时把地址显示出来 */
 internal fun openCreditLink(context: Context, url: String) {
@@ -54,8 +56,8 @@ internal fun ElderCreditsDialog(onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             modifier = Modifier
-                .fillMaxWidth(0.94f)
-                .heightIn(max = 700.dp)
+                .fillMaxWidth(0.94f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp)
+                .heightIn(max = elderDialogMaxHeightDp(700f).dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface)
                 .padding(horizontal = 18.dp, vertical = 16.dp),

@@ -35,29 +35,42 @@ object ElderMedAlarm {
     const val EXTRA_IDS = "med_ids"
     const val EXTRA_KEY = "follow_key"
     const val EXTRA_FOLLOW = "follow_up"
+    /** v0.15.47：测试提醒标记（走同一条通知/全屏/震动/播报链路，但不改真实服药记录） */
+    const val EXTRA_TEST = "test_reminder"
+    /** v0.15.47：排程时写入 PendingIntent 的计划触发时刻；深睡延迟触发时按计划时刻还原药名 */
+    const val EXTRA_PLANNED_AT = "planned_at"
 
     fun scheduleNext(context: Context, nowMillis: Long = System.currentTimeMillis()) {
         val app = context.applicationContext
         val meds = try { ElderMedsStore(app).load() } catch (_: Throwable) { emptyList() }
         if (meds.isEmpty()) {
+            ElderLog.log(app, "MED", "排程：无药单，取消闹钟")
             cancel(app)
             return
         }
         val fireAt = ElderMeds.soonestFireAt(meds.map { it.time }, nowMillis)
         if (fireAt == null) {
+            ElderLog.log(app, "MED", "排程：无合法服药时间，取消闹钟")
             cancel(app)
             return
         }
         val pi = PendingIntent.getBroadcast(
             app,
             REQUEST_CODE,
-            Intent(app, ElderMedAlarmReceiver::class.java),
+            Intent(app, ElderMedAlarmReceiver::class.java).putExtra(EXTRA_PLANNED_AT, fireAt),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         try {
-            val am = app.getSystemService(AlarmManager::class.java) ?: return
+            val am = app.getSystemService(AlarmManager::class.java)
+            if (am == null) {
+                ElderLog.log(app, "MED", "排程失败：AlarmManager 不可用")
+                return
+            }
             am.setAlarmClock(AlarmManager.AlarmClockInfo(fireAt, pi), pi)
-        } catch (_: Throwable) { /* 个别 ROM 限制闹钟时静默，等下次设置药品时重排 */ }
+            ElderLog.log(app, "MED", "排程成功：药单=${meds.size} 种，下次触发=$fireAt")
+        } catch (e: Throwable) {
+            ElderLog.log(app, "MED", "排程失败：${e.javaClass.simpleName} ${e.message.orEmpty()}")
+        }
     }
 
     fun cancel(context: Context) {
@@ -72,7 +85,10 @@ object ElderMedAlarm {
             )
             am.cancel(pi)
             cancelFollowUp(app)
-        } catch (_: Throwable) {}
+            ElderLog.log(app, "MED", "已取消吃药主闹钟与跟进闹钟")
+        } catch (e: Throwable) {
+            ElderLog.log(app, "MED", "取消闹钟失败：${e.javaClass.simpleName} ${e.message.orEmpty()}")
+        }
     }
 
     /** v0.9.0：排一个带药 id 的跟进闹钟（稍后再提醒 / 未确认重复响铃） */
@@ -93,10 +109,17 @@ object ElderMedAlarm {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         try {
-            val am = app.getSystemService(AlarmManager::class.java) ?: return
+            val am = app.getSystemService(AlarmManager::class.java)
+            if (am == null) {
+                ElderLog.log(app, "MED", "跟进排程失败：AlarmManager 不可用 key=$realKey")
+                return
+            }
             am.setAlarmClock(AlarmManager.AlarmClockInfo(atMs, pi), pi)
             try { ElderFollowStore(app).addActiveFollowKey(FOLLOW_TAG, realKey) } catch (_: Throwable) {}
-        } catch (_: Throwable) {}
+            ElderLog.log(app, "MED", "跟进排程：key=$realKey 药=$medIds 触发=$atMs")
+        } catch (e: Throwable) {
+            ElderLog.log(app, "MED", "跟进排程失败：key=$realKey ${e.javaClass.simpleName} ${e.message.orEmpty()}")
+        }
     }
 
     /**
@@ -183,6 +206,14 @@ class ElderMedAlarmReceiver : BroadcastReceiver() {
         val quietOn = prefs?.quietHours ?: true
         val morningAt = ElderQuietHours.deferToMorning(now, quietOn)
         val isFollow = intent.action == ElderMedAlarm.ACTION_FOLLOW
+        // v0.15.47：深睡/ROM 延迟触发时，用排程时写入的计划时刻还原这批药，
+        // 不再依赖「实际触发时刻 ±2 分钟」，避免晚到超过 2 分钟两头落空
+        val plannedAt = if (isFollow) 0L else intent.getLongExtra(ElderMedAlarm.EXTRA_PLANNED_AT, 0L)
+        ElderLog.init(app)
+        ElderLog.log(
+            app, "MED", "闹钟触发：follow=$isFollow 计划=$plannedAt 实际=$now 药单=${meds.size} " +
+                "重复=$repeatOn 勿扰=$quietOn 推迟到=$morningAt",
+        )
         if (isFollow) {
             val ids = intent.getStringArrayListExtra(ElderMedAlarm.EXTRA_IDS)?.toList().orEmpty()
             val key = intent.getStringExtra(ElderMedAlarm.EXTRA_KEY).orEmpty()
@@ -190,13 +221,16 @@ class ElderMedAlarmReceiver : BroadcastReceiver() {
             val pending = ElderFollowUp.pendingIds(ids, taken)
             val dueMeds = meds.filter { it.id in pending }
             if (pending.isEmpty() || dueMeds.isEmpty()) {
+                ElderLog.log(app, "MED", "跟进结束：已确认或药已删除 key=$key")
                 store.clear(key)
                 ElderMedAlarm.cancelFollowUp(app, key)
             } else if (morningAt > now) {
                 // v0.12.0 夜间勿扰：不响铃，推迟到早上 7:00（不计入重复次数）
+                ElderLog.log(app, "MED", "跟进落入夜间勿扰，推迟到 $morningAt key=$key")
                 ElderMedAlarm.scheduleFollowUp(app, pending, morningAt, key)
             } else {
                 val attempts = store.bump(key)
+                ElderLog.log(app, "MED", "跟进提醒：第 $attempts 次，药=${dueMeds.map { it.name }} key=$key")
                 notifyFullScreen(app, dueMeds.map { it.name }, pending, key, followUp = true)
                 if (repeatOn && ElderFollowUp.shouldRepeat(attempts)) {
                     ElderMedAlarm.scheduleFollowUp(app, pending, ElderFollowUp.nextFireAt(now), key)
@@ -205,7 +239,7 @@ class ElderMedAlarmReceiver : BroadcastReceiver() {
                 }
             }
         } else {
-            val due = dueMedNames(meds, now)
+            val due = dueMedNames(meds, if (plannedAt > 0L) plannedAt else now)
             if (due.isNotEmpty()) {
                 val dueMeds = meds.filter { it.name in due }
                 val ids = dueMeds.map { it.id }.distinct()
@@ -213,13 +247,17 @@ class ElderMedAlarmReceiver : BroadcastReceiver() {
                 store.start(key)
                 if (morningAt > now) {
                     // v0.12.0 夜间勿扰：夜里到点的药推迟到早上 7:00 提醒
+                    ElderLog.log(app, "MED", "到点落入夜间勿扰，推迟到 $morningAt 药=$due")
                     ElderMedAlarm.scheduleFollowUp(app, ids, morningAt, key)
                 } else {
+                    ElderLog.log(app, "MED", "到点发全屏通知：药=$due key=$key 延迟=${now - plannedAt}ms")
                     notifyFullScreen(app, due, ids, key, followUp = false)
                     if (repeatOn && ElderFollowUp.shouldRepeat(1)) {
                         ElderMedAlarm.scheduleFollowUp(app, ids, ElderFollowUp.nextFireAt(now), key)
                     }
                 }
+            } else {
+                ElderLog.log(app, "MED", "到点但没有匹配到药名（可能已删除或时间已改），不弹通知")
             }
         }
         // 通知里已排「稍后提醒」；这里同时恢复常规节奏，防止用户忽略通知后链条断裂
@@ -255,23 +293,31 @@ class ElderMedAlarmReceiver : BroadcastReceiver() {
             medIds: List<String> = emptyList(),
             key: String = "",
             followUp: Boolean = false,
+            test: Boolean = false,
         ) {
-            ElderMedAlarm.ensureChannel(context)
-            val launchIntent = Intent(context, ElderMedReminderActivity::class.java)
+            val app = context.applicationContext
+            ElderLog.init(app)
+            ElderMedAlarm.ensureChannel(app)
+            val launchIntent = Intent(app, ElderMedReminderActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                 .putStringArrayListExtra(ElderMedAlarm.EXTRA_IDS, ArrayList(medIds))
                 .putExtra(ElderMedAlarm.EXTRA_KEY, key)
                 .putExtra(ElderMedAlarm.EXTRA_FOLLOW, followUp)
+                .putExtra(ElderMedAlarm.EXTRA_TEST, test)
             val launch = PendingIntent.getActivity(
-                context,
-                if (followUp) 2002 else 2001,
+                app,
+                if (test) 2003 else if (followUp) 2002 else 2001,
                 launchIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
-            val title = if (followUp) "该吃药了（还没确认）" else "该吃药了"
-            val text = "今天 ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())} 要吃：${medNames.joinToString("、")}"
+            val title = if (test) "测试吃药提醒" else if (followUp) "该吃药了（还没确认）" else "该吃药了"
+            val text = if (test) {
+                "点开确认通知、全屏、震动与语音播报是否正常（不会改动真实服药记录）"
+            } else {
+                "今天 ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())} 要吃：${medNames.joinToString("、")}"
+            }
             // minSdk 26：直接用 NotificationChannel（App 自带渠道），无需旧版分支
-            val notification: Notification = Notification.Builder(context, ElderMedAlarm.CHANNEL_ID)
+            val notification: Notification = Notification.Builder(app, ElderMedAlarm.CHANNEL_ID)
                 .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(Notification.BigTextStyle().bigText(text))
@@ -280,21 +326,61 @@ class ElderMedAlarmReceiver : BroadcastReceiver() {
                 .setFullScreenIntent(launch, true)
                 .setAutoCancel(true)
                 .build()
+            val nm = try { app.getSystemService(NotificationManager::class.java) } catch (_: Throwable) { null }
+            val notifyOn = try { nm?.areNotificationsEnabled() } catch (_: Throwable) { null }
+            val fullScreenOn = ElderKeepAlive.canUseFullScreenIntent(app)
             try {
-                context.getSystemService(NotificationManager::class.java)?.notify(3001, notification)
-            } catch (_: Throwable) {}
+                nm?.notify(if (test) 3002 else 3001, notification)
+                ElderLog.log(
+                    app, "MED",
+                    "通知已发送：test=$test 药=$medNames 通知权限=$notifyOn 全屏权限=$fullScreenOn",
+                )
+            } catch (e: Throwable) {
+                ElderLog.log(
+                    app, "MED",
+                    "通知发送失败：test=$test ${e.javaClass.simpleName} ${e.message.orEmpty()} 通知权限=$notifyOn 全屏权限=$fullScreenOn",
+                )
+            }
         }
     }
 }
 
-/** 开机重排吃药闹钟（清单里 exported=false，仅系统 BOOT_COMPLETED 广播） */
+/**
+ * 开机 / 改时间 / 换时区 / 覆盖升级后重排全部闹钟（清单里 exported=false，仅系统广播）。
+ *
+ * v0.15.47：原先只监听 BOOT_COMPLETED，手动改时间、换时区或 App 升级后按本地时间计算的
+ * 吃药 / 日程 / 整点报时闹钟不会自动重排，容易出现「到点没弹」。现在监听：
+ *  - BOOT_COMPLETED：开机重排（保留未确认跟进批次，系统会自动恢复 setAlarmClock）
+ *  - TIME_SET / TIMEZONE_CHANGED：时钟变动，除重排主闹钟外还要取消旧绝对时刻的跟进闹钟，
+ *    防止旧跟进在时间跳转后错点甚至立刻连响
+ *  - MY_PACKAGE_REPLACED：覆盖安装升级后重排（单独 intent-filter，带 package scheme）
+ */
 class ElderBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
-            ElderMedAlarm.scheduleNext(context)
-            ElderReminderAlarm.scheduleNext(context)
-            // v0.8.0：整点自动报时（开关关闭时 scheduleNext 内部会自动取消）
-            ElderHourlyChime.scheduleNext(context)
+        val action = intent.action
+        if (!shouldReschedule(action)) return
+        val app = context.applicationContext
+        ElderLog.init(app)
+        val clockChanged = isClockChange(action)
+        if (clockChanged) {
+            ElderMedAlarm.cancelFollowUp(app)
+            ElderReminderAlarm.cancelFollowUp(app)
         }
+        ElderMedAlarm.scheduleNext(app)
+        ElderReminderAlarm.scheduleNext(app)
+        // v0.8.0：整点自动报时（开关关闭时 scheduleNext 内部会自动取消）
+        ElderHourlyChime.scheduleNext(app)
+        ElderLog.log(app, "BOOT", "重排闹钟 action=$action 时钟变动=$clockChanged")
+    }
+
+    companion object {
+        fun shouldReschedule(action: String?): Boolean =
+            action == Intent.ACTION_BOOT_COMPLETED ||
+                action == Intent.ACTION_TIME_CHANGED ||
+                action == Intent.ACTION_TIMEZONE_CHANGED ||
+                action == Intent.ACTION_MY_PACKAGE_REPLACED
+
+        fun isClockChange(action: String?): Boolean =
+            action == Intent.ACTION_TIME_CHANGED || action == Intent.ACTION_TIMEZONE_CHANGED
     }
 }

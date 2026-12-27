@@ -25,6 +25,8 @@ import androidx.compose.ui.window.DialogProperties
 import io.github.yaoiwi.anxinlauncher.MissedReminderItem
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.foundation.layout.widthIn
+import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 
 /**
  * v0.8.0：首页「今天有 N 项还没确认」横幅点开后的弹窗。
@@ -42,8 +44,8 @@ internal fun ElderMissedDialog(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .heightIn(max = 640.dp)
+                .fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp)
+                .heightIn(max = elderDialogMaxHeightDp(640f).dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface)
                 .padding(horizontal = 20.dp, vertical = 18.dp),

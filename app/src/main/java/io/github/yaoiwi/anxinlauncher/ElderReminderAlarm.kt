@@ -59,23 +59,35 @@ object ElderReminderAlarm {
     const val EXTRA_IDS = "reminder_ids"
     const val EXTRA_KEY = "follow_key"
     const val EXTRA_FOLLOW = "follow_up"
+    /** v0.15.47：同吃药提醒，排程记录计划时刻与测试标记 */
+    const val EXTRA_PLANNED_AT = "planned_at"
+    const val EXTRA_TEST = "test_reminder"
 
     fun scheduleNext(context: Context, nowMillis: Long = System.currentTimeMillis()) {
         val app = context.applicationContext
         val list = try { ElderRemindersStore(app).load() } catch (_: Throwable) { emptyList() }
         val next = ElderReminders.soonest(list, nowMillis)
         if (next == null) {
+            ElderLog.log(app, "REM", "排程：无待触发日程，取消闹钟")
             cancel(app)
             return
         }
         val pi = PendingIntent.getBroadcast(
-            app, REQUEST_CODE, Intent(app, ElderReminderAlarmReceiver::class.java),
+            app, REQUEST_CODE,
+            Intent(app, ElderReminderAlarmReceiver::class.java).putExtra(EXTRA_PLANNED_AT, next.second),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         try {
-            val am = app.getSystemService(AlarmManager::class.java) ?: return
+            val am = app.getSystemService(AlarmManager::class.java)
+            if (am == null) {
+                ElderLog.log(app, "REM", "排程失败：AlarmManager 不可用")
+                return
+            }
             am.setAlarmClock(AlarmManager.AlarmClockInfo(next.second, pi), pi)
-        } catch (_: Throwable) {}
+            ElderLog.log(app, "REM", "排程成功：日程=${list.size} 条，下次触发=${next.second}「${next.first.title}」")
+        } catch (e: Throwable) {
+            ElderLog.log(app, "REM", "排程失败：${e.javaClass.simpleName} ${e.message.orEmpty()}")
+        }
     }
 
     fun cancel(context: Context) {
@@ -88,7 +100,10 @@ object ElderReminderAlarm {
             )
             am.cancel(pi)
             cancelFollowUp(app)
-        } catch (_: Throwable) {}
+            ElderLog.log(app, "REM", "已取消日程主闹钟与跟进闹钟")
+        } catch (e: Throwable) {
+            ElderLog.log(app, "REM", "取消闹钟失败：${e.javaClass.simpleName} ${e.message.orEmpty()}")
+        }
     }
 
     /** v0.9.0：排带提醒 id 的跟进闹钟（稍后再提醒 / 未确认重复响铃） */
@@ -109,7 +124,10 @@ object ElderReminderAlarm {
             val am = app.getSystemService(AlarmManager::class.java) ?: return
             am.setAlarmClock(AlarmManager.AlarmClockInfo(atMs, pi), pi)
             try { ElderFollowStore(app).addActiveFollowKey(FOLLOW_TAG, realKey) } catch (_: Throwable) {}
-        } catch (_: Throwable) {}
+            ElderLog.log(app, "REM", "跟进排程：key=$realKey 触发=$atMs")
+        } catch (e: Throwable) {
+            ElderLog.log(app, "REM", "跟进排程失败：key=$realKey ${e.javaClass.simpleName} ${e.message.orEmpty()}")
+        }
     }
 
     /** v0.15.7：传 key 只取消该批次跟进闹钟；key 为空才取消全部（兼容清空数据场景） */
@@ -197,7 +215,14 @@ class ElderReminderAlarmReceiver : BroadcastReceiver() {
         val morningAt = ElderQuietHours.deferToMorning(now, quietOn)
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(now))
         val store = ElderFollowStore(app)
-        if (intent.action == ElderReminderAlarm.ACTION_FOLLOW) {
+        val isFollow = intent.action == ElderReminderAlarm.ACTION_FOLLOW
+        val plannedAt = if (isFollow) 0L else intent.getLongExtra(ElderReminderAlarm.EXTRA_PLANNED_AT, 0L)
+        ElderLog.init(app)
+        ElderLog.log(
+            app, "REM", "闹钟触发：follow=$isFollow 计划=$plannedAt 实际=$now 日程=${list.size} " +
+                "重复=$repeatOn 勿扰=$quietOn 推迟到=$morningAt",
+        )
+        if (isFollow) {
             val ids = intent.getStringArrayListExtra(ElderReminderAlarm.EXTRA_IDS)?.toList().orEmpty()
             val key = intent.getStringExtra(ElderReminderAlarm.EXTRA_KEY).orEmpty()
             val acked = prefs?.reminderAckKeys() ?: emptySet()
@@ -205,13 +230,16 @@ class ElderReminderAlarmReceiver : BroadcastReceiver() {
             val pending = ElderFollowUp.pendingIds(ids, done)
             val due = list.filter { it.id in pending }
             if (pending.isEmpty() || due.isEmpty()) {
+                ElderLog.log(app, "REM", "跟进结束：已确认或日程已删除 key=$key")
                 store.clear(key)
                 ElderReminderAlarm.cancelFollowUp(app, key)
             } else if (morningAt > now) {
                 // v0.12.0 夜间勿扰：不响铃，推迟到早上 7:00（不计入重复次数）
+                ElderLog.log(app, "REM", "跟进落入夜间勿扰，推迟到 $morningAt key=$key")
                 ElderReminderAlarm.scheduleFollowUp(app, pending, morningAt, key)
             } else {
                 val attempts = store.bump(key)
+                ElderLog.log(app, "REM", "跟进提醒：第 $attempts 次，日程=${due.map { it.title }} key=$key")
                 notifyFullScreen(app, due, pending, key, followUp = true)
                 if (repeatOn && ElderFollowUp.shouldRepeat(attempts)) {
                     ElderReminderAlarm.scheduleFollowUp(app, pending, ElderFollowUp.nextFireAt(now), key)
@@ -220,58 +248,83 @@ class ElderReminderAlarmReceiver : BroadcastReceiver() {
                 }
             }
         } else {
-            val due = ElderReminderAlarm.dueAt(list, now)
+            // v0.15.47：按计划时刻匹配，深睡延迟触发也不再漏掉这条日程
+            val due = ElderReminderAlarm.dueAt(list, if (plannedAt > 0L) plannedAt else now)
             if (due.isNotEmpty()) {
                 val ids = due.map { it.id }
-                val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now))
+                val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(if (plannedAt > 0L) plannedAt else now))
                 val key = ElderFollowUp.reminderKey(today, time)
                 store.start(key)
                 if (morningAt > now) {
                     // v0.12.0 夜间勿扰：夜里到点的日程推迟到早上 7:00 提醒
+                    ElderLog.log(app, "REM", "到点落入夜间勿扰，推迟到 $morningAt 日程=${due.map { it.title }}")
                     ElderReminderAlarm.scheduleFollowUp(app, ids, morningAt, key)
                 } else {
+                    ElderLog.log(app, "REM", "到点发全屏通知：日程=${due.map { it.title }} key=$key 延迟=${now - plannedAt}ms")
                     notifyFullScreen(app, due, ids, key, followUp = false)
                     if (repeatOn && ElderFollowUp.shouldRepeat(1)) {
                         ElderReminderAlarm.scheduleFollowUp(app, ids, ElderFollowUp.nextFireAt(now), key)
                     }
                 }
+            } else {
+                ElderLog.log(app, "REM", "到点但没有匹配到日程（可能已删除或时间已改），不弹通知")
             }
         }
         ElderReminderAlarm.scheduleNext(app, now + 60_000L)
     }
 
-    private fun notifyFullScreen(
-        context: Context,
-        due: List<ElderReminder>,
-        ids: List<String> = emptyList(),
-        key: String = "",
-        followUp: Boolean = false,
-    ) {
-        ElderReminderAlarm.ensureChannel(context)
-        val launchIntent = Intent(context, ElderReminderAlarmActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            .putStringArrayListExtra(ElderReminderAlarm.EXTRA_IDS, ArrayList(ids))
-            .putExtra(ElderReminderAlarm.EXTRA_KEY, key)
-            .putExtra(ElderReminderAlarm.EXTRA_FOLLOW, followUp)
-        val launch = PendingIntent.getActivity(
-            context, if (followUp) 4105 else 4102, launchIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val title = due.first().title
-        val text = if (due.size == 1) "该「$title」了" else "有 ${due.size} 项提醒：${due.joinToString("、") { it.title }}"
-        // minSdk 26：直接用 NotificationChannel（App 自带渠道），无需旧版分支
-        val notification: Notification = Notification.Builder(context, ElderReminderAlarm.CHANNEL_ID)
-            .setContentTitle(if (followUp) "日程提醒（还没确认）：$title" else "日程提醒：$title")
-            .setContentText(text)
-            .setStyle(Notification.BigTextStyle().bigText(text))
-            .setSmallIcon(android.R.drawable.ic_notification_overlay)
-            .setCategory(Notification.CATEGORY_ALARM)
-            .setFullScreenIntent(launch, true)
-            .setAutoCancel(true)
-            .build()
-        try {
-            context.getSystemService(NotificationManager::class.java)?.notify(4103, notification)
-        } catch (_: Throwable) {}
+    companion object {
+        fun notifyFullScreen(
+            context: Context,
+            due: List<ElderReminder>,
+            ids: List<String> = emptyList(),
+            key: String = "",
+            followUp: Boolean = false,
+            test: Boolean = false,
+        ) {
+            val app = context.applicationContext
+            ElderLog.init(app)
+            ElderReminderAlarm.ensureChannel(app)
+            val launchIntent = Intent(app, ElderReminderAlarmActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .putStringArrayListExtra(ElderReminderAlarm.EXTRA_IDS, ArrayList(ids))
+                .putExtra(ElderReminderAlarm.EXTRA_KEY, key)
+                .putExtra(ElderReminderAlarm.EXTRA_FOLLOW, followUp)
+                .putExtra(ElderReminderAlarm.EXTRA_TEST, test)
+            val launch = PendingIntent.getActivity(
+                app, if (test) 4106 else if (followUp) 4105 else 4102, launchIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            val title = due.firstOrNull()?.title.orEmpty()
+            val text = if (test) "点开确认通知、全屏、震动与语音播报是否正常（不会改动真实日程）"
+            else if (due.size == 1) "该「$title」了" else "有 ${due.size} 项提醒：${due.joinToString("、") { it.title }}"
+            // minSdk 26：直接用 NotificationChannel（App 自带渠道），无需旧版分支
+            val notification: Notification = Notification.Builder(app, ElderReminderAlarm.CHANNEL_ID)
+                .setContentTitle(if (test) "测试日程提醒"
+                else if (followUp) "日程提醒（还没确认）：$title" else "日程提醒：$title")
+                .setContentText(text)
+                .setStyle(Notification.BigTextStyle().bigText(text))
+                .setSmallIcon(android.R.drawable.ic_notification_overlay)
+                .setCategory(Notification.CATEGORY_ALARM)
+                .setFullScreenIntent(launch, true)
+                .setAutoCancel(true)
+                .build()
+            val nm = try { app.getSystemService(NotificationManager::class.java) } catch (_: Throwable) { null }
+            val notifyOn = try { nm?.areNotificationsEnabled() } catch (_: Throwable) { null }
+            val fullScreenOn = ElderKeepAlive.canUseFullScreenIntent(app)
+            try {
+                nm?.notify(if (test) 4107 else 4103, notification)
+                ElderLog.log(
+                    app, "REM",
+                    "通知已发送：test=$test 日程=${due.map { it.title }} 通知权限=$notifyOn 全屏权限=$fullScreenOn",
+                )
+            } catch (e: Throwable) {
+                ElderLog.log(
+                    app, "REM",
+                    "通知发送失败：test=$test ${e.javaClass.simpleName} ${e.message.orEmpty()} 通知权限=$notifyOn 全屏权限=$fullScreenOn",
+                )
+            }
+        }
     }
 }
 
@@ -299,13 +352,22 @@ class ElderReminderAlarmActivity : ComponentActivity() {
         // v0.9.0：稍后提醒 / 未确认重复响铃带提醒 id 进来，按 id 显示；普通到点仍按时间匹配
         val ids = intent.getStringArrayListExtra(ElderReminderAlarm.EXTRA_IDS)?.toList().orEmpty()
         val followKey = intent.getStringExtra(ElderReminderAlarm.EXTRA_KEY).orEmpty()
-        val due = if (ids.isNotEmpty()) list.filter { it.id in ids } else ElderReminderAlarm.dueAt(list, now)
+        val testMode = intent.getBooleanExtra(ElderReminderAlarm.EXTRA_TEST, false)
+        val due = if (testMode) {
+            listOf(ElderReminder(id = "test", title = "测试提醒", time = "现在", note = "通知、全屏、震动与语音播报自检"))
+        } else if (ids.isNotEmpty()) {
+            list.filter { it.id in ids }
+        } else {
+            ElderReminderAlarm.dueAt(list, now)
+        }
         val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now))
         val followUp = intent.getBooleanExtra(ElderReminderAlarm.EXTRA_FOLLOW, false)
         // v0.12.0：日程提醒到点语音播报
         try {
             if (ElderPrefs(this).speakReminders) {
-                ElderSpeech.speak(this, ElderReminderSpeech.generalText(due.map { it.title }, followUp))
+                val speech = if (testMode) "测试提醒。能听到这句话，说明语音播报正常"
+                else ElderReminderSpeech.generalText(due.map { it.title }, followUp)
+                ElderSpeech.speak(this, speech)
             }
         } catch (_: Throwable) {}
         setContent {
@@ -325,7 +387,7 @@ class ElderReminderAlarmActivity : ComponentActivity() {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Text("日程提醒", fontSize = 44.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFC94D))
+                    Text(if (testMode) "测试提醒" else "日程提醒", fontSize = 44.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFC94D))
                     Spacer(Modifier.height(6.dp))
                     Text(time, fontSize = 20.sp, color = Color(0xFFC9D1DC))
                     Spacer(Modifier.height(22.dp))
@@ -353,6 +415,10 @@ class ElderReminderAlarmActivity : ComponentActivity() {
                             modifier = Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
                                 .background(Color(0xFF2E7D46))
                                 .clickable {
+                                    if (testMode) {
+                                        finish()
+                                        return@clickable
+                                    }
                                     // v0.9.0：点「知道了」写入当天确认记录，首页未确认提示随之消失
                                     try {
                                         val prefs = ElderPrefs(this@ElderReminderAlarmActivity)
@@ -375,19 +441,21 @@ class ElderReminderAlarmActivity : ComponentActivity() {
                         ) {
                             Text("知道了 ✓", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         }
-                        Box(
-                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
-                                .background(Color(0xFF2A3039))
-                                .clickable {
-                                    // 稍后提醒：重新计一轮，按提醒 id 在 10 分钟后再提醒
-                                    try { if (followKey.isNotEmpty()) ElderFollowStore(this@ElderReminderAlarmActivity).clear(followKey) } catch (_: Throwable) {}
-                                    ElderReminderAlarm.snooze(this@ElderReminderAlarmActivity, 10, due.map { it.id }, followKey)
-                                    finish()
-                                }
-                                .padding(vertical = 22.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("10 分钟后再提醒", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFC9D1DC))
+                        if (!testMode) {
+                            Box(
+                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
+                                    .background(Color(0xFF2A3039))
+                                    .clickable {
+                                        // 稍后提醒：重新计一轮，按提醒 id 在 10 分钟后再提醒
+                                        try { if (followKey.isNotEmpty()) ElderFollowStore(this@ElderReminderAlarmActivity).clear(followKey) } catch (_: Throwable) {}
+                                        ElderReminderAlarm.snooze(this@ElderReminderAlarmActivity, 10, due.map { it.id }, followKey)
+                                        finish()
+                                    }
+                                    .padding(vertical = 22.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("10 分钟后再提醒", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFC9D1DC))
+                            }
                         }
                     }
                 }

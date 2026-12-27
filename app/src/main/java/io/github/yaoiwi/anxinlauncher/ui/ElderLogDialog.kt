@@ -35,6 +35,8 @@ import androidx.compose.ui.window.DialogProperties
 import io.github.yaoiwi.anxinlauncher.ElderLog
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.foundation.layout.widthIn
+import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 
 /**
  * v0.7.2：子女设置里的「运行日志」查看窗。
@@ -48,8 +50,8 @@ internal fun ElderLogDialog(onDismiss: () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             modifier = Modifier
-                .fillMaxWidth(0.94f)
-                .heightIn(max = 700.dp)
+                .fillMaxWidth(0.94f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp)
+                .heightIn(max = elderDialogMaxHeightDp(700f).dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface)
                 .padding(horizontal = 18.dp, vertical = 16.dp),

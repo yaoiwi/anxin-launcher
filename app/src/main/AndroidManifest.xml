@@ -154,11 +154,20 @@
             android:turnScreenOn="true"
             tools:ignore="UnusedAttribute" />
 
-        <!-- v0.4.1 吃药提醒闹钟与开机重排（不导出） -->
+        <!-- v0.4.1 吃药提醒闹钟与开机/改时间/换时区/升级重排（不导出） -->
         <receiver android:name=".ElderMedAlarmReceiver" android:exported="false" />
         <receiver android:name=".ElderBootReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <!-- v0.15.47：手动改时间 / 换时区后按本地时间重排所有闹钟 -->
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <!-- MY_PACKAGE_REPLACED 需单独 intent-filter 并声明 package scheme，
+                 不能与 BOOT_COMPLETED 共用（否则 data 条件会挡掉开机广播） -->
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <data android:scheme="package" />
             </intent-filter>
         </receiver>
 

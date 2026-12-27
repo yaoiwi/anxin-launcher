@@ -71,23 +71,37 @@ class ElderMedReminderActivity : ComponentActivity() {
         // v0.9.0：稍后提醒 / 未确认重复响铃带药 id 进来，按 id 显示；普通到点仍按当前时间匹配
         val ids = intent.getStringArrayListExtra(ElderMedAlarm.EXTRA_IDS)?.toList().orEmpty()
         val followKey = intent.getStringExtra(ElderMedAlarm.EXTRA_KEY).orEmpty()
+        val testMode = intent.getBooleanExtra(ElderMedAlarm.EXTRA_TEST, false)
         val dueNames = ElderMedAlarmReceiver.dueMedNames(meds, System.currentTimeMillis()).toSet()
-        val dueMeds = if (ids.isNotEmpty()) meds.filter { it.id in ids } else meds.filter { it.name in dueNames }
+        val dueMeds = if (testMode) {
+            listOf(ElderMed(id = "test", name = "测试提醒", time = "现在", note = "通知、全屏、震动与语音播报自检"))
+        } else if (ids.isNotEmpty()) {
+            meds.filter { it.id in ids }
+        } else {
+            meds.filter { it.name in dueNames }
+        }
         val dateKey = java.time.LocalDate.now().toString()
         val followUp = intent.getBooleanExtra(ElderMedAlarm.EXTRA_FOLLOW, false)
         // v0.12.0：提醒到点语音播报，老人不用戴眼镜看屏幕
         try {
             if (ElderPrefs(this).speakReminders) {
-                ElderSpeech.speak(this, ElderReminderSpeech.medText(dueMeds.map { it.name }, followUp))
+                val speech = if (testMode) "测试提醒。能听到这句话，说明语音播报正常"
+                else ElderReminderSpeech.medText(dueMeds.map { it.name }, followUp)
+                ElderSpeech.speak(this, speech)
             }
         } catch (_: Throwable) {}
 
         setContent {
             MedReminderContent(
                 meds = dueMeds,
-                takenIds = store.takenToday(dateKey),
-                onTaken = { id -> store.markTaken(id, dateKey) },
+                takenIds = if (testMode) emptySet() else store.takenToday(dateKey),
+                testMode = testMode,
+                onTaken = { id -> if (!testMode) store.markTaken(id, dateKey) },
                 onFinish = {
+                    if (testMode) {
+                        finish()
+                        return@MedReminderContent
+                    }
                     // 已服用：清除本批重复响铃计数与待触发的跟进闹钟
                     try { ElderFollowStore(this).clear(followKey) } catch (_: Throwable) {}
                     try {
@@ -98,6 +112,10 @@ class ElderMedReminderActivity : ComponentActivity() {
                     finish()
                 },
                 onSnooze = {
+                    if (testMode) {
+                        finish()
+                        return@MedReminderContent
+                    }
                     // 稍后提醒：重新计一轮，按药 id 在 10 分钟后再提醒（不再依赖时间精确匹配）
                     try { ElderFollowStore(this).clear(followKey) } catch (_: Throwable) {}
                     ElderMedAlarm.snooze(this, 10, dueMeds.map { it.id }, followKey)
@@ -132,6 +150,7 @@ class ElderMedReminderActivity : ComponentActivity() {
 private fun MedReminderContent(
     meds: List<ElderMed>,
     takenIds: Set<String>,
+    testMode: Boolean = false,
     onTaken: (String) -> Unit,
     onFinish: () -> Unit,
     onSnooze: () -> Unit,
@@ -154,7 +173,7 @@ private fun MedReminderContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Text("该吃药了", fontSize = 44.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFC94D))
+            Text(if (testMode) "测试提醒" else "该吃药了", fontSize = 44.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFC94D))
             Spacer(Modifier.height(6.dp))
             Text(
                 SimpleDateFormat("HH:mm", androidx.compose.ui.platform.LocalConfiguration.current.locales[0]).format(Date()),
@@ -209,24 +228,29 @@ private fun MedReminderContent(
                         .clip(RoundedCornerShape(20.dp))
                         .background(Color(0xFF2E7D46))
                         .clickable {
-                            meds.forEach { if (it.id !in takenIds) onTaken(it.id) }
+                            if (!testMode) meds.forEach { if (it.id !in takenIds) onTaken(it.id) }
                             onFinish()
                         }
                         .padding(vertical = 22.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("已服用 ✓", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Text(
+                        if (testMode) "知道了 ✓" else "已服用 ✓",
+                        fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                    )
                 }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0xFF2A3039))
-                        .clickable(onClick = onSnooze)
-                        .padding(vertical = 22.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("10 分钟后再提醒", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFC9D1DC))
+                if (!testMode) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color(0xFF2A3039))
+                            .clickable(onClick = onSnooze)
+                            .padding(vertical = 22.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("10 分钟后再提醒", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFC9D1DC))
+                    }
                 }
             }
         }

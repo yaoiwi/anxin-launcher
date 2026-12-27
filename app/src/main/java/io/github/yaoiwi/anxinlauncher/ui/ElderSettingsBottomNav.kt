@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -36,13 +37,16 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yaoiwi.anxinlauncher.ElderSettingsTabs
+import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.LocalContentColor
@@ -82,9 +86,12 @@ internal fun ElderSettingsSolidBottomBar(
     val capsuleShape = RoundedCornerShape(28.dp)
     val itemShape = RoundedCornerShape(18.dp)
 
+    val barWidthDp = ElderTabletLayout.settingsBarWidthDp(
+        with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }.value,
+    )
     Box(
         modifier = modifier
-            .fillMaxWidth()
+            .width(barWidthDp.dp)
             .padding(
                 start = ElderSettingsTabs.BAR_OUTER_MARGIN_DP.dp,
                 end = ElderSettingsTabs.BAR_OUTER_MARGIN_DP.dp,

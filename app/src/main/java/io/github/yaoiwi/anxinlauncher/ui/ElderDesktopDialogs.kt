@@ -39,6 +39,8 @@ import io.github.yaoiwi.anxinlauncher.queryLaunchableApps
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.foundation.layout.widthIn
+import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 
 /** 设置 / 修改 PIN（输入两次确认，纯数字 4~8 位） */
 @Composable
@@ -52,7 +54,7 @@ fun ElderPinEditDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            modifier = Modifier.fillMaxWidth(0.9f).clip(RoundedCornerShape(24.dp))
+            modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface).padding(20.dp),
         ) {
             Text("设置子女密码（PIN）", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
@@ -173,7 +175,7 @@ fun ElderTilesDialog(
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            modifier = Modifier.fillMaxWidth(0.94f).heightIn(max = 700.dp).clip(RoundedCornerShape(24.dp))
+            modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).heightIn(max = elderDialogMaxHeightDp(700f).dp).clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface).padding(horizontal = 20.dp, vertical = 18.dp),
         ) {
             Text("桌面卡片（${selected.size} 张）", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)

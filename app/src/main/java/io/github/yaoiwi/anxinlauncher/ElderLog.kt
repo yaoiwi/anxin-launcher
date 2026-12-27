@@ -111,11 +111,11 @@ object ElderLog {
         return try {
             val f = logFile(context)
             if (!f.exists()) {
-                "暂无日志。\n请先点一次家人的「微信语音 / 微信视频」磁贴，再回来查看；会自动记录手机型号、微信版本和每一步。"
+                "暂无日志。\n可点一次家人的「微信语音 / 微信视频」磁贴，或在子女设置里点「发一条测试提醒」，再回来查看；会自动记录手机型号、微信版本、闹钟排程与每一步。"
             } else {
                 val s = f.readText(Charsets.UTF_8)
                 if (s.isBlank()) {
-                    "暂无日志。\n请先点一次家人的「微信语音 / 微信视频」磁贴，再回来查看。"
+                    "暂无日志。\n可点一次家人的「微信语音 / 微信视频」磁贴，或在子女设置里点「发一条测试提醒」，再回来查看。"
                 } else if (s.length > maxChars) {
                     "…（仅显示最近 $maxChars 字）\n" + s.takeLast(maxChars)
                 } else {

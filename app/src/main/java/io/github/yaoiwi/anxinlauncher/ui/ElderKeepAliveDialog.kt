@@ -25,6 +25,8 @@ import androidx.compose.ui.window.DialogProperties
 import io.github.yaoiwi.anxinlauncher.ElderKeepAlive
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.foundation.layout.widthIn
+import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 
 /**
  * v0.10.0：保活（保持运行）共用清单——设置页「保持运行」弹窗与首次向导第 2 步共用。
@@ -105,7 +107,7 @@ internal fun ElderKeepAliveDialog(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             modifier = Modifier
-                .fillMaxWidth(0.92f)
+                .fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface)
                 .padding(20.dp),

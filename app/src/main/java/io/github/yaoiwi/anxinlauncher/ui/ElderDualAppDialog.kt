@@ -23,6 +23,8 @@ import io.github.yaoiwi.anxinlauncher.ElderDualAppLogic
 import io.github.yaoiwi.anxinlauncher.PackageLaunchTarget
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.foundation.layout.widthIn
+import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 
 /** 选项标签列表（顺序与传入 targets 一致），抽出便于单测与复用 */
 internal fun dualOptionLabels(appLabel: String, targets: List<PackageLaunchTarget>): List<String> =
@@ -43,7 +45,7 @@ internal fun DualAppChooserDialog(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             modifier = Modifier
-                .fillMaxWidth(0.92f)
+                .fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface)
                 .padding(horizontal = 20.dp, vertical = 20.dp),

@@ -114,6 +114,7 @@ import io.github.yaoiwi.anxinlauncher.ElderSettingsActivity
 import io.github.yaoiwi.anxinlauncher.ElderSosSms
 import io.github.yaoiwi.anxinlauncher.ElderSpeech
 import io.github.yaoiwi.anxinlauncher.ElderStartScreenLogic
+import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 import io.github.yaoiwi.anxinlauncher.ElderTileStore
 import io.github.yaoiwi.anxinlauncher.ElderTorch
 import io.github.yaoiwi.anxinlauncher.FamilyContact
@@ -132,6 +133,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.foundation.layout.widthIn
 
 
 private fun toast(context: Context, msg: String) {
@@ -520,7 +522,7 @@ fun ElderHomeScreen(
             }
             Dialog(onDismissRequest = dismissFirstRun, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Column(
-                    modifier = Modifier.fillMaxWidth(0.92f).clip(RoundedCornerShape(24.dp))
+                    modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
                         .background(MiuixTheme.colorScheme.surface).padding(20.dp),
                 ) {
                     Text("第一次使用，请子女帮忙设置", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
@@ -567,7 +569,7 @@ fun ElderHomeScreen(
             }
             Dialog(onDismissRequest = dismissFail, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Column(
-                    modifier = Modifier.fillMaxWidth(0.92f).clip(RoundedCornerShape(24.dp))
+                    modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
                         .background(MiuixTheme.colorScheme.surface).padding(22.dp),
                 ) {
                     Text("微信电话没打通", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = ElderDanger)
@@ -601,7 +603,7 @@ fun ElderHomeScreen(
             val mode = guide.second
             Dialog(onDismissRequest = { wxGuide = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Column(
-                    modifier = Modifier.fillMaxWidth(0.92f).clip(RoundedCornerShape(24.dp))
+                    modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
                         .background(MiuixTheme.colorScheme.surface).padding(20.dp),
                 ) {
                     Text("给「$target」打微信${mode.label}", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
@@ -865,9 +867,12 @@ private fun HomeContent(
         }
     }
     // v0.12.0：异常才出现的问题提示条（保活没做好时才显示）
+    // v0.15.47：点 × 可关闭当前这一组提示；缺项变化（如补开通知/全屏权限）后会自动重新评估
     val setupIssues = remember(refreshTick, now / 60_000) {
         try { ElderHomeWarnings.issues(ElderKeepAlive.status(context)) } catch (_: Throwable) { emptyList() }
     }
+    val setupIssuesKey = setupIssues.joinToString("|")
+    var dismissedSetupIssuesKey by remember { mutableStateOf<String?>(null) }
     // v0.13.0：回桌面时检查助手是否掉线：无障碍（仅当桌面有微信/扫码卡片且系统里确实开启过）、
     // 短信看护的通知使用权；掉线才提示，点一下直达对应系统设置
     var stateTick by remember { mutableIntStateOf(0) }
@@ -1310,7 +1315,7 @@ private fun HomeContent(
                 }
             }
             // v0.12.0 异常才出现的问题提示条：保活有项没做好时才显示，点一下直达保活检查
-            if (setupIssues.isNotEmpty()) {
+            if (setupIssues.isNotEmpty() && dismissedSetupIssuesKey != setupIssuesKey) {
                 Spacer(Modifier.height(8.dp))
                 Row(
                     modifier = Modifier
@@ -1328,6 +1333,20 @@ private fun HomeContent(
                         fontSize = tierSp(15, fontTier),
                         fontWeight = FontWeight.SemiBold,
                         color = ElderDanger,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "×",
+                        fontSize = tierSp(20, fontTier),
+                        fontWeight = FontWeight.Bold,
+                        color = ElderDanger,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClickLabel = "暂时关闭这条提示") {
+                                dismissedSetupIssuesKey = setupIssuesKey
+                            }
+                            .padding(horizontal = 10.dp, vertical = 2.dp),
                     )
                 }
             }
@@ -1451,8 +1470,9 @@ private fun HomeContent(
 
             BoxWithConstraints(modifier = Modifier.weight(1f, fill = true).fillMaxWidth()) {
                 val containerW = maxWidth.value
+                val startCols = ElderTabletLayout.startColumns(containerW)
                 val laidOut = remember(
-                    gridKeys, modeNow, spanOverridesNow, labelMap, fontTier, containerW,
+                    gridKeys, modeNow, spanOverridesNow, labelMap, fontTier, containerW, startCols,
                 ) {
                     ElderStartScreenLogic.layoutBoxes(
                         keys = gridKeys,
@@ -1461,6 +1481,7 @@ private fun HomeContent(
                         labelLengths = labelMap.mapValues { it.value.length },
                         fontTier = fontTier,
                         containerWidthDp = containerW,
+                        columns = startCols,
                     )
                 }
                 val mosaicScroll = rememberScrollState()
@@ -1527,19 +1548,20 @@ private fun HomeContent(
                 }
             }
         } else if (bigIconStyle) {
-            // v0.15.36 客厅大屏主题：固定 2 列正方形圆角大块，标签常驻块下方
+            // v0.15.36 客厅大屏主题：正方形圆角大块，标签常驻块下方；v0.15.45 平板按宽度加列
             val gridItems = remember(tiles) { ElderStartScreenLogic.ensureFamilyTile(tiles) }
             BoxWithConstraints(modifier = Modifier.weight(1f, fill = true).fillMaxWidth()) {
                 val containerW = maxWidth.value
-                val tileWDp = ElderBigTileLogic.tileWidthDp(containerW)
-                val rowCount = ElderBigTileLogic.rows(gridItems.size)
+                val bigCols = ElderTabletLayout.bigIconColumns(containerW)
+                val tileWDp = ElderBigTileLogic.tileWidthDp(containerW, columns = bigCols)
+                val rowCount = ElderBigTileLogic.rows(gridItems.size, columns = bigCols)
                 val rowBounds = remember(tileWDp, fontTier, rowCount) {
                     ElderBigTileLogic.rowBounds(tileWDp, fontTier, rowCount)
                 }
                 val gridTargetH = ElderStartScreenLogic.peekViewportHeightDp(maxHeight.value, rowBounds)
                 val gridState = rememberLazyGridState()
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(ElderBigTileLogic.GRID_COLUMNS),
+                    columns = GridCells.Fixed(bigCols),
                     state = gridState,
                     modifier = Modifier.fillMaxWidth().height(gridTargetH.dp),
                     verticalArrangement = Arrangement.spacedBy(ElderBigTileLogic.ROW_GAP_DP.dp),
@@ -1567,7 +1589,7 @@ private fun HomeContent(
             }
         } else {
             BoxWithConstraints(modifier = Modifier.weight(1f, fill = true).fillMaxWidth()) {
-                val gridCols = 2
+                val gridCols = ElderTabletLayout.classicColumns(maxWidth.value)
                 val cardRowHDp = tileClassicHeightDp(fontTier).value
                 // v0.15.6：所有主题底部都不再放「家人」大按钮；若家人磁贴被删则网格末尾兜底补一张
                 val gridItems = remember(tiles) { ElderStartScreenLogic.ensureFamilyTile(tiles) }
@@ -1614,7 +1636,7 @@ private fun HomeContent(
         Dialog(onDismissRequest = { showTodayDialog = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth(0.9f)
+                    .fillMaxWidth(0.9f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(ElderCard)
                     .padding(20.dp),

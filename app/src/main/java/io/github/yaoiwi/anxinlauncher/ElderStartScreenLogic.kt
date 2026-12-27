@@ -136,17 +136,19 @@ object ElderStartScreenLogic {
         overrides: Map<String, Int> = emptyMap(),
         labelLengths: Map<String, Int> = emptyMap(),
         fontTier: Int = 0,
+        columns: Int = GRID_COLUMNS,
     ): List<Placement> {
         if (keys.isEmpty()) return emptyList()
+        val cols = columns.coerceAtLeast(2)
         val uniform = normalizeSizeMode(sizeMode) == SIZE_UNIFORM
         val occupied = ArrayList<BooleanArray>()
 
         fun ensureRows(count: Int) {
-            while (occupied.size < count) occupied.add(BooleanArray(GRID_COLUMNS))
+            while (occupied.size < count) occupied.add(BooleanArray(cols))
         }
 
         fun fits(x: Int, y: Int, w: Int, h: Int): Boolean {
-            if (x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > GRID_COLUMNS) return false
+            if (x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > cols) return false
             ensureRows(y + h)
             for (r in y until y + h) {
                 for (c in x until x + w) {
@@ -164,7 +166,7 @@ object ElderStartScreenLogic {
             var px = 0
             var py = -1
             outer@ for (y in 0..maxSearchRow) {
-                for (x in 0..(GRID_COLUMNS - w)) {
+                for (x in 0..(cols - w)) {
                     if (fits(x, y, w, h)) {
                         px = x
                         py = y
@@ -202,9 +204,10 @@ object ElderStartScreenLogic {
         fontTier: Int = 0,
         containerWidthDp: Float,
         gapDp: Float = GAP_DP,
+        columns: Int = GRID_COLUMNS,
     ): Pair<List<PlacedBox>, Float> {
-        val cell = cellWidthDp(containerWidthDp, gapDp)
-        val p = placements(keys, sizeMode, overrides, labelLengths, fontTier)
+        val cell = cellWidthDp(containerWidthDp, gapDp, columns)
+        val p = placements(keys, sizeMode, overrides, labelLengths, fontTier, columns)
         val boxes = p.map { item ->
             PlacedBox(
                 key = item.key,

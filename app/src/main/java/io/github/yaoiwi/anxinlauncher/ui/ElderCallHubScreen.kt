@@ -84,6 +84,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Text
+import androidx.compose.foundation.layout.widthIn
+import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 
 /** 通讯录「置顶常用」只存规范化号码列表（顺序有意义），单独 prefs 文件，不进备份。 */
 internal class ElderCallPinStore(context: Context) {
@@ -733,8 +735,8 @@ internal fun CallHubOverlay(
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth(0.92f)
-                    .heightIn(max = 640.dp)
+                modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp)
+                    .heightIn(max = elderDialogMaxHeightDp(640f).dp)
                     .clip(RoundedCornerShape(corner))
                     .background(dialogBg)
                     .verticalScroll(rememberScrollState())

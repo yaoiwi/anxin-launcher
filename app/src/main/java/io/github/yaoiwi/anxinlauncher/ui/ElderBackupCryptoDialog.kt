@@ -26,6 +26,8 @@ import io.github.yaoiwi.anxinlauncher.ElderBackup
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import androidx.compose.foundation.layout.widthIn
+import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 
 /**
  * v0.13.0：导出备份前选择是否用口令加密。
@@ -42,7 +44,7 @@ fun ElderBackupExportDialog(
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            modifier = Modifier.fillMaxWidth(0.9f).clip(RoundedCornerShape(24.dp))
+            modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface).padding(20.dp),
         ) {
             Text("导出备份", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
@@ -106,7 +108,7 @@ fun ElderBackupImportPasswordDialog(
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            modifier = Modifier.fillMaxWidth(0.9f).clip(RoundedCornerShape(24.dp))
+            modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface).padding(20.dp),
         ) {
             Text("输入备份口令", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
