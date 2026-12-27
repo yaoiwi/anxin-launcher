@@ -202,7 +202,7 @@ internal fun ElderCardEditDialog(
                         }
                     }
 
-                    // 磁贴自定义颜色（Windows 磁贴 / 大图标主题生效；大图标会派生成亮→深渐变）
+                    // 磁贴自定义颜色（Windows 磁贴 / 客厅大屏主题生效；客厅大屏会派生成亮→深渐变）
                     item {
                         Spacer(Modifier.height(14.dp))
                         Text("磁贴颜色", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)

@@ -56,7 +56,7 @@ data class Config(
     var elderTiles: MutableList<String> = ElderGuard.DEFAULT_TILES.toMutableList(),
     /** v0.3.0：磁贴 key -> 自定义显示名（首页长按卡片或磁贴管理里改名写入） */
     var elderTileLabels: MutableMap<String, String> = mutableMapOf(),
-    /** 磁贴 key -> 自定义色板序号（0..7，用于 Windows 磁贴 / 大图标主题） */
+    /** 磁贴 key -> 自定义色板序号（0..7，用于 Windows 磁贴 / 客厅大屏主题） */
     var elderTileColors: MutableMap<String, Int> = mutableMapOf(),
     /** v0.4.0：紧急信息卡（大字住址/病史/过敏 + 一键导航回家），纯本地 */
     var elderInfoCard: ElderInfoCard = ElderInfoCard(),

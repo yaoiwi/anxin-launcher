@@ -18,7 +18,7 @@
 
 **功能**
 
-- **磁贴桌面**：Windows 开始屏幕 / 简约卡片 / 大图标三套主题（大图标：深色底 + 2×3 彩色圆角大块、白色实心图标，标签常驻块下方，长按可换色改名）；Windows 主题顶部固定大时钟、磁贴大小可调，动态轮播未接来电、家人姓名、下次吃药；点一下时间语音报时
+- **磁贴桌面**：Windows 磁贴 / 客厅大屏 / 简约卡片三套主题（客厅大屏：客厅大屏风格，深色底 + 2 列彩色圆角大块、白色实心图标，标签常驻块下方，长按可换色改名）；Windows 磁贴顶部固定大时钟、磁贴大小可调，动态轮播未接来电、家人姓名、下次吃药；点一下时间语音报时
 - **打电话**：内置通讯录、大按键拨号盘（按键语音报号）、一键直拨家人、双卡可选、挂断自动回桌面
 - **微信**：「微信通话」磁贴一键直拨家人语音/视频（可选无障碍服务代点，兼容微信 8.0.52+）；微信扫一扫、收付款码磁贴（扫一扫、付款码用微信快捷方式启动参数直达；微信收款码用同一启动参数直达「收付款」页后自动点一次「二维码收款」；支付宝收款码/付款码走 scheme 参数直达；无障碍仅作监看与兜底）；微信来电只认家人名单自动接听
 - **家人与求助**：家人来电语音播报姓名、陌生来电提醒「请小心」；紧急求助长按进入，可自动给家人发位置短信
@@ -66,7 +66,7 @@
 需要 JDK 17+ 与 Android SDK 36：
 
 ```bash
-./gradlew :app:test            # 343 项纯逻辑 JVM 单测（Debug / Release 各跑一遍）
+./gradlew :app:test            # 344 项纯逻辑 JVM 单测（Debug / Release 各跑一遍）
 ./gradlew :app:lintDebug       # Lint：0 error / 0 warning
 ./gradlew :app:assembleRelease # 产物：app/build/outputs/apk/release/app-release.apk
 ```
@@ -79,7 +79,7 @@
 
 设置页「关于 → 开源致谢」可逐项查看全部项目。
 
-**直接使用**：[Phosphor Icons](https://phosphoricons.com/)（大图标主题图标，MIT）、[Miuix](https://github.com/compose-miuix-ui/miuix)、[Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform)、[AndroidX](https://github.com/androidx/androidx)、[Kotlin](https://github.com/JetBrains/kotlin)、[JSON-java](https://github.com/stleary/JSON-java)、[JUnit 4](https://github.com/junit-team/junit4)、[Gradle](https://github.com/gradle/gradle)
+**直接使用**：[Phosphor Icons](https://phosphoricons.com/)（客厅大屏主题图标，MIT）、[Miuix](https://github.com/compose-miuix-ui/miuix)、[Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform)、[AndroidX](https://github.com/androidx/androidx)、[Kotlin](https://github.com/JetBrains/kotlin)、[JSON-java](https://github.com/stleary/JSON-java)、[JUnit 4](https://github.com/junit-team/junit4)、[Gradle](https://github.com/gradle/gradle)
 
 **参考与借鉴**：[奶奶的家](https://github.com/Yangxbao/grandma-home)、[MoreTalk](https://github.com/su-Insight/moretalk)、[Assists](https://github.com/pppscn/Assists)、[QuickWeChatCall](https://github.com/ydfq25/QuickWeChatCall2)、[ElderPhone](https://github.com/sheep0516/ElderPhone)、[wechat_video_call](https://github.com/davidche1116/wechat_video_call)、[乐龄桌面](https://github.com/Safphere/leling-launcher)、[银杏 OldLauncher](https://github.com/bjfwan/yinxing)、[BaldPhone](https://github.com/UriahShaulMandel/BaldPhone)、[Senioren Launcher](https://github.com/cma58/senioren-launcher)
 

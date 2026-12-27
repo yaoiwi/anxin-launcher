@@ -54,7 +54,7 @@ import java.util.concurrent.ConcurrentHashMap
 import top.yukonga.miuix.kmp.basic.Text
 
 /**
- * v0.15.36：「大图标」主题固定配色（不随深浅色模式变化，深色底是这套主题的设计本身）。
+ * v0.15.36：「客厅大屏」主题固定配色（不随深浅色模式变化，深色底是这套主题的设计本身）。
  * 桌面整体会临时按深色语义色板渲染，弹窗与二级页同步深色。
  */
 internal object ElderBigIconColors {
@@ -101,7 +101,7 @@ internal fun BigGlyph(
 }
 
 /**
- * 「大图标」主题顶部：左侧大时间（点一下报时）、可选天气、右上角「设置」胶囊；
+ * 「客厅大屏」主题顶部：左侧大时间（点一下报时）、可选天气、右上角「设置」胶囊；
  * 下方日期 + 农历，以及吃药 / 日程 / 未接来电提醒和报时提示。
  */
 @Composable
@@ -236,7 +236,7 @@ internal fun BigIconClockHeader(
 }
 
 /**
- * 「大图标」主题磁贴：正方形圆角渐变块 + 居中白色实心图形（或已安装应用的真实图标 / 家人头像），
+ * 「客厅大屏」主题磁贴：正方形圆角渐变块 + 居中白色实心图形（或已安装应用的真实图标 / 家人头像），
  * 标签常驻块下方。按下轻微缩小 + 变亮，不做位移。
  */
 @OptIn(ExperimentalFoundationApi::class)

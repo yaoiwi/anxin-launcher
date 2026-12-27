@@ -397,7 +397,7 @@ private fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier =
 
 /**
  * v0.15.3：可复用的顶部天气块——纯展示（不带任何 clickable、不播报），高温暖红/低温深蓝/雨雪雨蓝。
- * Windows 开始屏幕与「简约卡片」主题共用；「大图标」主题传 darkBg = true。
+ * Windows 开始屏幕与「简约卡片」主题共用；「客厅大屏」主题传 darkBg = true。
  */
 @Composable
 internal fun WeatherInlineBlock(
@@ -412,7 +412,7 @@ internal fun WeatherInlineBlock(
     darkBg: Boolean = false,
 ) {
     if (weather == null) return
-    // v0.15.36：大图标主题用固定深色底，高温红 / 低温蓝换成更亮的色阶保证对比度
+    // v0.15.36：客厅大屏主题用固定深色底，高温红 / 低温蓝换成更亮的色阶保证对比度
     val weatherColor = when (ElderWeatherLogic.tempEmphasis(weather)) {
         ElderWeatherLogic.TempEmphasis.HOT -> if (darkBg) Color(0xFFFF8A80) else Color(0xFFC62828)
         ElderWeatherLogic.TempEmphasis.COLD -> if (darkBg) Color(0xFF90CAF9) else Color(0xFF1565C0)

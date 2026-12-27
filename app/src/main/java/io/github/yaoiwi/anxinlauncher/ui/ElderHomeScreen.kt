@@ -394,7 +394,7 @@ fun ElderHomeScreen(
         Toast.makeText(context, "已经是桌面了", Toast.LENGTH_SHORT).show()
     }
 
-    // v0.15.36：大图标主题固定深色底，临时按深色语义色板渲染（状态栏 / 弹窗 / 二级页同步深色）
+    // v0.15.36：客厅大屏主题固定深色底，临时按深色语义色板渲染（状态栏 / 弹窗 / 二级页同步深色）
     val bigIconTheme = ElderHomeStyle.clamp(homeStyle) == ElderHomeStyle.BIG_ICON
     ElderTheme(dark = darkMode || bigIconTheme) {
         val rootModifier = if (bigIconTheme) {
@@ -797,7 +797,7 @@ private fun HomeContent(
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    // 三套磁贴主题：Windows 磁贴 / 简约卡片 / 大图标（v0.15.36 替换原大字单列）
+    // 三套磁贴主题（设置顺序）：Windows 磁贴 / 客厅大屏 / 简约卡片（v0.15.36 替换原大字单列）
     val style = ElderHomeStyle.clamp(homeStyle)
     val wpStyle = style == ElderHomeStyle.WINDOWS
     val bigIconStyle = style == ElderHomeStyle.BIG_ICON
@@ -1527,7 +1527,7 @@ private fun HomeContent(
                 }
             }
         } else if (bigIconStyle) {
-            // v0.15.36 大图标主题：固定 2 列正方形圆角大块，标签常驻块下方
+            // v0.15.36 客厅大屏主题：固定 2 列正方形圆角大块，标签常驻块下方
             val gridItems = remember(tiles) { ElderStartScreenLogic.ensureFamilyTile(tiles) }
             BoxWithConstraints(modifier = Modifier.weight(1f, fill = true).fillMaxWidth()) {
                 val containerW = maxWidth.value

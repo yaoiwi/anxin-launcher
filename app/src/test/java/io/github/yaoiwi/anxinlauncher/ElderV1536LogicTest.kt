@@ -8,7 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** v0.15.36：「大图标」主题（替换大字单列）纯逻辑与数据兼容 */
+/** v0.15.36：「客厅大屏」主题（原名「大图标」，替换大字单列）纯逻辑与数据兼容 */
 class ElderV1536LogicTest {
 
     @Test
@@ -18,16 +18,29 @@ class ElderV1536LogicTest {
         assertEquals(2, ElderHomeStyle.BIG_ICON)
         assertEquals("简约卡片", ElderHomeStyle.label(ElderHomeStyle.CLASSIC))
         assertEquals("Windows 开始屏幕", ElderHomeStyle.label(ElderHomeStyle.WINDOWS))
-        assertEquals("大图标", ElderHomeStyle.label(ElderHomeStyle.BIG_ICON))
+        assertEquals("客厅大屏", ElderHomeStyle.label(ElderHomeStyle.BIG_ICON))
         assertEquals(0, ElderHomeStyle.clamp(-5))
         assertEquals(2, ElderHomeStyle.clamp(99))
         assertEquals(2, ElderHomeStyle.clamp(2))
     }
 
     @Test
+    fun homeStyle_renamedToLivingRoomLargeScreen_andSearchable() {
+        // v0.15.37：显示名「大图标」改为「客厅大屏」，枚举值与 homeStyle=2 兼容不变
+        assertEquals("客厅大屏", ElderHomeStyle.label(ElderHomeStyle.BIG_ICON))
+        assertTrue(ElderSettingsSearch("客厅大屏").matches(ElderSettingsKeywords.HOME_STYLE))
+        assertTrue(ElderSettingsSearch("客厅").matches(ElderSettingsKeywords.HOME_STYLE))
+        assertTrue(ElderSettingsSearch("大图标").matches(ElderSettingsKeywords.HOME_STYLE))
+        assertTrue(ElderBigIconCreditsContainsNewName())
+    }
+
+    private fun ElderBigIconCreditsContainsNewName(): Boolean =
+        ElderCredits.libraries.any { it.name.contains("客厅大屏") && it.license == "MIT" }
+
+    @Test
     fun glyphPath_coversEveryBuiltInAction_andLeavesAppsToTheirRealIcon() {
         ElderGuard.ACTION_KEYS.forEach { key ->
-            assertNotNull("内置动作缺少大图标图形：$key", ElderBigTileLogic.glyphPath(key))
+            assertNotNull("内置动作缺少客厅大屏图形：$key", ElderBigTileLogic.glyphPath(key))
         }
         val callPerson = ElderGuard.callPersonKey("13800138000")
         val wxVoicePerson = ElderGuard.wxPersonKey(voice = true, contactId = "c1")
@@ -117,7 +130,7 @@ class ElderV1536LogicTest {
 
     @Test
     fun backup_value2NowMeansBigIcon_withoutBumpingBackupVersion() {
-        // 不升级备份版本：旧备份里 homeStyle = 2 仍合法，在新版直接按「大图标」生效
+        // 不升级备份版本：旧备份里 homeStyle = 2 仍合法，在新版直接按「客厅大屏」生效
         val data = ElderBackup.BackupData(
             tiles = listOf(ElderGuard.ACTION_WX_CALL),
             labels = emptyMap(),

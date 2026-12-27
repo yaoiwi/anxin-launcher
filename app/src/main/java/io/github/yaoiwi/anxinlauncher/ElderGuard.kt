@@ -21,7 +21,7 @@ object ElderGuard {
     const val PANEL_PERMISSIONS = "permissions"
     const val PANEL_KEEPALIVE = "keepalive"
 
-    /** 默认桌面主题：1 = Windows 磁贴（0 简约卡片 / 2 大图标），全新安装与旧备份缺省均用此值 */
+    /** 默认桌面主题：1 = Windows 磁贴（0 简约卡片 / 2 客厅大屏），全新安装与旧备份缺省均用此值 */
     const val DEFAULT_HOME_STYLE = 1
 
     // 内置动作磁贴的 key（用 @ 前缀与普通包名区分）
@@ -494,7 +494,7 @@ class ElderPrefs(context: Context) {
     /**
      * v0.4.3：首页磁贴主题。0 = 简约卡片（白底圆角、一行一张，v0.4.1 及之前的样子）；
      * 1 = Windows 磁贴（纯平色块、直角、大小混排、动态信息，v0.4.2 引入）；
-     * 2 = 大图标（v0.15.36：深色底 + 2×3 圆角渐变大块 + 白色实心图标，替换原大字单列）。默认 1。
+     * 2 = 客厅大屏（v0.15.36：深色底 + 2 列圆角渐变大块 + 白色实心图标，替换原大字单列）。默认 1。
      */
     var homeStyle: Int
         get() = sp.getInt("homeStyle", ElderGuard.DEFAULT_HOME_STYLE).coerceIn(0, 2)

@@ -174,12 +174,12 @@ internal fun elderAvatarColor(name: String): Color =
     ElderAvatarColors[(name.hashCode() and 0x7fffffff) % ElderAvatarColors.size]
 
 /**
- * 首页磁贴主题档位（三套）：
+ * 首页磁贴主题档位（三套，设置里展示顺序：Windows 磁贴 → 客厅大屏 → 简约卡片）：
  *  0 = 简约卡片（白底圆角、一行一张，v0.4.1 及之前的样式）
  *  1 = Windows 磁贴（纯平色块、直角、大小混排、动态信息，v0.4.2 引入）
- *  2 = 大图标（v0.15.36：深色底 + 2×3 圆角渐变大块 + 白色实心图标，标签在块下方）
+ *  2 = 客厅大屏（v0.15.36 引入，原名「大图标」：深色底 + 2 列圆角渐变大块 + 白色实心图标，标签在块下方）
  *
- * v0.15.36 起移除原 2 号「大字单列」主题；设置里存过的 2 直接按「大图标」生效，无需迁移。
+ * v0.15.36 起移除原 2 号「大字单列」主题；设置里存过的 2 直接按「客厅大屏」生效，无需迁移。
  */
 internal object ElderHomeStyle {
     const val CLASSIC = 0
@@ -191,7 +191,7 @@ internal object ElderHomeStyle {
     fun label(value: Int): String = when (clamp(value)) {
         CLASSIC -> "简约卡片"
         WINDOWS -> "Windows 开始屏幕"
-        else -> "大图标"
+        else -> "客厅大屏"
     }
 }
 

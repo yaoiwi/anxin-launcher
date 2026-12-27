@@ -1,7 +1,7 @@
 package io.github.yaoiwi.anxinlauncher
 
 /**
- * v0.15.36：「大图标」主题（tvOS 式 2×3 大块圆角磁贴）的纯逻辑。
+ * v0.15.36：「客厅大屏」主题（原名「大图标」，客厅大屏风格 2 列大块圆角磁贴）的纯逻辑。
  *
  * - 内置动作映射到 Phosphor Icons Fill（MIT License, https://phosphoricons.com）白色实心图形；
  * - 第三方应用不映射图形，界面直接读取已安装 App 的官方图标；
