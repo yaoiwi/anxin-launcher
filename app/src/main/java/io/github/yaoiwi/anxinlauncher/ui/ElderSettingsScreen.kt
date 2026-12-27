@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -67,6 +68,7 @@ import io.github.yaoiwi.anxinlauncher.ElderReminderAlarm
 import io.github.yaoiwi.anxinlauncher.ElderRemindersStore
 import io.github.yaoiwi.anxinlauncher.ElderRemoteSms
 import io.github.yaoiwi.anxinlauncher.ElderSettingsKeywords as K
+import io.github.yaoiwi.anxinlauncher.ElderSettingsTabs
 import io.github.yaoiwi.anxinlauncher.ElderSettingsSearch
 import io.github.yaoiwi.anxinlauncher.ElderSosSms
 import io.github.yaoiwi.anxinlauncher.ElderSpeech
@@ -636,14 +638,24 @@ fun ElderSettingsScreen(
     val anyResult = sCommon || sDesktop || sTiles || sFamily || sInfo || sMeds || sAux ||
         sCall || sRemote || sLook || sPin || sBackup || sAbout
 
+    // v0.15.39：底部导航栏当前 Tab（不持久化，每次进设置默认「常用」）；搜索时跨 Tab 显示
+    var selectedSettingsTab by remember { mutableIntStateOf(ElderSettingsTabs.COMMON) }
+    val settingsScroll = rememberScrollState()
+    LaunchedEffect(selectedSettingsTab) { settingsScroll.scrollTo(0) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(SettingsBg)
-            .safeDrawingPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 18.dp),
+            .safeDrawingPadding(),
     ) {
+        // 固定头部：标题与搜索框在所有 Tab 下常驻，切 Tab 或下滑后都能直接搜索
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(top = 14.dp),
+        ) {
         Text("安心桌面 · 子女设置", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = SettingsInk)
         Spacer(Modifier.height(4.dp))
         Text(
@@ -666,7 +678,7 @@ fun ElderSettingsScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    if (anyResult) "已按「${settingsQuery.trim()}」筛选，只显示相关设置"
+                    if (anyResult) "已按「${settingsQuery.trim()}」筛选全部，清空后回到「${ElderSettingsTabs.label(selectedSettingsTab)}」"
                     else "没有找到相关设置，换个词试试",
                     fontSize = 13.sp,
                     color = SettingsSubInk,
@@ -683,10 +695,24 @@ fun ElderSettingsScreen(
                 )
             }
         }
-        Spacer(Modifier.height(14.dp))
+        }
+        Spacer(Modifier.height(12.dp))
 
-        // 未开启 PIN 时给出提醒（默认不强制，避免第一次打开就被挡）；搜索时隐藏，让结果更集中
-        if (!pinEnabled && !search.active) {
+        val groupAllowed: (String) -> Boolean = { title ->
+            ElderSettingsTabs.showGroup(selectedSettingsTab, title, search.active)
+        }
+
+        // 中间内容区独立滚动；底部留给 Miuix NavigationBar
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(settingsScroll)
+                .padding(horizontal = 16.dp),
+        ) {
+
+        // 未开启 PIN 时给出提醒（默认不强制，避免第一次打开就被挡）；只放在「常用」Tab，搜索时隐藏
+        if (!pinEnabled && !search.active && selectedSettingsTab == ElderSettingsTabs.COMMON) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -712,7 +738,7 @@ fun ElderSettingsScreen(
         }
 
         // —— v0.11.1 常用设置（置顶：子女最常处理的几项不用往下翻 30 多项） ——
-        if (sCommon) {
+        if (groupAllowed(K.TITLE_COMMON) && sCommon) {
             Text("常用设置", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SettingsSubInk)
             Spacer(Modifier.height(6.dp))
             AppCard {
@@ -762,7 +788,7 @@ fun ElderSettingsScreen(
         }
 
         // —— 桌面 ——
-        if (sDesktop) {
+        if (groupAllowed(K.TITLE_DESKTOP) && sDesktop) {
             Text("桌面", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SettingsSubInk)
             Spacer(Modifier.height(6.dp))
             AppCard {
@@ -831,7 +857,7 @@ fun ElderSettingsScreen(
         }
 
         // —— 磁贴 ——
-        if (sTiles) {
+        if (groupAllowed(K.TITLE_TILES) && sTiles) {
             Text("桌面磁贴", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SettingsSubInk)
             Spacer(Modifier.height(6.dp))
             AppCard {
@@ -849,7 +875,7 @@ fun ElderSettingsScreen(
         }
 
         // —— 家人（v0.2.0） ——
-        if (sFamily) {
+        if (groupAllowed(K.TITLE_FAMILY) && sFamily) {
             Text("家人", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SettingsSubInk)
             Spacer(Modifier.height(6.dp))
             AppCard {
@@ -871,7 +897,7 @@ fun ElderSettingsScreen(
         }
 
         // —— 紧急信息卡（v0.4.0） ——
-        if (sInfo) {
+        if (groupAllowed(K.TITLE_INFO) && sInfo) {
             Text("紧急信息卡", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SettingsSubInk)
             Spacer(Modifier.height(6.dp))
             AppCard {
@@ -890,7 +916,7 @@ fun ElderSettingsScreen(
         }
 
         // —— 吃药提醒（v0.4.1） ——
-        if (sMeds) {
+        if (groupAllowed(K.TITLE_MEDS) && sMeds) {
             Text("吃药提醒", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SettingsSubInk)
             Spacer(Modifier.height(6.dp))
             AppCard {
@@ -907,7 +933,7 @@ fun ElderSettingsScreen(
             Spacer(Modifier.height(14.dp))
         }
 
-                if (sAux) {
+                if (groupAllowed(K.TITLE_AUX) && sAux) {
     // —— 长辈辅助（v0.5.0）——
             Text("长辈辅助", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SettingsSubInk)
             Spacer(Modifier.height(6.dp))
@@ -1105,7 +1131,7 @@ fun ElderSettingsScreen(
             Spacer(Modifier.height(14.dp))
         }
 
-                if (sCall) {
+                if (groupAllowed(K.TITLE_CALL) && sCall) {
     // —— 通话与微信（v0.3.0） ——
             Text("通话与微信", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SettingsSubInk)
             Spacer(Modifier.height(6.dp))
@@ -1376,7 +1402,7 @@ fun ElderSettingsScreen(
             Spacer(Modifier.height(14.dp))
         }
 
-                if (sRemote) {
+                if (groupAllowed(K.TITLE_REMOTE) && sRemote) {
     // —— 远程看护（v0.12.0：短信报平安 / 找手机） ——
             Text("远程看护", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SettingsSubInk)
             Spacer(Modifier.height(6.dp))
@@ -1405,7 +1431,7 @@ fun ElderSettingsScreen(
             Spacer(Modifier.height(14.dp))
         }
 
-                if (sLook) {
+                if (groupAllowed(K.TITLE_LOOK) && sLook) {
     // —— 长辈界面（v0.2.0） ——
             Text("长辈界面", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SettingsSubInk)
             Spacer(Modifier.height(6.dp))
@@ -1625,7 +1651,7 @@ fun ElderSettingsScreen(
             Spacer(Modifier.height(14.dp))
         }
 
-                if (sPin) {
+                if (groupAllowed(K.TITLE_PIN) && sPin) {
             // —— PIN ——
                     Text("子女设置 PIN 保护", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SettingsSubInk)
                     Spacer(Modifier.height(6.dp))
@@ -1687,7 +1713,7 @@ fun ElderSettingsScreen(
                     Spacer(Modifier.height(14.dp))
         }
 
-                if (sBackup) {
+                if (groupAllowed(K.TITLE_BACKUP) && sBackup) {
             // —— 备份与恢复（v0.4.0） ——
                     Text("备份与恢复", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SettingsSubInk)
                     Spacer(Modifier.height(6.dp))
@@ -1719,7 +1745,7 @@ fun ElderSettingsScreen(
                     }
                     Spacer(Modifier.height(20.dp))
 
-                            if (sAbout) {
+                            if (groupAllowed(K.TITLE_ABOUT) && sAbout) {
                 // —— v0.7.8：关于（开源致谢收进一个入口，避免在设置页一条条铺开） ——
                         Text("关于", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SettingsSubInk)
                         Spacer(Modifier.height(6.dp))
@@ -1742,6 +1768,16 @@ fun ElderSettingsScreen(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(12.dp))
+        }
+
+        // v0.15.39：底部导航栏（Miuix NavigationBar）；搜索时隐藏让结果占满屏幕
+        if (ElderSettingsTabs.showBottomBar(search.active)) {
+            ElderSettingsBottomBar(
+                selectedTab = selectedSettingsTab,
+                permissionsMissing = permissionStatus.values.count { it } < permissionItems.size,
+                onSelect = { selectedSettingsTab = it },
+            )
+        }
     }
     // v0.13.0：备份口令加密导出 / 加密信封导入
     if (showExportDialog) {
