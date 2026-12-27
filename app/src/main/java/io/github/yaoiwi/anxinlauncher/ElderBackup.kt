@@ -23,8 +23,8 @@ import javax.crypto.spec.SecretKeySpec
  */
 object ElderBackup {
     const val BACKUP_TYPE = "anxin-elder-backup"
-    /** v9（0.15.0）新增天气开关与所选城市（不含缓存与 PIN）；旧备份缺字段回落默认值 */
-    const val BACKUP_VERSION = 9
+    /** v10（v0.15.35）补齐默认卡/来电播报/陌生提醒/重复响铃/整点报时/短信看护；旧备份缺字段回落默认值 */
+    const val BACKUP_VERSION = 10
     /** 单张头像 base64 上限（与 FamilyAvatars.MAX_B64_CHARS 对齐，纯逻辑层防坏备份） */
     const val MAX_AVATAR_B64_CHARS = 940_000
 
@@ -57,6 +57,13 @@ object ElderBackup {
         val weatherCityName: String = "",
         val weatherCityLat: Double = 0.0,
         val weatherCityLon: Double = 0.0,
+        /** v0.15.35：补齐此前漏备份的偏好；旧备份缺字段时回落到本应用默认值 */
+        val preferredSimSlot: Int = -1,
+        val announceCaller: Boolean = true,
+        val warnStranger: Boolean = true,
+        val repeatUnconfirmed: Boolean = true,
+        val hourlyChime: Boolean = false,
+        val remoteSms: Boolean = false,
     )
 
     data class BackupData(
@@ -110,7 +117,13 @@ object ElderBackup {
                     .put("weatherCityCode", data.prefs.weatherCityCode)
                     .put("weatherCityName", data.prefs.weatherCityName)
                     .put("weatherCityLat", data.prefs.weatherCityLat)
-                    .put("weatherCityLon", data.prefs.weatherCityLon),
+                    .put("weatherCityLon", data.prefs.weatherCityLon)
+                    .put("preferredSimSlot", data.prefs.preferredSimSlot.coerceIn(-1, 1))
+                    .put("announceCaller", data.prefs.announceCaller)
+                    .put("warnStranger", data.prefs.warnStranger)
+                    .put("repeatUnconfirmed", data.prefs.repeatUnconfirmed)
+                    .put("hourlyChime", data.prefs.hourlyChime)
+                    .put("remoteSms", data.prefs.remoteSms),
             )
             .put("tiles", JSONArray(sanitizeTiles(data.tiles)))
             .put("tileLabels", labelsObj)
@@ -169,6 +182,12 @@ object ElderBackup {
                 weatherCityName = prefsObj.optString("weatherCityName", ""),
                 weatherCityLat = prefsObj.optDouble("weatherCityLat", 0.0),
                 weatherCityLon = prefsObj.optDouble("weatherCityLon", 0.0),
+                preferredSimSlot = prefsObj.optInt("preferredSimSlot", -1).coerceIn(-1, 1),
+                announceCaller = prefsObj.optBoolean("announceCaller", true),
+                warnStranger = prefsObj.optBoolean("warnStranger", true),
+                repeatUnconfirmed = prefsObj.optBoolean("repeatUnconfirmed", true),
+                hourlyChime = prefsObj.optBoolean("hourlyChime", false),
+                remoteSms = prefsObj.optBoolean("remoteSms", false),
             )
             val tiles = sanitizeTiles(
                 (0 until o.optJSONArray("tiles")?.length().let { len -> len ?: 0 })

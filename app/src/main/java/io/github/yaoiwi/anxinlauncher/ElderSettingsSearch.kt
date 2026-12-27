@@ -53,8 +53,8 @@ object ElderSettingsKeywords {
 
     const val HEALTH = "家属配置清单 配置清单 一键体检 体检 检查 诊断 自检 状态 必要设置 缺项"
     const val PERMISSIONS = "权限管理 权限 授权 允许 申请"
-    const val KEEP_ALIVE = "保持运行 保活 电池优化 自启动 后台限制 后台运行 默认桌面 通知 清理"
-    const val TILES = "管理桌面磁贴 磁贴 卡片 桌面 添加 删除 改名 顺序 配色 排列"
+    const val KEEP_ALIVE = "保持运行 保活 电池优化 自启动 后台限制 后台运行 默认桌面 通知 清理 全屏提醒 全屏通知 全屏"
+    const val TILES = "管理桌面磁贴 磁贴 卡片 桌面 添加 删除 改名 顺序 配色 排列 付款码 收款码 扫一扫 双开 微信收款码 支付宝 二维码"
     const val DEFAULT_HOME = "设为默认桌面 默认桌面 默认应用 主页 系统桌面"
     const val PREVIEW_HOME = "预览长辈桌面 预览 桌面 界面"
     const val RETURN_SYSTEM = "返回系统桌面 返回 系统桌面 退出 原桌面 切回"

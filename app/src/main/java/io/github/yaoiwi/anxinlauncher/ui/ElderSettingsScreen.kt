@@ -490,6 +490,13 @@ fun ElderSettingsScreen(
                     weatherCityName = prefs.weatherCityName,
                     weatherCityLat = prefs.weatherCityLat,
                     weatherCityLon = prefs.weatherCityLon,
+                    // v0.15.35：补齐此前漏备份的偏好
+                    preferredSimSlot = prefs.preferredSimSlot,
+                    announceCaller = prefs.announceCaller,
+                    warnStranger = prefs.warnStranger,
+                    repeatUnconfirmed = prefs.repeatUnconfirmed,
+                    hourlyChime = prefs.hourlyChime,
+                    remoteSms = prefs.remoteSms,
                 ),
             )
             val now = System.currentTimeMillis()
@@ -2061,9 +2068,11 @@ fun ElderSettingsScreen(
                     AppButton(text = "确认导入", onClick = {
                         pendingImport = null
                         try {
-                            val saved = ElderTileStore(context).save(data.tiles, data.labels)
+                            // v0.15.35：合并为一次写入（顺序 + 名称 + 配色），避免导入时重复落盘
+                            val saved = ElderTileStore(context).save(data.tiles, data.labels, data.tileColors)
                             tiles = saved.tiles
                             tileLabels = saved.labels
+                            tileColors = data.tileColors
                             // v0.8.0：家人头像一并恢复（坏图/无数据时保留原状，界面回落姓名首字）
                             val restoredFamily = data.family.map { c ->
                                 val b64 = data.avatars[c.id]
@@ -2086,8 +2095,6 @@ fun ElderSettingsScreen(
                             remindersStore.save(data.reminders)
                             remindersCount = data.reminders.size
                             ElderReminderAlarm.scheduleNext(context)
-                            ElderTileStore(context).save(data.tiles, data.labels, data.tileColors)
-                            tileColors = data.tileColors
                             prefs.sosAutoSms = data.prefs.sosAutoSms && smsGranted
                             sosAutoSms = prefs.sosAutoSms
                             prefs.sosRecipientIds = data.prefs.sosRecipientIds
@@ -2112,6 +2119,19 @@ fun ElderSettingsScreen(
                             quietHours = data.prefs.quietHours
                             prefs.returnHomeAfterCall = data.prefs.returnHomeAfterCall
                             returnHomeAfterCall = data.prefs.returnHomeAfterCall
+                            // v0.15.35：同步恢复此前漏掉的偏好，并按恢复后的值重新安排整点报时
+                            prefs.preferredSimSlot = data.prefs.preferredSimSlot
+                            prefs.announceCaller = data.prefs.announceCaller
+                            announceCaller = prefs.announceCaller
+                            prefs.warnStranger = data.prefs.warnStranger
+                            warnStranger = prefs.warnStranger
+                            prefs.repeatUnconfirmed = data.prefs.repeatUnconfirmed
+                            repeatUnconfirmed = prefs.repeatUnconfirmed
+                            prefs.hourlyChime = data.prefs.hourlyChime
+                            hourlyChime = prefs.hourlyChime
+                            if (prefs.hourlyChime) ElderHourlyChime.scheduleNext(context) else ElderHourlyChime.cancel(context)
+                            prefs.remoteSms = data.prefs.remoteSms
+                            remoteSms = prefs.remoteSms
                             prefs.lockHomeLayout = data.prefs.lockHomeLayout
                             lockLayout = prefs.lockHomeLayout
                             prefs.tileSizeMode = data.prefs.tileSizeMode

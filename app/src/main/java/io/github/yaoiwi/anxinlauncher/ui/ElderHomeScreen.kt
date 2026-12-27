@@ -635,9 +635,14 @@ fun ElderHomeScreen(
         val guideKey = qrGuideKey
         if (guideKey != null) {
             val appName = ElderQrLauncher.appName(guideKey)
+            val needTapReceive = guideKey == ElderGuard.ACTION_WX_RECEIVE_QR
             ElderHelperGuideDialog(
                 title = "开启「${appName}快捷助手」",
-                body = "打开「微信通话助手」（系统无障碍服务）后，点「${ElderGuard.tileLabel(guideKey) { it }}」磁贴就能自动找到对应入口，不用在菜单里翻。\n\n只点「我 / 服务 / 收付款 / 二维码收款 / 扫一扫」这类正向入口，绝不碰支付确认、转账或挂断按钮；30 秒内没找到会自动停手。",
+                body = if (needTapReceive) {
+                    "微信收款码会先用启动参数直达「收付款」页，再需要自动点一下「二维码收款」。\n\n打开「微信通话助手」（系统无障碍服务）后，点「微信收款码」磁贴就能自己点这一下；只点「二维码收款」这一个正向入口，绝不碰付款码、支付确认或转账按钮。未看到收款码页会提示并停手，不会把付款码页当作收款码。"
+                } else {
+                    "打开「微信通话助手」（系统无障碍服务）后，点「${ElderGuard.tileLabel(guideKey) { it }}」磁贴就能自动找到对应入口，不用在菜单里翻。\n\n只点「我 / 服务 / 收付款 / 二维码收款 / 扫一扫」这类正向入口，绝不碰支付确认、转账或挂断按钮；30 秒内没找到会自动停手。"
+                },
                 onOpenSettings = {
                     qrGuideKey = null
                     WeChatCallLauncher.openAccessibilitySettings(context)
@@ -1044,7 +1049,12 @@ private fun HomeContent(
         )
     }
 
-    val handleTile: (String) -> Unit = { key ->
+    // v0.15.35：同一张卡片 800ms 内连点只响应第一次，避免重复启动/连开连关（老人手抖或着急时很常见）
+    var lastTileClickAt by remember { mutableLongStateOf(0L) }
+    val handleTile: (String) -> Unit = handle@ { key ->
+        val clickAt = SystemClock.elapsedRealtime()
+        if (!ElderStartScreenLogic.shouldAcceptTileClick(lastTileClickAt, clickAt)) return@handle
+        lastTileClickAt = clickAt
         when {
             key == ElderGuard.ACTION_TODAY -> {
                 if (missedItems.isNotEmpty()) showMissedDialog = true else showTodayDialog = true

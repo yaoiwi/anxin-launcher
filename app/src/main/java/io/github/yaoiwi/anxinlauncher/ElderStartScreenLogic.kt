@@ -13,6 +13,13 @@ import org.json.JSONObject
  * - 动态磁贴在「上半区」错峰慢速轮播（默认关闭，可在设置开启）；底部名称区不参与轮播，永远固定；全部本地数据，不联网。
  */
 object ElderStartScreenLogic {
+    /** v0.15.35：同一张卡片连点节流窗口——老人着急或手抖时会连点，避免重复拉起页面/连开连关手电筒 */
+    const val TILE_CLICK_THROTTLE_MS = 800L
+
+    /** 是否接受这次磁贴点击（距上次点击不足节流窗口则忽略；时间回拨时接受，避免永久卡死） */
+    fun shouldAcceptTileClick(lastClickAtMs: Long, nowMs: Long, windowMs: Long = TILE_CLICK_THROTTLE_MS): Boolean =
+        lastClickAtMs <= 0L || nowMs < lastClickAtMs || nowMs - lastClickAtMs >= windowMs
+
 
     /** 磁贴大小模式：0 统一大磁贴（默认） / 1 大小混排 */
     const val SIZE_UNIFORM = 0

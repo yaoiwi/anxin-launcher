@@ -89,11 +89,11 @@ object ElderQrLauncher {
             try {
                 val intent = Intent(Intent.ACTION_VIEW, uri.toUri()).setPackage(pkg)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                if (intent.resolveActivity(context.packageManager) != null) {
-                    context.startActivity(intent)
-                    ElderLog.log(context, "QR", "${appName(key)} ${ElderGuard.tileLabel(key) { it }}：scheme 直达 $uri")
-                    return true
-                }
+                // v0.15.35：直接 startActivity 并捕获异常，不再先 resolveActivity 预检——
+                // 个别 ROM 在包可见性收紧时会把已声明的 scheme 误报为 null，导致无谓回退
+                context.startActivity(intent)
+                ElderLog.log(context, "QR", "${appName(key)} ${ElderGuard.tileLabel(key) { it }}：scheme 直达 $uri")
+                return true
             } catch (t: Throwable) {
                 ElderLog.log(context, "QR", "scheme 打开失败($uri)：${t.javaClass.simpleName} ${t.message}")
             }

@@ -149,7 +149,7 @@ class ElderV150LogicTest {
             ),
         )
         val json = ElderBackup.build(base, "2026-12-26 07:40").toString()
-        assertEquals(9, ElderBackup.BACKUP_VERSION)
+        assertEquals(10, ElderBackup.BACKUP_VERSION)
         val parsed = ElderBackup.parse(json)!!
         assertTrue(parsed.prefs.weatherEnabled)
         assertEquals(330100, parsed.prefs.weatherCityCode)
