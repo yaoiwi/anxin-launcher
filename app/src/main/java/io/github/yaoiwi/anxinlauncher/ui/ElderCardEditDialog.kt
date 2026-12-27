@@ -377,31 +377,10 @@ internal fun ElderCardEditDialog(
                         }
                     }
 
-                    if (onDelete != null) {
+                    if (onDelete != null && !confirmDelete) {
                         item {
                             Spacer(Modifier.height(14.dp))
-                            if (!confirmDelete) {
-                                AppButton(text = "从首页删除这张卡片", onClick = { confirmDelete = true })
-                            } else {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(MiuixTheme.colorScheme.surfaceVariant)
-                                        .padding(12.dp),
-                                ) {
-                                    Text(
-                                        "确定删除「$label」吗？以后还可在「子女设置 → 管理桌面磁贴」加回来。",
-                                        fontSize = 13.sp,
-                                        lineHeight = 19.sp,
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        AppButton(text = "确定删除", onClick = { onDelete(); onDismiss() })
-                                        AppButton(text = "再想想", onClick = { confirmDelete = false })
-                                    }
-                                }
-                            }
+                            AppButton(text = "从首页删除这张卡片", onClick = { confirmDelete = true })
                         }
                     }
                 }
@@ -485,6 +464,37 @@ internal fun ElderCardEditDialog(
                     }
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         AppButton(text = "返回", onClick = { mode = 0 })
+                    }
+                }
+            }
+
+            // v0.15.38：删除确认放到底部固定区域，不放在滚动列表里，避免按钮被弹窗可视区裁切
+            if (mode == 0 && confirmDelete && onDelete != null) {
+                Spacer(Modifier.height(10.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MiuixTheme.colorScheme.surfaceVariant)
+                        .padding(12.dp),
+                ) {
+                    Text(
+                        "确定删除「$label」吗？以后还可在「子女设置 → 管理桌面磁贴」加回来。",
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        AppButton(
+                            text = "确定删除",
+                            modifier = Modifier.weight(1f),
+                            onClick = { onDelete(); onDismiss() },
+                        )
+                        AppButton(
+                            text = "再想想",
+                            modifier = Modifier.weight(1f),
+                            onClick = { confirmDelete = false },
+                        )
                     }
                 }
             }
