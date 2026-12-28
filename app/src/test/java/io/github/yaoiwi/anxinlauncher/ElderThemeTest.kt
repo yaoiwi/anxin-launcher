@@ -42,6 +42,7 @@ class ElderThemeTest {
         assertTrue("$name 危险色文字/底色对比不足", contrast(palette.danger, palette.bg) >= 4.5)
         assertTrue("$name 危险色文字/卡片对比不足", contrast(palette.danger, palette.card) >= 4.5)
         assertTrue("$name 提示卡文字对比不足", contrast(palette.subInk, palette.hintBg) >= 4.5)
+        assertTrue("$name 设置入口文字对比不足", contrast(palette.chromeInk, palette.chromeFill) >= 4.5)
     }
 
     @Test
@@ -56,5 +57,17 @@ class ElderThemeTest {
         assertTrue(luminance(DarkElderPalette.bg) < luminance(LightElderPalette.bg))
         assertTrue(luminance(DarkElderPalette.card) > luminance(DarkElderPalette.bg))
         assertTrue(luminance(DarkElderPalette.ink) > luminance(DarkElderPalette.bg))
+    }
+
+    @Test
+    fun `首页设置入口_白天用浅底深字且深色自动切换为深底浅字`() {
+        // 白天首页底色是浅灰，设置入口不能再用深蓝灰块，改为浅底深字
+        assertTrue(luminance(LightElderPalette.chromeFill) > 0.6)
+        assertTrue(luminance(LightElderPalette.chromeFill) > luminance(LightElderPalette.chromeInk))
+        assertTrue(contrast(LightElderPalette.chromeInk, LightElderPalette.chromeFill) >= 7.0)
+        // 深色主题仍是深底浅字，并随主题切换
+        assertTrue(luminance(DarkElderPalette.chromeFill) < luminance(LightElderPalette.chromeFill))
+        assertTrue(luminance(DarkElderPalette.chromeInk) > luminance(DarkElderPalette.chromeFill))
+        assertTrue(contrast(DarkElderPalette.chromeInk, DarkElderPalette.chromeFill) >= 7.0)
     }
 }

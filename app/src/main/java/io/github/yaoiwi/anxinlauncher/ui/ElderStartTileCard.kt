@@ -376,12 +376,12 @@ private fun HeaderSmallButton(text: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .height(33.dp)
-            .background(ElderWpTiles.back)
+            .background(elderColors.chromeFill)
             .clickableNoRipple(onClick = onClick)
             .padding(horizontal = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Color.White, maxLines = 1)
+        Text(text, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = elderColors.chromeInk, maxLines = 1)
     }
 }
 

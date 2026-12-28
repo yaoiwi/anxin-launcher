@@ -1219,7 +1219,7 @@ private fun HomeContent(
                     .fillMaxWidth()
                     .heightIn(min = 52.dp)
                     .clip(RoundedCornerShape(if (wpStyle) 0.dp else 16.dp))
-                    .background(if (wpStyle) ElderWpTiles.back else ElderCard)
+                    .background(if (wpStyle) elderColors.chromeFill else ElderCard)
                     .clickable(onClickLabel = "打开子女设置") {
                         onRefreshTiles()
                         context.startActivity(Intent(context, ElderSettingsActivity::class.java))
@@ -1231,7 +1231,7 @@ private fun HomeContent(
                     "子女设置",
                     fontSize = tierSp(18, fontTier),
                     fontWeight = FontWeight.Bold,
-                    color = if (wpStyle) ElderWpTiles.onTile else ElderAccent,
+                    color = if (wpStyle) elderColors.chromeInk else ElderAccent,
                     maxLines = 1,
                 )
             }
