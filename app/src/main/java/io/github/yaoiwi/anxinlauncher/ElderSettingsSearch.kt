@@ -68,7 +68,7 @@ object ElderSettingsKeywords {
     const val REPEAT_RING = "提醒没确认就重复响铃 重复响铃 没确认 未确认 重复 响铃 再响"
     const val SPEAK_REMINDERS = "提醒到点语音播报 语音播报 朗读 播报 语音 到点"
     const val QUIET_HOURS = "夜间勿扰 夜间 勿扰 晚上 夜里 22:00 07:00 推迟 勿扰模式"
-    const val VOICE_ENGINE = "语音引擎与报时 语音 报时 整点 引擎 文字转语音 音色 时钟"
+    const val VOICE_ENGINE = "语音播报引擎 语音 引擎 文字转语音 播报 音色 提醒 来电"
     const val LOG = "运行日志 日志 排查 导出 微信版本 问题反馈 崩溃 异常"
     const val DIRECT_DIAL = "一键直拨 一键直拨电话 直拨 直接拨打 拨号 确认"
     const val SIM = "默认电话卡 电话卡 双卡 卡1 卡2 sim 卡槽"

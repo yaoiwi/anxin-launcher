@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import android.os.Build
 import android.content.pm.PackageManager
 import android.provider.MediaStore
 import android.net.Uri
@@ -104,6 +105,7 @@ import io.github.yaoiwi.anxinlauncher.ElderMeds
 import io.github.yaoiwi.anxinlauncher.ElderMedsStore
 import io.github.yaoiwi.anxinlauncher.ElderMissedCalls
 import io.github.yaoiwi.anxinlauncher.ElderMissedReminders
+import io.github.yaoiwi.anxinlauncher.ElderPermissions
 import io.github.yaoiwi.anxinlauncher.ElderPrefs
 import io.github.yaoiwi.anxinlauncher.ElderQrLauncher
 import io.github.yaoiwi.anxinlauncher.ElderReminderAlarm
@@ -127,7 +129,9 @@ import io.github.yaoiwi.anxinlauncher.launchPackageTarget
 import io.github.yaoiwi.anxinlauncher.queryLaunchableApps
 import io.github.yaoiwi.anxinlauncher.queryPackageLaunchTargets
 import io.github.yaoiwi.anxinlauncher.readPickedPhoneNumber
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
@@ -136,101 +140,6 @@ import java.util.Locale
 import androidx.compose.foundation.layout.widthIn
 
 
-private fun toast(context: Context, msg: String) {
-    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-}
-
-
-/** v0.10.0：打开子女设置并直达某个面板（未完成向导时由设置页跳到对应步骤） */
-private fun openSettingsPanel(context: Context, panel: String) {
-    try {
-        context.startActivity(
-            Intent(context, ElderSettingsActivity::class.java)
-                .putExtra(ElderGuard.EXTRA_SETTINGS_PANEL, panel)
-        )
-    } catch (_: Throwable) {
-        toast(context, "打不开子女设置，请再试一次")
-    }
-}
-
-/** v0.5.5：报时失败时明确提示原因，不再静默无声 */
-private fun speakTime(context: Context, nowMillis: Long) {
-    ElderSpeech.speak(context, ElderSpeech.timeAnnouncement(nowMillis)) { reason ->
-        Toast.makeText(context, "报时失败：$reason", Toast.LENGTH_LONG).show()
-    }
-}
-
-private enum class HomeOverlay {
-    NONE, FAMILY, SOS, WX_CALL, INFO_CARD, NIGHT,
-    MISSED, CALL,
-}
-
-/** 内置动作与名称解析（与 PackageManager 打交道，放 UI 层，纯过滤逻辑在 ElderGuard 单测） */
-internal fun elderTileLabel(context: Context, key: String): String =
-    ElderGuard.tileLabel(key) { pkg ->
-        try {
-            val pm = context.packageManager
-            pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
-        } catch (_: Exception) { pkg }
-    }
-
-private fun launchElderTile(context: Context, key: String) {
-    val intent: Intent = when (key) {
-        ElderGuard.ACTION_DIAL -> Intent(Intent.ACTION_DIAL, "tel:".toUri())
-        ElderGuard.ACTION_SMS -> Intent(Intent.ACTION_SENDTO, "smsto:".toUri())
-        ElderGuard.ACTION_CAMERA -> Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
-        else -> context.packageManager.getLaunchIntentForPackage(key)
-            ?: Intent(Intent.ACTION_VIEW).apply { setPackage(key) }
-    }
-    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    // v0.7.3：「打电话」磁贴也沿用系统默认电话卡，避免双卡弹窗
-    if (key == ElderGuard.ACTION_DIAL) {
-        ElderCallSim.applyDefaultSim(context, intent)
-        // v0.12.0：从桌面打开拨号盘也记一次，挂断后自动回桌面
-        io.github.yaoiwi.anxinlauncher.ElderCallReturn.markLaunchedFromHome(context)
-    }
-    val pm = context.packageManager
-    val canOpen = try { intent.resolveActivity(pm) != null } catch (_: Exception) { true }
-    if (!canOpen) {
-        Toast.makeText(context, "这个应用暂时打不开，请联系子女", Toast.LENGTH_SHORT).show()
-        return
-    }
-    try {
-        context.startActivity(intent)
-    } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "找不到对应的应用，请联系子女", Toast.LENGTH_SHORT).show()
-    } catch (t: Throwable) {
-        Toast.makeText(context, "打开失败：${t.message ?: "未知原因"}", Toast.LENGTH_SHORT).show()
-    }
-}
-
-/** 返回原桌面：直接拉起另一个 HOME 桌面 Activity；找不到就跳系统默认应用设置页。绝不锁死。 */
-internal fun returnToOriginalLauncher(context: Context) {
-    val pm = context.packageManager
-    val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-    val candidates: List<Pair<String, String>> = try {
-        pm.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY).map {
-            it.activityInfo.packageName to it.activityInfo.name
-        }
-    } catch (_: Exception) { emptyList() }
-    val fallback = ElderGuard.pickFallbackLauncher(candidates, context.packageName)
-    if (fallback != null) {
-        try {
-            val intent = Intent(Intent.ACTION_MAIN)
-                .addCategory(Intent.CATEGORY_HOME)
-                .setComponent(ComponentName(fallback.first, fallback.second))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(intent)
-            Toast.makeText(context, "已回到原桌面；若不再使用长辈桌面，可在系统「默认桌面」里更换", Toast.LENGTH_LONG).show()
-            return
-        } catch (_: Throwable) { /* 回落到系统设置页 */ }
-    }
-    try {
-        context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (_: Throwable) {
-        context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
-}
 
 @Composable
 fun ElderHomeScreen(
@@ -293,9 +202,56 @@ fun ElderHomeScreen(
     var showEditPin by remember { mutableStateOf(false) }
     // v0.13.0：上次崩溃提示条点开后，用运行日志弹窗展示记录（不用再进子女设置）
     var showCrashLog by remember { mutableStateOf(false) }
-    // v0.10.0：安装后第一次进入桌面，先提醒子女把「权限」和「保活」配好（只弹一次）
+    // v0.10.0 / v0.15.49：安装后第一次进入桌面，集中罗列全部需要的权限让子女允许（只弹一次）
     var showFirstRun by remember {
         mutableStateOf(ElderKeepAlive.shouldPromptFirstRun(prefs.setupWizardDone, prefs.firstRunPromptShown))
+    }
+    val firstRunItems = remember { ElderPermissions.itemsFor(Build.VERSION.SDK_INT) }
+    val firstRunSpecialItems = remember { ElderPermissions.specialItemsFor(Build.VERSION.SDK_INT) }
+    var firstRunPermissionStatus by remember {
+        mutableStateOf(firstRunItems.associate { item ->
+            item.permission to (context.checkSelfPermission(item.permission) == PackageManager.PERMISSION_GRANTED)
+        })
+    }
+    var firstRunStatusTick by remember { mutableIntStateOf(0) }
+    // v0.15.53：权限被设为「不再询问」时，系统不会再弹授权框，需要在首次清单里明确提示并引导去系统设置
+    var firstRunHardDeniedKeys by remember { mutableStateOf(setOf<String>()) }
+    val firstRunSpecialStatus: Map<String, Boolean> = remember(firstRunStatusTick) {
+        specialPermissionStatus(context)
+    }
+    val firstRunRoleLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        elderToast(context, "若未切换成功，可到系统「默认应用 → 桌面」里选择「安心桌面」")
+    }
+    val firstRunPermissionsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        firstRunPermissionStatus = firstRunPermissionStatus.mapValues { (permission, _) ->
+            result[permission] == true ||
+                context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+        }
+        val activity = context as? androidx.activity.ComponentActivity
+        firstRunHardDeniedKeys = result.filter { (perm, granted) ->
+            !granted && activity?.shouldShowRequestPermissionRationale(perm) == false
+        }.keys
+        firstRunStatusTick++
+    }
+    DisposableEffect(showFirstRun) {
+        val owner = context as? androidx.lifecycle.LifecycleOwner
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME && showFirstRun) {
+                firstRunPermissionStatus = firstRunItems.associate { item ->
+                    item.permission to (context.checkSelfPermission(item.permission) == PackageManager.PERMISSION_GRANTED)
+                }
+                firstRunHardDeniedKeys = firstRunHardDeniedKeys.filter { perm ->
+                    context.checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED
+                }.toSet()
+                firstRunStatusTick++
+            }
+        }
+        owner?.lifecycle?.addObserver(observer)
+        onDispose { owner?.lifecycle?.removeObserver(observer) }
     }
 
     // v0.7.0：Windows 磁贴主题下，二级页面（家人 / 微信 / 求助 / 信息卡 / 未接来电 / 打电话通讯录与拨号盘）同步使用磁贴色块
@@ -305,8 +261,13 @@ fun ElderHomeScreen(
         contacts = if (target == HomeOverlay.NONE) emptyList() else familyStore.load()
         if (target == HomeOverlay.MISSED) {
             val seen = prefs.missedSeenAtMs
-            missedCalls = ElderMissedCalls.query(context, seen)
-            prefs.missedSeenAtMs = System.currentTimeMillis()
+            // v0.15.53：先记下查询前的时间点再查，避免查询瞬间进来的新未接被一起标成「已看」；
+            // 未授予通话记录权限时不要推进已读时间，否则以后授权了会把历史未接藏掉
+            val queryAt = System.currentTimeMillis()
+            missedCalls = ElderMissedCalls.query(context, seen, queryAt)
+            val canRead = context.checkSelfPermission(android.Manifest.permission.READ_CALL_LOG) ==
+                PackageManager.PERMISSION_GRANTED
+            if (canRead) prefs.missedSeenAtMs = queryAt
         }
         overlay = target
     }
@@ -367,7 +328,7 @@ fun ElderHomeScreen(
         contacts = family
         val address = try { ElderInfoCardStore(context).load().address } catch (_: Throwable) { "" }
         sosSmsStatus = try {
-            ElderSosSms.send(
+            ElderSosSms.sendWithCurrentLocation(
                 context, family, address,
                 selectedIdsRaw = prefs.sosRecipientIds,
                 autoSmsEnabled = prefs.sosAutoSms,
@@ -453,7 +414,7 @@ fun ElderHomeScreen(
                             missedCalls = emptyList()
                             prefs.missedSeenAtMs = System.currentTimeMillis()
                             onRefreshTiles()
-                            toast(context, "未接来电已全部标记已读")
+                            elderToast(context, "未接来电已全部标记已读")
                         },
                         onBack = closeOverlay,
                     )
@@ -514,48 +475,31 @@ fun ElderHomeScreen(
             }
         }
 
-        // v0.10.0：第一次进入桌面时，提醒子女先做「权限」和「保活」两件事
+        // v0.15.49：首次进入桌面，集中罗列全部需要的权限，让子女一次允许或逐项允许
         if (showFirstRun) {
             val dismissFirstRun: () -> Unit = {
                 prefs.firstRunPromptShown = true
                 showFirstRun = false
             }
-            Dialog(onDismissRequest = dismissFirstRun, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
-                        .background(MiuixTheme.colorScheme.surface).padding(20.dp),
-                ) {
-                    Text("第一次使用，请子女帮忙设置", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "为了让老人用着稳定，先完成两件事：\n" +
-                            "1. 给权限：按用途允许拨号、未接来电、吃药提醒等；\n" +
-                            "2. 做保活：设为默认桌面、忽略电池优化、允许自启动，避免被系统清理。\n\n" +
-                            "点下面按钮进入子女设置，向导会一步步带你完成。",
-                        fontSize = 14.sp, lineHeight = 22.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AppButton(
-                            text = "去设置权限",
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                dismissFirstRun()
-                                openSettingsPanel(context, ElderGuard.PANEL_PERMISSIONS)
-                            },
-                        )
-                        AppButton(
-                            text = "去设置保活",
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                dismissFirstRun()
-                                openSettingsPanel(context, ElderGuard.PANEL_KEEPALIVE)
-                            },
-                        )
-                        AppButton(text = "稍后再说", modifier = Modifier.fillMaxWidth(), onClick = dismissFirstRun)
-                    }
-                }
-            }
+            ElderFirstRunPermissionsDialog(
+                items = firstRunItems,
+                specialItems = firstRunSpecialItems,
+                permissionStatus = firstRunPermissionStatus,
+                specialStatus = firstRunSpecialStatus,
+                onGrantAll = {
+                    firstRunPermissionsLauncher.launch(ElderPermissions.allPermissions(Build.VERSION.SDK_INT))
+                },
+                onGrantItem = { item -> firstRunPermissionsLauncher.launch(arrayOf(item.permission)) },
+                onOpenSpecial = { item -> openSpecialPermissionSettings(context, item) },
+                onOpenDefaultHome = { openDefaultHomeSettings(context, firstRunRoleLauncher) },
+                onOpenKeepAlive = {
+                    dismissFirstRun()
+                    openSettingsPanel(context, ElderGuard.PANEL_KEEPALIVE)
+                },
+                onDismiss = dismissFirstRun,
+                hardDenied = firstRunHardDeniedKeys.isNotEmpty(),
+                onOpenAppSettings = { ElderPermissions.openAppSettings(context) },
+            )
         }
 
         // v0.15.3：微信自动拨号最终失败后回到桌面展示的大字常驻说明（不自动消失，可一键改打普通电话）
@@ -952,10 +896,18 @@ private fun HomeContent(
             "下个提醒 ${r.title} ${r.time}"
         }
     }
-    val missedCount = remember(refreshTick, now / 15_000L) {
-        val granted = context.checkSelfPermission(android.Manifest.permission.READ_CALL_LOG) ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (granted) ElderMissedCalls.query(context, prefs.missedSeenAtMs).size else 0
+    // v0.15.53：未接来电改到 IO 线程每 15 秒刷新（原先在组合期主线程同步查系统通话记录，
+    // 记录多时会卡桌面；且非 Windows 主题原先只随分钟时钟刷新，实际不是 15 秒）
+    var missedCount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(refreshTick) {
+        while (true) {
+            val granted = context.checkSelfPermission(android.Manifest.permission.READ_CALL_LOG) ==
+                PackageManager.PERMISSION_GRANTED
+            missedCount = if (!granted) 0 else withContext(Dispatchers.IO) {
+                try { ElderMissedCalls.query(context, prefs.missedSeenAtMs).size } catch (_: Throwable) { 0 }
+            }
+            delay(15_000L)
+        }
     }
     // 「找联系人」磁贴：调起系统通讯录选择器挑号码（免 READ_CONTACTS），返回后按当前设置拨号
     val contactPickLauncher = rememberLauncherForActivityResult(
@@ -1022,7 +974,7 @@ private fun HomeContent(
                 ElderLog.log(context, "AnxDualApp", "pick pkg=$pkg index=${chosen?.let { targets.indexOf(it) } ?: -1}")
                 if (chosen != null) {
                     if (!launchPackageTarget(context, chosen, expectSystemDualPick = true)) {
-                        toast(context, "默认的那个暂时打不开，可长按卡片编辑重选默认")
+                        elderToast(context, "默认的那个暂时打不开，可长按卡片编辑重选默认")
                     }
                 } else {
                     dualPrompt = Triple(pkg, elderTileLabel(context, pkg), targets)
@@ -1056,7 +1008,7 @@ private fun HomeContent(
                 )
                 dualPrompt = null
                 if (!launchPackageTarget(context, target, expectSystemDualPick = true)) {
-                    toast(context, "这个应用暂时打不开，请确认它在系统里已开启")
+                    elderToast(context, "这个应用暂时打不开，请确认它在系统里已开启")
                 }
             },
             onDismiss = { dualPrompt = null },
@@ -1140,7 +1092,7 @@ private fun HomeContent(
             .fillMaxSize()
             .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 14.dp),
     ) {
-        // v0.5.3：时钟区独占整行，操作按钮另起一行——避免按钮与时钟文字争宽、遮挡「点一下报时」
+        // v0.5.3：时钟区独占整行，操作按钮另起一行——避免按钮与时钟文字争宽
         Column(modifier = Modifier.fillMaxWidth()) {
             if (wpStyle) {
                 // v0.14.4 开始屏幕：顶部固定时间带（不滚动、不翻面），右上角只留「设置」
@@ -1161,7 +1113,6 @@ private fun HomeContent(
                     nextMedLine = nextMedLine,
                     nextReminderLine = nextReminderLine,
                     missedCount = missedCount,
-                    onSpeakTime = { speakTime(context, now) },
                     onOpenMissed = { onOpenMissed() },
                     onOpenSettings = {
                         onRefreshTiles()
@@ -1169,7 +1120,7 @@ private fun HomeContent(
                     },
                 )
             } else {
-            // 天气块与「点一下报时」分离；用真实容器宽度计算时间字号与天气规格，防窄屏/特大字体挤压
+            // 用真实容器宽度计算时间字号与天气规格，防窄屏/特大字体挤压
             val fontScaleNow = LocalDensity.current.fontScale
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val availW = maxWidth.value.toInt()
@@ -1184,11 +1135,7 @@ private fun HomeContent(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.Top,
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable(onClickLabel = "语音报时") { speakTime(context, now) },
-                    ) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = SimpleDateFormat("HH:mm", locale).format(Date(now)),
                             fontSize = nonWpClockSp.sp,
@@ -1264,12 +1211,6 @@ private fun HomeContent(
                         modifier = Modifier.clickable { onOpenMissed() },
                     )
                 }
-                Text(
-                    text = "🔊 点一下时间报时",
-                    fontSize = 13.sp,
-                    color = ElderSubInk,
-                    maxLines = 1,
-                )
             }
             Spacer(Modifier.height(8.dp))
             // v0.7.0：移除语音交互后只保留「子女设置」整行入口；Windows 磁贴主题下改为直角纯色块
@@ -1386,7 +1327,7 @@ private fun HomeContent(
                                     try {
                                         smsPermissionLauncher.launch(android.Manifest.permission.SEND_SMS)
                                     } catch (_: Throwable) {
-                                        toast(context, "打不开权限申请弹窗，请到系统应用设置里允许「发送短信」")
+                                        elderToast(context, "打不开权限申请弹窗，请到系统应用设置里允许「发送短信」")
                                     }
                                 ElderHomeWarnings.TARGET_NOTIFICATION_ACCESS ->
                                     if (!ElderRemoteSms.openNotificationAccessSettings(context)) {

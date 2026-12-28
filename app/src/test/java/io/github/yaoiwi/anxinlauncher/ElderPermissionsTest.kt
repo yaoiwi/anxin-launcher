@@ -59,6 +59,28 @@ class ElderPermissionsTest {
     }
 
     @Test
+    fun `特殊授权清单_全屏提醒仅Android14以上且各项唯一`() {
+        val s26 = ElderPermissions.specialItemsFor(26)
+        val s33 = ElderPermissions.specialItemsFor(33)
+        val s34 = ElderPermissions.specialItemsFor(34)
+        assertEquals(3, s26.size)
+        assertEquals(3, s33.size)
+        assertEquals(4, s34.size)
+        assertFalse(s33.any { it.key == "fullscreen" })
+        assertTrue(s34.any { it.key == "fullscreen" })
+        listOf("notification_access", "accessibility", "battery").forEach { key ->
+            assertTrue(s26.any { it.key == key })
+        }
+        assertEquals(
+            ElderPermissions.SPECIAL_ITEMS.size,
+            ElderPermissions.SPECIAL_ITEMS.map { it.key }.distinct().size,
+        )
+        assertTrue(ElderPermissions.SPECIAL_ITEMS.all {
+            it.title.isNotBlank() && it.reason.isNotBlank()
+        })
+    }
+
+    @Test
     fun `单项状态_按权限判定`() {
         val status = mapOf(android.Manifest.permission.CALL_PHONE to true)
         assertTrue(ElderPermissions.isGranted(ElderPermissions.CALL, status))

@@ -9,14 +9,16 @@ import android.location.LocationManager
 import android.os.Handler
 import android.os.Looper
 import android.telephony.SmsManager
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 /**
  * 紧急求助自动短信（v0.5.0 起，默认关闭，需子女显式开启并授予 SEND_SMS / 定位权限）：
  *  - 老人长按 2 秒进紧急求助页时，自动给「管理家人」里最多 3 位有手机号的家人发同一条求助短信；
  *    v0.15.3 起支持子女在「紧急短信接收人」里勾选指定最多 3 位，未指定时沿用「排序最前 3 位」默认规则；
- *  - 位置优先取系统「最后已知位置」（ACCESS_COARSE_LOCATION，不持续定位、不上传），
- *    没有定位权限或没有定位结果时回落到紧急信息卡里的家庭住址；
+ *  - v0.15.50：紧急求助与报平安一致，也先主动取一次「现在的定位」（最多 5 秒），
+ *    拿不到再回落系统「最后已知位置」（ACCESS_COARSE_LOCATION，不持续定位、不上传），
+ *    仍没有时回落到紧急信息卡里的家庭住址；
  *  - v0.15.3：发送时带 sentIntent 结果回执，求助页能区分「已提交发送 / 发送失败（无信号、飞行模式等）」，
  *    不再把「调用了发送接口」当成一定发出去了；短信正文与状态文案均为纯函数，JVM 单测可覆盖。
  */
@@ -33,6 +35,12 @@ object ElderSosSms {
 
     /** 系统最后已知位置超过此时长视为偏旧，短信里附位置更新时间提醒家属 */
     const val LOCATION_STALE_MS = 30 * 60_000L
+
+    /** 主动取一次当前位置的等待上限；超时回落到系统最后已知位置（仍附更新时间提示） */
+    const val LOCATION_REQUEST_TIMEOUT_MS = 8_000L
+
+    /** 紧急求助主动定位的等待上限：比报平安更短，避免耽误紧急拨号 */
+    const val SOS_LOCATION_TIMEOUT_MS = 5_000L
 
     data class SosSmsStatus(val text: String, val isError: Boolean)
 
@@ -53,6 +61,7 @@ object ElderSosSms {
 
     private val batchSeq = AtomicLong(1L)
     private val reqCodeSeq = java.util.concurrent.atomic.AtomicInteger(10)
+    private val locatingInProgress = AtomicBoolean(false)
     private val mainHandler: Handler by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { Handler(Looper.getMainLooper()) }
     private val lock = Any()
     private var currentBatch: Batch? = null
@@ -93,6 +102,12 @@ object ElderSosSms {
      */
     fun cooldownStatus(lastBatchStatus: SosSmsStatus?): SosSmsStatus =
         lastBatchStatus ?: resendCooldownStatus()
+
+    /** 主动定位 → 最后已知位置 → 家庭住址，逐级回落（纯函数，便于单测） */
+    fun resolveSosPlace(current: String?, lastKnown: String?, addressFallback: String?): String? =
+        current?.trim()?.takeIf { it.isNotEmpty() }
+            ?: lastKnown?.trim()?.takeIf { it.isNotEmpty() }
+            ?: addressFallback?.trim()?.takeIf { it.isNotEmpty() }
 
     fun composeBody(place: String?): String {
         val base = "紧急求助！我在使用「安心桌面」，请尽快给我打电话或来找我。"
@@ -165,6 +180,12 @@ object ElderSosSms {
         else -> SosSmsStatus("正在给 $targetCount 位家人发送求助短信…紧急时请同时拨打 120/110", false)
     }
 
+    /** v0.15.50：等待一次当前定位时的求助页状态，明确告诉家属短信正在路上 */
+    fun locatingStatus(targetCount: Int): SosSmsStatus = SosSmsStatus(
+        "正在获取当前位置并给 $targetCount 位家人发送求助短信…紧急时请同时拨打 120/110",
+        isError = false,
+    )
+
     fun afterResultsStatus(expected: Int, ok: Int, failed: Int, timedOut: Boolean = false): SosSmsStatus = when {
         expected <= 0 -> SosSmsStatus("没有可接收求助短信的家人手机号！请直接拨打紧急电话", true)
         ok <= 0 -> SosSmsStatus("求助短信未能发出（可能无信号、飞行模式或欠费），请直接点下方家人电话拨打！", true)
@@ -189,6 +210,86 @@ object ElderSosSms {
                 formatLocationWithFreshness(best.latitude, best.longitude, best.time, System.currentTimeMillis())
             } else null
         } catch (_: Throwable) { null }
+    }
+
+    /**
+     * 主动取一次「现在的定位」（v0.15.48，供短信报平安使用）：
+     *  - 只请求一次 single update，不持续定位、不后台跟踪、不上传；
+     *  - 网络定位与 GPS 同时尝试，拿到第一个有效 fix 即回调，避免为等 GPS 拖慢回复；
+     *  - 超时或全部失败时回落系统最后已知位置（带更新时间提示），再拿不到则回调 null；
+     *  - 回调最多执行一次，且始终在主线程。
+     */
+    @Suppress("DEPRECATION")
+    fun requestCurrentLocation(
+        context: Context,
+        timeoutMs: Long = LOCATION_REQUEST_TIMEOUT_MS,
+        onResult: (String?) -> Unit,
+    ) {
+        val app = context.applicationContext
+        val granted = app.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED ||
+            app.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        val lm = try { app.getSystemService(Context.LOCATION_SERVICE) as? LocationManager } catch (_: Throwable) { null }
+        if (!granted || lm == null) {
+            onResult(null)
+            return
+        }
+        val providers = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+            .filter { try { lm.isProviderEnabled(it) } catch (_: Throwable) { false } }
+        if (providers.isEmpty()) {
+            onResult(lastKnownLocationText(app))
+            return
+        }
+        val handler = Handler(Looper.getMainLooper())
+        val done = AtomicBoolean(false)
+        val listeners = ArrayList<android.location.LocationListener>()
+        var best: Location? = null
+        lateinit var timeoutTask: Runnable
+        val finish: (Location?) -> Unit = { fix ->
+            if (done.compareAndSet(false, true)) {
+                handler.removeCallbacks(timeoutTask)
+                listeners.forEach { l -> try { lm.removeUpdates(l) } catch (_: Throwable) {} }
+                val chosen = fix ?: best
+                val valid = chosen?.takeIf { it.latitude in -90.0..90.0 && it.longitude in -180.0..180.0 }
+                val text = if (valid != null) {
+                    formatLocationWithFreshness(valid.latitude, valid.longitude, valid.time, System.currentTimeMillis())
+                } else {
+                    lastKnownLocationText(app)
+                }
+                onResult(text)
+            }
+        }
+        timeoutTask = Runnable { finish(null) }
+        var registered = 0
+        for (provider in providers) {
+            val listener = object : android.location.LocationListener {
+                override fun onLocationChanged(location: Location) {
+                    val curBest = best
+                    if (curBest == null || location.time >= curBest.time) best = location
+                    if (location.latitude in -90.0..90.0 && location.longitude in -180.0..180.0) {
+                        finish(location)
+                    }
+                }
+
+                @Suppress("DEPRECATION")
+                @Deprecated("Deprecated in Java")
+                override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
+
+                override fun onProviderEnabled(provider: String) {}
+                override fun onProviderDisabled(provider: String) {}
+            }
+            listeners.add(listener)
+            try {
+                lm.requestSingleUpdate(provider, listener, Looper.getMainLooper())
+                registered++
+            } catch (_: Throwable) { /* 单个 provider 不可用不影响其他 provider */ }
+        }
+        if (registered == 0) {
+            finish(null)
+        } else {
+            handler.postDelayed(timeoutTask, timeoutMs.coerceAtLeast(1_000L))
+        }
     }
 
     /** 系统 sentIntent 回执到达（同一收件人可能有多条分片，须等该收件人所有分片都回调后再计一次成败） */
@@ -237,6 +338,7 @@ object ElderSosSms {
         addressFallback: String?,
         selectedIdsRaw: String = "",
         autoSmsEnabled: Boolean = true,
+        locationOverride: String? = null,
     ): SosSmsStatus {
         val app = context.applicationContext
         val prefs = ElderPrefs(app)
@@ -254,7 +356,7 @@ object ElderSosSms {
         }
 
         val batchId = batchSeq.getAndIncrement()
-        val body = composeBody(lastKnownLocationText(app) ?: addressFallback)
+        val body = composeBody(resolveSosPlace(locationOverride, lastKnownLocationText(app), addressFallback))
         val sms = try {
             app.getSystemService(SmsManager::class.java) ?: @Suppress("DEPRECATION") SmsManager.getDefault()
         } catch (_: Throwable) { null }
@@ -318,6 +420,56 @@ object ElderSosSms {
         }, RESULT_TIMEOUT_MS)
 
         return afterSendSubmittedStatus(batchId)
+    }
+
+    /**
+     * v0.15.50：紧急求助也先主动取一次「现在的定位」，再发求助短信。
+     *  - 前置校验（开关 / 短信权限 / 家人号码 / 30 秒冷却）失败时立即返回原状态，不白等定位；
+     *  - 等待定位期间给求助页推送「正在获取当前位置…」，并防止连点重复发起；
+     *  - 定位最多等 [timeoutMs]（默认 5 秒），超时或失败由 [send] 自动回落最后已知位置 → 家庭住址。
+     */
+    fun sendWithCurrentLocation(
+        context: Context,
+        contacts: List<FamilyContact>,
+        addressFallback: String?,
+        selectedIdsRaw: String = "",
+        autoSmsEnabled: Boolean = true,
+        timeoutMs: Long = SOS_LOCATION_TIMEOUT_MS,
+    ): SosSmsStatus {
+        val app = context.applicationContext
+        val prefs = ElderPrefs(app)
+        val nowMs = System.currentTimeMillis()
+        val permissionGranted = hasSmsPermission(app)
+        val targets = if (permissionGranted && autoSmsEnabled) recipients(contacts, selectedIdsRaw) else emptyList()
+        val initial = initialStatus(autoSmsEnabled, permissionGranted, targets.size)
+        if (!autoSmsEnabled || !permissionGranted || targets.isEmpty()) {
+            synchronized(lock) { currentBatch = null }
+            return initial
+        }
+        if (isWithinResendCooldown(prefs.lastSosSmsSentAtMs, nowMs)) {
+            return cooldownStatus(synchronized(lock) { currentBatch?.lastStatus })
+        }
+        if (!locatingInProgress.compareAndSet(false, true)) {
+            return locatingStatus(targets.size)
+        }
+        val status = locatingStatus(targets.size)
+        notifyStatus(status)
+        requestCurrentLocation(app, timeoutMs) { location ->
+            try {
+                val sent = send(
+                    app, contacts, addressFallback,
+                    selectedIdsRaw = selectedIdsRaw,
+                    autoSmsEnabled = autoSmsEnabled,
+                    locationOverride = location,
+                )
+                notifyStatus(sent)
+            } catch (_: Throwable) {
+                notifyStatus(afterResultsStatus(targets.size, 0, targets.size))
+            } finally {
+                locatingInProgress.set(false)
+            }
+        }
+        return status
     }
 
     private fun afterSendSubmittedStatus(batchId: Long): SosSmsStatus = synchronized(lock) {

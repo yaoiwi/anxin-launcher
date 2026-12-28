@@ -9,6 +9,9 @@ import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * v0.7.2：本地运行日志（只写到应用私有目录 `files/logs/anxin-log.txt`，不联网、不上传）。
@@ -27,6 +30,11 @@ object ElderLog {
     private const val KEEP_BYTES = 160 * 1024L
     private val lock = Any()
 
+    /** v0.15.53：日志写盘放到单线程队列，避免在通话 / 提醒等主线程上同步做文件 IO */
+    private val writer = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "elder-log").apply { isDaemon = true }
+    }
+
     @Volatile private var appContext: Context? = null
     @Volatile private var headerLogged = false
 
@@ -37,25 +45,52 @@ object ElderLog {
         synchronized(lock) {
             if (headerLogged) return
             headerLogged = true
-            try {
+            val header = "===== 安心桌面日志 ${stamp()} ====="
+            enqueueLocked {
                 val f = logFile(app)
                 rotateIfNeeded(f)
-                appendLocked(f, "===== 安心桌面日志 ${stamp()} =====")
+                appendLocked(f, header)
                 appendLocked(f, deviceSnapshot(app))
-            } catch (_: Throwable) { /* 日志失败不影响主流程 */ }
+            }
         }
     }
 
     fun log(context: Context?, tag: String, message: String) {
         val app = context?.applicationContext ?: appContext ?: return
         if (!headerLogged) init(app)
-        synchronized(lock) {
-            try {
-                val f = logFile(app)
-                rotateIfNeeded(f)
-                appendLocked(f, "${stamp()} [$tag] $message")
-            } catch (_: Throwable) { /* 忽略写日志失败 */ }
+        val line = "${stamp()} [$tag] $message"
+        enqueueLocked {
+            val f = logFile(app)
+            rotateIfNeeded(f)
+            appendLocked(f, line)
         }
+    }
+
+    /** 把姓名脱敏成「张**」，运行日志可能被导出分享，避免暴露家人姓名 */
+    fun maskName(raw: String?): String {
+        val s = raw?.trim().orEmpty()
+        if (s.isEmpty()) return "家人"
+        return s.take(1) + "**"
+    }
+
+    /** 把写盘任务排进单线程队列；调用方无需持有锁，任务内部串行执行并吞掉异常 */
+    private fun enqueueLocked(block: () -> Unit) {
+        try {
+            writer.execute {
+                synchronized(lock) {
+                    try { block() } catch (_: Throwable) { /* 日志失败不影响主流程 */ }
+                }
+            }
+        } catch (_: Throwable) {}
+    }
+
+    /** 读取/导出前等待已排队的日志写完，最多等 800ms，避免刚触发的事件看不到 */
+    private fun flushBlocking() {
+        try {
+            val latch = CountDownLatch(1)
+            writer.execute { latch.countDown() }
+            latch.await(800L, TimeUnit.MILLISECONDS)
+        } catch (_: Throwable) {}
     }
 
     /** 手机型号、系统、ROM、屏幕、应用版本与微信版本一行摘要 */
@@ -108,6 +143,7 @@ object ElderLog {
 
     /** 读取最近日志（默认最多 24000 字，够看完整一次拨号过程与版本抬头） */
     fun readAll(context: Context, maxChars: Int = 24_000): String {
+        flushBlocking()
         return try {
             val f = logFile(context)
             if (!f.exists()) {
@@ -144,12 +180,15 @@ object ElderLog {
 
     fun clear(context: Context) {
         synchronized(lock) {
-            try {
-                val f = logFile(context)
-                f.parentFile?.mkdirs()
-                f.writeText("", Charsets.UTF_8)
-            } catch (_: Throwable) {}
             headerLogged = false
+            val app = context.applicationContext
+            enqueueLocked {
+                try {
+                    val f = logFile(app)
+                    f.parentFile?.mkdirs()
+                    f.writeText("", Charsets.UTF_8)
+                } catch (_: Throwable) {}
+            }
         }
     }
 

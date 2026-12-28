@@ -129,18 +129,26 @@ class ElderV12LogicTest {
             ElderMed(id = "m2", name = "降糖药", time = "18:00"),
         )
         val now = at(2026, 12, 25, 20, 30)
-        val text = ElderRemoteSms.composeStatus(now, 78, false, meds, setOf("m1"), "幸福路 1 号")
+        val loc = ElderSosSms.formatLocation(39.908, 116.397)
+        val text = ElderRemoteSms.composeStatus(now, 78, false, meds, setOf("m1"), loc)
         assertTrue(text.contains("电量：78%"))
         assertTrue(text.contains("已服 1 种"))
         assertTrue(text.contains("降糖药 18:00"))
-        assertTrue(text.contains("家庭住址：幸福路 1 号"))
-        // 充电中 / 没有药 / 全吃完了
-        val charge = ElderRemoteSms.composeStatus(now, 66, true, emptyList(), emptySet(), "")
+        assertTrue(text.contains("当前位置：https://uri.amap.com/marker?position=116.397,39.908"))
+        assertFalse(text.contains("家庭住址"))
+        assertFalse(text.contains("幸福路"))
+        // 充电中 / 没有药 / 全吃完了；没有定位时如实提示，不回落到家庭住址
+        val charge = ElderRemoteSms.composeStatus(now, 66, true, emptyList(), emptySet(), null)
         assertTrue(charge.contains("正在充电"))
         assertTrue(charge.contains("今天没有吃药安排"))
+        assertTrue(charge.contains(ElderRemoteSms.LOCATION_UNAVAILABLE_TEXT))
         assertFalse(charge.contains("家庭住址"))
-        val allTaken = ElderRemoteSms.composeStatus(now, 50, false, meds, setOf("m1", "m2"), "")
+        val allTaken = ElderRemoteSms.composeStatus(now, 50, false, meds, setOf("m1", "m2"), loc)
         assertTrue(allTaken.contains("已全部服用"))
+        // 位置过旧时如实附更新时间，避免把旧坐标当成此刻位置
+        val stale = ElderSosSms.formatLocationWithFreshness(39.908, 116.397, now - 2 * 60 * 60_000L, now)
+        assertTrue(stale.contains("可能不是最新位置"))
+        assertTrue(ElderRemoteSms.composeStatus(now, 50, false, emptyList(), emptySet(), stale).contains("可能不是最新位置"))
     }
 
     @Test
@@ -186,7 +194,7 @@ class ElderV12LogicTest {
 
     @Test
     fun `备份v6_带新偏好且旧备份回落默认值`() {
-        assertEquals(10, ElderBackup.BACKUP_VERSION)
+        assertEquals(11, ElderBackup.BACKUP_VERSION)
         val data = ElderBackup.BackupData(
             tiles = listOf(ElderGuard.ACTION_DIAL),
             labels = emptyMap(),

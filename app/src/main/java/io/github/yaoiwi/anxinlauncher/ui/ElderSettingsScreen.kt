@@ -56,7 +56,6 @@ import io.github.yaoiwi.anxinlauncher.ElderFamily
 import io.github.yaoiwi.anxinlauncher.ElderFamilyStore
 import io.github.yaoiwi.anxinlauncher.ElderGuard
 import io.github.yaoiwi.anxinlauncher.ElderHealthCheck
-import io.github.yaoiwi.anxinlauncher.ElderHourlyChime
 import io.github.yaoiwi.anxinlauncher.ElderHomeActivity
 import io.github.yaoiwi.anxinlauncher.ElderInfoCardStore
 import io.github.yaoiwi.anxinlauncher.ElderKeepAlive
@@ -95,65 +94,6 @@ import java.util.Date
 import java.util.Locale
 import androidx.compose.foundation.layout.widthIn
 
-// 设置页配色跟随 ElderTheme 的语义色板，深色模式下与长辈桌面保持同一套色阶。
-internal val SettingsBg: Color
-    @Composable @ReadOnlyComposable get() = elderColors.bg
-internal val SettingsInk: Color
-    @Composable @ReadOnlyComposable get() = elderColors.ink
-internal val SettingsSubInk: Color
-    @Composable @ReadOnlyComposable get() = elderColors.subInk
-internal val SettingsAccent: Color
-    @Composable @ReadOnlyComposable get() = elderColors.accent
-internal val SettingsAccentFill: Color
-    @Composable @ReadOnlyComposable get() = elderColors.accentFill
-internal val SettingsOnAccent: Color
-    @Composable @ReadOnlyComposable get() = elderColors.onAccent
-internal val SettingsDivider: Color
-    @Composable @ReadOnlyComposable get() = elderColors.hairline
-internal val SettingsHintBg: Color
-    @Composable @ReadOnlyComposable get() = elderColors.hintBg
-internal val SettingsSegmentOff: Color
-    @Composable @ReadOnlyComposable get() = elderColors.segmentOff
-
-private fun loadTileSnapshot(context: Context): ElderTileStore.Snapshot =
-    try { ElderTileStore(context).load() } catch (_: Exception) { ElderTileStore.Snapshot(ElderGuard.DEFAULT_TILES, emptyMap()) }
-
-private fun toast(context: Context, msg: String) {
-    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-}
-
-private fun openSystemSettings(context: Context, vararg actions: String) {
-    for (action in actions) {
-        try {
-            context.startActivity(Intent(action))
-            return
-        } catch (_: Throwable) { /* 尝试下一个系统设置页 */ }
-    }
-    try {
-        context.startActivity(Intent(Settings.ACTION_SETTINGS))
-    } catch (_: Throwable) { /* 忽略 */ }
-}
-
-private fun openDefaultHomeSettings(
-    context: Context,
-    launcher: androidx.activity.result.ActivityResultLauncher<Intent>,
-) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        try {
-            val rm = context.getSystemService(RoleManager::class.java)
-            if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME) && !rm.isRoleHeld(RoleManager.ROLE_HOME)) {
-                launcher.launch(rm.createRequestRoleIntent(RoleManager.ROLE_HOME))
-                return
-            }
-        } catch (_: Throwable) { /* 回落到系统设置页 */ }
-    }
-    try {
-        context.startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
-    } catch (_: Throwable) {
-        context.startActivity(Intent(Settings.ACTION_SETTINGS))
-    }
-}
-
 /**
  * 「安心桌面」子女设置页：只做长辈桌面相关配置（默认桌面 / 磁贴 / PIN）。
  * 与防护版「安心守护」完全解耦：本页不涉及 root、LSPosed、hosts、拦截开关。
@@ -182,7 +122,7 @@ fun ElderSettingsScreen(
     val medsStore = remember { ElderMedsStore(context) }
     var medsCount by remember { mutableIntStateOf(medsStore.load().size) }
     var wxAutoAnswer by remember { mutableStateOf(prefs.wxAutoAnswer) }
-    // v0.8.0：微信通话助手状态（最近成功拨出时间）、自检弹窗与整点报时（声明在 ON_RESUME 观察器之前）
+    // v0.8.0：微信通话助手状态（最近成功拨出时间）与自检弹窗（声明在 ON_RESUME 观察器之前）
     var wxLastSuccessAt by remember { mutableLongStateOf(prefs.wxLastSuccessAtMs) }
     var showWxProbeConfirm by remember { mutableStateOf(false) }
     var showWxProbeNotReady by remember { mutableStateOf(false) }
@@ -198,7 +138,6 @@ fun ElderSettingsScreen(
             } catch (_: Throwable) { null }
         )
     }
-    var hourlyChime by remember { mutableStateOf(prefs.hourlyChime) }
     // v0.9.0：家人来电播报 / 提醒重复响铃 / 上次备份时间 / 返回系统桌面 PIN 防误退 / PIN 提示
     var announceCaller by remember { mutableStateOf(prefs.announceCaller) }
     // v0.11.1：陌生来电语音提醒 + 一键体检（报告在点击时重新计算）
@@ -214,6 +153,10 @@ fun ElderSettingsScreen(
     var returnHomeAfterCall by remember { mutableStateOf(prefs.returnHomeAfterCall) }
     var remoteSms by remember { mutableStateOf(prefs.remoteSms) }
     var notificationAccess by remember { mutableStateOf(ElderRemoteSms.hasNotificationAccess(context)) }
+    var locationGranted by remember {
+        mutableStateOf(context.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED)
+    }
     var showRemoteSms by remember { mutableStateOf(false) }
     var lastBackupAt by remember { mutableLongStateOf(prefs.lastBackupAtMs) }
     // v0.13.0：锁定桌面布局 / 设置页搜索 / 备份口令加密
@@ -254,6 +197,8 @@ fun ElderSettingsScreen(
             context.checkSelfPermission(it.permission) == android.content.pm.PackageManager.PERMISSION_GRANTED
         ) }
     }
+    val specialItems = remember { ElderPermissions.specialItemsFor(Build.VERSION.SDK_INT) }
+    var specialStatus by remember { mutableStateOf(specialPermissionStatus(context)) }
     var showPermissionGuide by remember {
         mutableStateOf(prefs.setupWizardDone && requestedPanel == ElderGuard.PANEL_PERMISSIONS)
     }
@@ -275,7 +220,13 @@ fun ElderSettingsScreen(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         smsGranted = granted
-        toast(context, if (granted) "已允许发送短信，可回复家人「报平安」" else "未允许发送短信，报平安无法回复")
+        elderToast(context, if (granted) "已允许发送短信，可回复家人「报平安」" else "未允许发送短信，报平安无法回复")
+    }
+    val remoteSmsLocationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        locationGranted = granted
+        elderToast(context, if (granted) "已允许定位，报平安将附当前位置" else "未允许定位，报平安会提示未获取到位置")
     }
     val lifecycleOwner = context as? androidx.lifecycle.LifecycleOwner
     DisposableEffect(lifecycleOwner) {
@@ -294,10 +245,12 @@ fun ElderSettingsScreen(
                     android.content.pm.PackageManager.PERMISSION_GRANTED
                 smsGranted = context.checkSelfPermission(android.Manifest.permission.SEND_SMS) ==
                     android.content.pm.PackageManager.PERMISSION_GRANTED
+                locationGranted = context.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) ==
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
                 permissionVersion++
-                // v0.8.0：刷新最近成功拨出时间、整点报时开关；自检完成回到本页时自动弹结果
+                specialStatus = specialPermissionStatus(context)
+                // v0.8.0：刷新最近成功拨出时间；自检完成回到本页时自动弹结果
                 wxLastSuccessAt = prefs.wxLastSuccessAtMs
-                hourlyChime = prefs.hourlyChime
                 announceCaller = prefs.announceCaller
                 warnStranger = prefs.warnStranger
                 repeatUnconfirmed = prefs.repeatUnconfirmed
@@ -332,7 +285,7 @@ fun ElderSettingsScreen(
         directDial = granted
         prefs.simPermissionPrompted = true
         permissionVersion++
-        toast(
+        elderToast(
             context,
             when {
                 granted && simGranted -> "已开启一键直拨：双卡按默认电话卡拨打，不再弹窗选卡"
@@ -345,7 +298,7 @@ fun ElderSettingsScreen(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         callLogGranted = granted
-        toast(context, if (granted) "已授权读取通话记录，桌面可显示未接来电磁贴" else "未授权通话记录，未接来电提醒不会显示")
+        elderToast(context, if (granted) "已授权读取通话记录，桌面可显示未接来电磁贴" else "未授权通话记录，未接来电提醒不会显示")
     }
     // v0.8.1：选择默认电话卡前先确认读取电话状态权限（识别卡槽用）
     val announcePermissionLauncher = rememberLauncherForActivityResult(
@@ -357,11 +310,11 @@ fun ElderSettingsScreen(
         if (ok) {
             prefs.announceCaller = true
             announceCaller = true
-            toast(context, "已开启家人来电播报：家人来电会报出姓名")
+            elderToast(context, "已开启家人来电播报：家人来电会报出姓名")
         } else {
             prefs.announceCaller = false
             announceCaller = false
-            toast(context, "需要「读取电话状态」和「读取通话记录」才能识别来电号码，已保持关闭")
+            elderToast(context, "需要「读取电话状态」和「读取通话记录」才能识别来电号码，已保持关闭")
         }
     }
     // v0.11.1：陌生来电提醒（与家人播报共用读取来电号码的两项权限）
@@ -374,11 +327,11 @@ fun ElderSettingsScreen(
         if (ok) {
             prefs.warnStranger = true
             warnStranger = true
-            toast(context, "已开启陌生来电提醒：非家人号码来电会播报「请小心」")
+            elderToast(context, "已开启陌生来电提醒：非家人号码来电会播报「请小心」")
         } else {
             prefs.warnStranger = false
             warnStranger = false
-            toast(context, "需要「读取电话状态」和「读取通话记录」才能识别来电号码，已保持关闭")
+            elderToast(context, "需要「读取电话状态」和「读取通话记录」才能识别来电号码，已保持关闭")
         }
     }
     val simPickPermissionLauncher = rememberLauncherForActivityResult(
@@ -388,7 +341,7 @@ fun ElderSettingsScreen(
         if (granted) {
             showSimPick = true
         } else {
-            toast(context, "未允许读取电话状态，暂时无法识别卡1/卡2；可到「权限管理」补开后重试")
+            elderToast(context, "未允许读取电话状态，暂时无法识别卡1/卡2；可到「权限管理」补开后重试")
         }
     }
     val sosPermissionLauncher = rememberLauncherForActivityResult(
@@ -398,7 +351,7 @@ fun ElderSettingsScreen(
         val locGranted = result[android.Manifest.permission.ACCESS_COARSE_LOCATION] == true
         prefs.sosAutoSms = smsGranted
         sosAutoSms = smsGranted
-        toast(
+        elderToast(
             context,
             if (smsGranted) "已开启 SOS 自动求助短信${if (locGranted) "（含位置）" else "（无定位权限，将附家庭住址）"}"
             else "未授予短信权限，SOS 自动短信保持关闭",
@@ -410,7 +363,7 @@ fun ElderSettingsScreen(
     ) { granted ->
         smsGranted = granted
         permissionVersion++
-        toast(
+        elderToast(
             context,
             if (granted) "已重新允许「发送短信」，求助短信权限恢复正常"
             else "未允许「发送短信」权限，紧急求助自动短信暂时发不出",
@@ -432,7 +385,7 @@ fun ElderSettingsScreen(
         val hardDenied = result.any { (perm, granted) ->
             !granted && activity?.shouldShowRequestPermissionRationale(perm) == false
         }
-        toast(
+        elderToast(
             context,
             when {
                 outcome.grantedCount == outcome.totalCount -> "权限已全部允许，可继续配置"
@@ -456,7 +409,7 @@ fun ElderSettingsScreen(
     val roleLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
-        toast(context, "若未切换成功，可到系统「默认应用 → 桌面」里选择「安心桌面」")
+        elderToast(context, "若未切换成功，可到系统「默认应用 → 桌面」里选择「安心桌面」")
     }
 
     // 备份导出：走系统 SAF「新建文件」，免存储权限；文件名带时间戳。
@@ -508,8 +461,9 @@ fun ElderSettingsScreen(
                     announceCaller = prefs.announceCaller,
                     warnStranger = prefs.warnStranger,
                     repeatUnconfirmed = prefs.repeatUnconfirmed,
-                    hourlyChime = prefs.hourlyChime,
                     remoteSms = prefs.remoteSms,
+                    // v0.15.50：补齐双开应用记忆，换机恢复后不用再逐次点选
+                    dualAppChoicesRaw = prefs.dualAppChoicesRaw,
                 ),
             )
             val now = System.currentTimeMillis()
@@ -520,7 +474,7 @@ fun ElderSettingsScreen(
             val json = if (pw != null) {
                 val encrypted = ElderBackup.encrypt(plain, pw)
                 if (encrypted == null) {
-                    toast(context, "加密失败，请重试")
+                    elderToast(context, "加密失败，请重试")
                     return@rememberLauncherForActivityResult
                 }
                 encrypted
@@ -531,13 +485,13 @@ fun ElderSettingsScreen(
             // v0.9.0：记录导出时间，用于备份超期提醒
             prefs.lastBackupAtMs = System.currentTimeMillis()
             lastBackupAt = prefs.lastBackupAtMs
-            toast(
+            elderToast(
                 context,
                 if (pw != null) "备份已加密导出（含家人头像；PIN 不在备份内；请记牢口令）"
                 else "备份已导出（含家人头像；PIN 不在备份内）",
             )
         } catch (_: Throwable) {
-            toast(context, "导出失败，请重试或换一个位置保存")
+            elderToast(context, "导出失败，请重试或换一个位置保存")
         }
     }
 
@@ -550,12 +504,12 @@ fun ElderSettingsScreen(
             context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
         } catch (_: Throwable) { null }
         when {
-            text == null -> toast(context, "不是有效的安心桌面备份文件")
+            text == null -> elderToast(context, "不是有效的安心桌面备份文件")
             // v0.13.0：口令加密的备份先弹口令输入，解开后再走确认导入
             ElderBackup.isEncrypted(text) -> pendingEncryptedText = text
             else -> {
                 val data = ElderBackup.parse(text)
-                if (data == null) toast(context, "不是有效的安心桌面备份文件") else pendingImport = data
+                if (data == null) elderToast(context, "不是有效的安心桌面备份文件") else pendingImport = data
             }
         }
     }
@@ -773,7 +727,7 @@ fun ElderSettingsScreen(
                         if (shown) SectionDivider()
                         ActionRow(
                             title = "权限管理（已允许 ${permissionStatus.values.count { it }}/${permissionItems.size} 项）",
-                            summary = "首次使用时逐项申请的权限都在这里；可单独允许或到系统设置里关闭",
+                            summary = "首次使用集中列出的全部权限都在这里；可单独允许或到系统设置里关闭",
                             onClick = { showPermissionGuide = true },
                         )
                         shown = true
@@ -859,7 +813,7 @@ fun ElderSettingsScreen(
                                 val next = !lockLayout
                                 prefs.lockHomeLayout = next
                                 lockLayout = next
-                                toast(
+                                elderToast(
                                     context,
                                     if (next) "已锁定桌面：长按卡片不会进入编辑；要改卡片请回到这里关闭"
                                     else "已解锁桌面：回到桌面长按卡片可以编辑了",
@@ -960,7 +914,7 @@ fun ElderSettingsScreen(
                             if (shown) SectionDivider()
                         ActionRow(
                             title = "权限管理（已允许 ${permissionStatus.values.count { it }}/${permissionItems.size} 项）",
-                            summary = "首次使用时逐项申请的权限都在这里；可单独允许或到系统设置里关闭",
+                            summary = "首次使用集中列出的全部权限都在这里；可单独允许或到系统设置里关闭",
                             onClick = { showPermissionGuide = true },
                         )
                             shown = true
@@ -981,10 +935,10 @@ fun ElderSettingsScreen(
                             if (shown) SectionDivider()
                         ActionRow(
                             title = if (callLogGranted) "未接来电提醒：已就绪" else "未接来电提醒：点此授权",
-                            summary = "授权后可在「管理桌面磁贴」加「未接来电」卡，桌面时钟下也会提示有几个漏接电话，点一下直接回拨",
+                            summary = "授权后可在「管理桌面磁贴」加「未接来电」卡；只提示真正没接、没回拨的电话，已接电话不显示，点一下直接回拨",
                             onClick = {
                                 if (!callLogGranted) callLogPermissionLauncher.launch(android.Manifest.permission.READ_CALL_LOG)
-                                else toast(context, "已授权，去「管理桌面磁贴」添加「未接来电」卡片吧")
+                                else elderToast(context, "已授权，去「管理桌面磁贴」添加「未接来电」卡片吧")
                             },
                         )
                             shown = true
@@ -1013,7 +967,7 @@ fun ElderSettingsScreen(
                                 if (sosAutoSms) {
                                     prefs.sosAutoSms = false
                                     sosAutoSms = false
-                                    toast(context, "已关闭紧急求助自动短信")
+                                    elderToast(context, "已关闭紧急求助自动短信")
                                 } else {
                                     sosPermissionLauncher.launch(
                                         arrayOf(
@@ -1066,7 +1020,7 @@ fun ElderSettingsScreen(
                                 val next = !repeatUnconfirmed
                                 prefs.repeatUnconfirmed = next
                                 repeatUnconfirmed = next
-                                toast(context, if (next) "已开启：提醒未确认会每 10 分钟再响，最多 3 次" else "已关闭：提醒只响一次")
+                                elderToast(context, if (next) "已开启：提醒未确认会每 10 分钟再响，最多 3 次" else "已关闭：提醒只响一次")
                             })
                         }
                             shown = true
@@ -1092,7 +1046,7 @@ fun ElderSettingsScreen(
                                 val next = !speakReminders
                                 prefs.speakReminders = next
                                 speakReminders = next
-                                toast(context, if (next) "已开启提醒语音播报" else "已关闭提醒语音播报")
+                                elderToast(context, if (next) "已开启提醒语音播报" else "已关闭提醒语音播报")
                             })
                         }
                             shown = true
@@ -1117,7 +1071,7 @@ fun ElderSettingsScreen(
                                 val next = !quietHours
                                 prefs.quietHours = next
                                 quietHours = next
-                                toast(context, if (next) "已开启夜间勿扰：夜里提醒推迟到早上 7:00" else "已关闭夜间勿扰：夜里提醒照常响铃")
+                                elderToast(context, if (next) "已开启夜间勿扰：夜里提醒推迟到早上 7:00" else "已关闭夜间勿扰：夜里提醒照常响铃")
                             })
                         }
                             shown = true
@@ -1125,9 +1079,8 @@ fun ElderSettingsScreen(
                         if (search.rowVisible(K.VOICE_ENGINE, allAux)) {
                             if (shown) SectionDivider()
                         ActionRow(
-                            title = "语音引擎与报时（点一下报时 / 整点自动报时）",
-                            summary = ElderSpeech.diagnose(context) +
-                                " · 整点自动报时：" + (if (hourlyChime) "已开启（7:00–21:00）" else "未开启"),
+                            title = "语音播报引擎（提醒 / 来电播报）",
+                            summary = ElderSpeech.diagnose(context),
                             onClick = { showVoiceEngine = true },
                         )
                             shown = true
@@ -1174,7 +1127,7 @@ fun ElderSettingsScreen(
                                 if (directDial) {
                                     prefs.directDial = false
                                     directDial = false
-                                    toast(context, "已关闭一键直拨，恢复先打开拨号盘确认")
+                                    elderToast(context, "已关闭一键直拨，恢复先打开拨号盘确认")
                                 } else {
                                     callPermissionLauncher.launch(
                                         arrayOf(
@@ -1225,7 +1178,7 @@ fun ElderSettingsScreen(
                                 if (announceCaller) {
                                     prefs.announceCaller = false
                                     announceCaller = false
-                                    toast(context, "已关闭来电语音播报")
+                                    elderToast(context, "已关闭来电语音播报")
                                 } else {
                                     val ok = context.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) ==
                                         android.content.pm.PackageManager.PERMISSION_GRANTED &&
@@ -1234,7 +1187,7 @@ fun ElderSettingsScreen(
                                     if (ok) {
                                         prefs.announceCaller = true
                                         announceCaller = true
-                                        toast(context, "已开启家人来电播报")
+                                        elderToast(context, "已开启家人来电播报")
                                     } else {
                                         announcePermissionLauncher.launch(
                                             arrayOf(
@@ -1269,7 +1222,7 @@ fun ElderSettingsScreen(
                                 if (warnStranger) {
                                     prefs.warnStranger = false
                                     warnStranger = false
-                                    toast(context, "已关闭陌生来电语音提醒")
+                                    elderToast(context, "已关闭陌生来电语音提醒")
                                 } else {
                                     val ok = context.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) ==
                                         android.content.pm.PackageManager.PERMISSION_GRANTED &&
@@ -1278,7 +1231,7 @@ fun ElderSettingsScreen(
                                     if (ok) {
                                         prefs.warnStranger = true
                                         warnStranger = true
-                                        toast(context, "已开启陌生来电提醒")
+                                        elderToast(context, "已开启陌生来电提醒")
                                     } else {
                                         strangerPermissionLauncher.launch(
                                             arrayOf(
@@ -1315,7 +1268,7 @@ fun ElderSettingsScreen(
                                 val next = !returnHomeAfterCall
                                 prefs.returnHomeAfterCall = next
                                 returnHomeAfterCall = next
-                                toast(context, if (next) "已开启：挂断电话后自动回桌面" else "已关闭：挂断电话后不自动回桌面")
+                                elderToast(context, if (next) "已开启：挂断电话后自动回桌面" else "已关闭：挂断电话后不自动回桌面")
                             })
                         }
                             shown = true
@@ -1361,7 +1314,7 @@ fun ElderSettingsScreen(
                                 wxHelperConnected = connected
                                 when {
                                     !connected -> showWxProbeNotReady = true
-                                    !WeChatCallLauncher.isWeChatInstalled(context) -> toast(context, "还没有安装微信，请先安装微信")
+                                    !WeChatCallLauncher.isWeChatInstalled(context) -> elderToast(context, "还没有安装微信，请先安装微信")
                                     else -> showWxProbeConfirm = true
                                 }
                             },
@@ -1392,7 +1345,7 @@ fun ElderSettingsScreen(
                                         prefs.wxAutoAnswer = next
                                         WeChatCallAccessibilityService.instance?.setAutoAnswer(next)
                                         wxAutoAnswer = next
-                                        toast(
+                                        elderToast(
                                             context,
                                             if (next) "已开启自动接听（需保持「微信通话助手」开启）"
                                             else "已关闭自动接听，来电恢复手动接听",
@@ -1429,11 +1382,11 @@ fun ElderSettingsScreen(
                             title = if (remoteSms) "短信报平安 / 找手机：已开启" else "短信报平安 / 找手机：未开启",
                             summary = when {
                                 remoteSms && smsGranted && notificationAccess ->
-                                    "家人发「报平安」自动回复电量、吃药确认与住址；发「找手机」响铃亮屏。只认家人号码"
+                                    "家人发「报平安」自动回复电量、吃药确认与当前位置（不附家庭住址）${if (!locationGranted) "；定位未授权，暂无法附位置" else ""}；发「找手机」响铃亮屏。只认家人号码"
                                 remoteSms ->
-                                    "已打开，但还缺${if (!smsGranted) "短信权限" else ""}${if (!smsGranted && !notificationAccess) "和" else ""}${if (!notificationAccess) "通知使用权" else ""}，点这里补齐"
+                                    "已打开，但还缺${if (!smsGranted) "短信权限" else ""}${if (!smsGranted && !notificationAccess) "和" else ""}${if (!notificationAccess) "通知使用权" else ""}，点这里补齐${if (!locationGranted) "；定位权限可选，用于报平安附当前位置" else ""}"
                                 else ->
-                                    "家人发短信「报平安」自动回复电量、吃药情况与住址；发「找手机」响铃。需短信权限与通知使用权，默认关闭"
+                                    "家人发短信「报平安」自动回复电量、吃药情况与当前位置（不附住址）；发「找手机」响铃。需短信权限与通知使用权，默认关闭"
                             },
                             onClick = {
                                 notificationAccess = ElderRemoteSms.hasNotificationAccess(context)
@@ -1482,7 +1435,7 @@ fun ElderSettingsScreen(
                                                             .clickable {
                                                                 prefs.fontTier = tier
                                                                 fontTier = tier
-                                                                toast(context, "桌面字号已设为「${ElderFontTier.label(tier)}」，回桌面即生效")
+                                                                elderToast(context, "桌面字号已设为「${ElderFontTier.label(tier)}」，回桌面即生效")
                                                             },
                                                         contentAlignment = Alignment.Center,
                                                     ) {
@@ -1584,7 +1537,7 @@ fun ElderSettingsScreen(
                                         .clickable {
                                             prefs.homeStyle = style
                                             homeStyle = style
-                                            toast(context, "磁贴主题已设为「${ElderHomeStyle.label(style)}」，回桌面即生效")
+                                            elderToast(context, "磁贴主题已设为「${ElderHomeStyle.label(style)}」，回桌面即生效")
                                         },
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -1627,7 +1580,7 @@ fun ElderSettingsScreen(
                                         .clickable {
                                             prefs.tileSizeMode = modeVal
                                             tileSizeMode = prefs.tileSizeMode
-                                            toast(context, "磁贴大小已设为「${modeName}」，回桌面即生效")
+                                            elderToast(context, "磁贴大小已设为「${modeName}」，回桌面即生效")
                                         },
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -1717,14 +1670,14 @@ fun ElderSettingsScreen(
                                             AppButton(text = "关闭", onClick = {
                                                 prefs.pinEnabled = false
                                                 pinEnabled = false
-                                                toast(context, "已关闭 PIN 保护（密码保留，随时可再开）")
+                                                elderToast(context, "已关闭 PIN 保护（密码保留，随时可再开）")
                                             })
                                         } else {
                                             AppButton(text = "开启", onClick = {
                                                 if (prefs.hasPin) {
                                                     prefs.pinEnabled = true
                                                     pinEnabled = true
-                                                    toast(context, "已开启 PIN 保护")
+                                                    elderToast(context, "已开启 PIN 保护")
                                                 } else {
                                                     showPinEdit = true
                                                 }
@@ -1848,7 +1801,7 @@ fun ElderSettingsScreen(
             onSaved = {
                 pinEnabled = true
                 pinHintSaved = prefs.pinHint
-                toast(context, "PIN 已保存并开启保护")
+                elderToast(context, "PIN 已保存并开启保护")
             },
             onDismiss = { showPinEdit = false },
         )
@@ -1876,7 +1829,7 @@ fun ElderSettingsScreen(
                 tiles = saved.tiles
                 tileLabels = saved.labels
                 tileColors = saved.colors
-                toast(context, "卡片已保存，回到长辈桌面即生效")
+                elderToast(context, "卡片已保存，回到长辈桌面即生效")
             },
             onDismiss = { showTiles = false },
         )
@@ -1892,7 +1845,7 @@ fun ElderSettingsScreen(
             initial = infoCard,
             onSave = {
                 infoCard = infoCardStore.save(it)
-                toast(context, "信息卡已保存")
+                elderToast(context, "信息卡已保存")
             },
             onDismiss = { showInfoCardEdit = false },
         )
@@ -1910,7 +1863,7 @@ fun ElderSettingsScreen(
                 val saved = remindersStore.save(list)
                 remindersCount = saved.size
                 ElderReminderAlarm.scheduleNext(context)
-                toast(context, "通用提醒已保存（${saved.size} 条）")
+                elderToast(context, "通用提醒已保存（${saved.size} 条）")
             },
             onDismiss = { showReminders = false },
         )
@@ -1927,7 +1880,7 @@ fun ElderSettingsScreen(
                 sosRecipientIds = prefs.sosRecipientIds
                 sosRecipientsTick++
                 showSosRecipients = false
-                toast(context, "已保存紧急短信接收人")
+                elderToast(context, "已保存紧急短信接收人")
             },
             onDismiss = { showSosRecipients = false },
         )
@@ -1979,18 +1932,18 @@ fun ElderSettingsScreen(
             onOpenDefaultHome = { openDefaultHomeSettings(context, roleLauncher) },
             onIgnoreBattery = {
                 if (!ElderKeepAlive.requestIgnoreBatteryOptimization(context)) {
-                    toast(context, "打不开电池优化页面，请到系统设置 → 电池 → 电池优化里把「安心桌面」设为「不限制」")
+                    elderToast(context, "打不开电池优化页面，请到系统设置 → 电池 → 电池优化里把「安心桌面」设为「不限制」")
                 }
             },
             onOpenAutoStart = {
                 if (!ElderKeepAlive.openAutoStartSettings(context)) {
-                    toast(context, "已打开应用信息页，请在里面找「自启动 / 后台管理」允许安心桌面")
+                    elderToast(context, "已打开应用信息页，请在里面找「自启动 / 后台管理」允许安心桌面")
                 }
             },
             onOpenAppDetails = { ElderKeepAlive.openAppDetails(context) },
             onOpenFullScreenSettings = {
                 if (!ElderKeepAlive.openFullScreenIntentSettings(context)) {
-                    toast(context, "打不开全屏提醒设置页，请到系统设置 → 应用 → 特殊应用权限 → 全屏通知里允许安心桌面")
+                    elderToast(context, "打不开全屏提醒设置页，请到系统设置 → 应用 → 特殊应用权限 → 全屏通知里允许安心桌面")
                 }
             },
             onDismiss = { showKeepAlive = false },
@@ -2000,33 +1953,18 @@ fun ElderSettingsScreen(
         ElderPermissionGuideDialog(
             items = permissionItems,
             status = permissionStatus,
+            specialItems = specialItems,
+            specialStatus = specialStatus,
             onGrantAll = { permissionLauncher.launch(ElderPermissions.allPermissions(Build.VERSION.SDK_INT)) },
             onGrantItem = { permissionLauncher.launch(arrayOf(it.permission)) },
+            onOpenSpecial = { openSpecialPermissionSettings(context, it) },
             onOpenAppSettings = { ElderPermissions.openAppSettings(context) },
-            fullScreenAllowed = keepAliveStatus.fullScreenIntentOn,
-            onOpenFullScreenSettings = {
-                if (!ElderKeepAlive.openFullScreenIntentSettings(context)) {
-                    toast(context, "打不开全屏提醒设置页，请到系统设置 → 应用 → 特殊应用权限 → 全屏通知里允许安心桌面")
-                }
-            },
             onDismiss = { showPermissionGuide = false },
         )
     }
     if (showVoiceEngine) {
         ElderVoiceEngineDialog(
             diagnosis = ElderSpeech.diagnose(context),
-            hourlyChime = hourlyChime,
-            onToggleHourlyChime = { next ->
-                prefs.hourlyChime = next
-                hourlyChime = next
-                if (next) {
-                    ElderHourlyChime.scheduleNext(context)
-                    toast(context, "已开启整点自动报时（7:00–21:00 每个整点）")
-                } else {
-                    ElderHourlyChime.cancel(context)
-                    toast(context, "已关闭整点自动报时")
-                }
-            },
             onOpenTtsSettings = {
                 openSystemSettings(context, "android.settings.TTS_SETTINGS")
             },
@@ -2040,7 +1978,7 @@ fun ElderSettingsScreen(
             onPick = { slot ->
                 prefs.preferredSimSlot = slot
                 showSimPick = false
-                toast(
+                elderToast(
                     context,
                     if (slot < 0) "默认电话卡：${io.github.yaoiwi.anxinlauncher.ElderCallSim.status(context)}"
                     else "已选卡${slot + 1}；${io.github.yaoiwi.anxinlauncher.ElderCallSim.status(context)}",
@@ -2059,34 +1997,38 @@ fun ElderSettingsScreen(
         ElderSetupWizardDialog(
             permissionItems = permissionItems,
             permissionStatus = permissionStatus,
+            specialItems = specialItems,
+            specialStatus = specialStatus,
+            onOpenSpecial = { openSpecialPermissionSettings(context, it) },
             keepAliveStatus = keepAliveStatus,
             onGrantAllPermissions = { permissionLauncher.launch(ElderPermissions.allPermissions(Build.VERSION.SDK_INT)) },
             onGrantPermissionItem = { permissionLauncher.launch(arrayOf(it.permission)) },
             onOpenDefaultHome = { openDefaultHomeSettings(context, roleLauncher) },
             onIgnoreBattery = {
                 if (!ElderKeepAlive.requestIgnoreBatteryOptimization(context)) {
-                    toast(context, "打不开电池优化页面，请到系统设置 → 电池 → 电池优化里把「安心桌面」设为「不限制」")
+                    elderToast(context, "打不开电池优化页面，请到系统设置 → 电池 → 电池优化里把「安心桌面」设为「不限制」")
                 }
             },
             onOpenAutoStart = {
                 if (!ElderKeepAlive.openAutoStartSettings(context)) {
-                    toast(context, "已打开应用信息页，请在里面找「自启动 / 后台管理」允许安心桌面")
+                    elderToast(context, "已打开应用信息页，请在里面找「自启动 / 后台管理」允许安心桌面")
                 }
             },
             onOpenAppDetails = { ElderKeepAlive.openAppDetails(context) },
             onOpenFullScreenSettings = {
                 if (!ElderKeepAlive.openFullScreenIntentSettings(context)) {
-                    toast(context, "打不开全屏提醒设置页，请到系统设置 → 应用 → 特殊应用权限 → 全屏通知里允许安心桌面")
+                    elderToast(context, "打不开全屏提醒设置页，请到系统设置 → 应用 → 特殊应用权限 → 全屏通知里允许安心桌面")
                 }
             },
             onOpenFamily = { showFamily = true },
             onOpenTiles = { showTiles = true },
             onOpenPin = { showPinEdit = true },
             initialStep = wizardInitialStep,
+            firstRunPermissionsDone = prefs.firstRunPromptShown,
             onFinish = {
                 prefs.setupWizardDone = true
                 showWizard = false
-                toast(context, "配置完成，祝长辈用得顺手")
+                elderToast(context, "配置完成，祝长辈用得顺手")
             },
             onDismiss = {
                 prefs.setupWizardDone = true
@@ -2099,21 +2041,25 @@ fun ElderSettingsScreen(
             enabled = remoteSms,
             smsGranted = smsGranted,
             notificationAccess = notificationAccess,
+            locationGranted = locationGranted,
             onRequestSms = { remoteSmsPermissionLauncher.launch(android.Manifest.permission.SEND_SMS) },
             onOpenNotificationAccess = {
                 if (!ElderRemoteSms.openNotificationAccessSettings(context)) {
-                    toast(context, "打不开通知使用权页面，请到系统设置 → 通知 → 通知使用权里开启")
+                    elderToast(context, "打不开通知使用权页面，请到系统设置 → 通知 → 通知使用权里开启")
                 }
+            },
+            onRequestLocation = {
+                remoteSmsLocationLauncher.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION)
             },
             onEnable = {
                 prefs.remoteSms = true
                 remoteSms = true
-                toast(context, "已开启短信报平安 / 找手机，可让家人发一条「报平安」试一下")
+                elderToast(context, "已开启短信报平安 / 找手机，可让家人发一条「报平安」试一下")
             },
             onDisable = {
                 prefs.remoteSms = false
                 remoteSms = false
-                toast(context, "已关闭短信报平安 / 找手机")
+                elderToast(context, "已关闭短信报平安 / 找手机")
             },
             onDismiss = {
                 showRemoteSms = false
@@ -2194,7 +2140,7 @@ fun ElderSettingsScreen(
                             quietHours = data.prefs.quietHours
                             prefs.returnHomeAfterCall = data.prefs.returnHomeAfterCall
                             returnHomeAfterCall = data.prefs.returnHomeAfterCall
-                            // v0.15.35：同步恢复此前漏掉的偏好，并按恢复后的值重新安排整点报时
+                            // v0.15.35：同步恢复此前漏掉的偏好
                             prefs.preferredSimSlot = data.prefs.preferredSimSlot
                             prefs.announceCaller = data.prefs.announceCaller
                             announceCaller = prefs.announceCaller
@@ -2202,11 +2148,9 @@ fun ElderSettingsScreen(
                             warnStranger = prefs.warnStranger
                             prefs.repeatUnconfirmed = data.prefs.repeatUnconfirmed
                             repeatUnconfirmed = prefs.repeatUnconfirmed
-                            prefs.hourlyChime = data.prefs.hourlyChime
-                            hourlyChime = prefs.hourlyChime
-                            if (prefs.hourlyChime) ElderHourlyChime.scheduleNext(context) else ElderHourlyChime.cancel(context)
                             prefs.remoteSms = data.prefs.remoteSms
                             remoteSms = prefs.remoteSms
+                            prefs.dualAppChoicesRaw = ElderBackup.sanitizeDualAppChoices(data.prefs.dualAppChoicesRaw)
                             prefs.lockHomeLayout = data.prefs.lockHomeLayout
                             lockLayout = prefs.lockHomeLayout
                             prefs.tileSizeMode = data.prefs.tileSizeMode
@@ -2221,9 +2165,9 @@ fun ElderSettingsScreen(
                             weatherTick = weatherTick + 1
                             prefs.replaceTileSpanOverrides(data.prefs.tileSpanOverrides)
                             if (data.prefs.darkModeMode != prefs.darkThemeMode) onDarkModeChange(data.prefs.darkModeMode)
-                            toast(context, "已恢复备份：${saved.tiles.size} 张卡片、${data.family.size} 位家人")
+                            elderToast(context, "已恢复备份：${saved.tiles.size} 张卡片、${data.family.size} 位家人")
                         } catch (_: Throwable) {
-                            toast(context, "恢复失败，请重试")
+                            elderToast(context, "恢复失败，请重试")
                         }
                     })
                 }
@@ -2251,12 +2195,12 @@ fun ElderSettingsScreen(
                     WeChatCallAccessibilityService.instance?.startProbe() == true
                 } catch (_: Throwable) { false }
                 if (!started) {
-                    toast(context, "微信通话助手未连接，请先到系统无障碍关闭再重新打开")
+                    elderToast(context, "微信通话助手未连接，请先到系统无障碍关闭再重新打开")
                     WeChatCallLauncher.openAccessibilitySettings(context)
                 } else {
                     prefs.wxProbeRequestedAtMs = System.currentTimeMillis()
                     if (!WeChatCallLauncher.openWeChatHome(context)) {
-                        toast(context, "微信打不开，请确认已安装微信后再试")
+                        elderToast(context, "微信打不开，请确认已安装微信后再试")
                     }
                 }
             },

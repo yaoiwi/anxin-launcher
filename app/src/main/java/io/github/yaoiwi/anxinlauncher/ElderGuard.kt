@@ -769,10 +769,6 @@ class ElderPrefs(context: Context) {
         get() = sp.getLong("wxLastSuccessAtMs", 0L)
         set(v) { sp.edit { putLong("wxLastSuccessAtMs", v) } }
 
-    /** 整点自动报时（7:00–21:00），默认关闭 */
-    var hourlyChime: Boolean
-        get() = sp.getBoolean("hourlyChime", false)
-        set(v) { sp.edit { putBoolean("hourlyChime", v) } }
 
     /** 微信通话助手自检：请求时间 / 结果时间 / 结果 JSON / 已展示时间 */
     var wxProbeRequestedAtMs: Long

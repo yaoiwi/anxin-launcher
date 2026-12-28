@@ -25,6 +25,18 @@ object ElderCredits {
             note = "「客厅大屏」主题的 22 个白色实心图形（Fill 字重）：电话、家人、扫码、付款码等内置动作图标",
         ),
         ElderCredit(
+            name = "Lawnicons（Windows 磁贴主题图标）",
+            license = "Apache-2.0",
+            url = "https://github.com/LawnchairLauncher/lawnicons",
+            note = "Windows 磁贴主题常用应用的白色线条矢量图形与打电话、发短信、联系人、拍照等系统动作图标",
+        ),
+        ElderCredit(
+            name = "Simple Icons（应用官方标志）",
+            license = "CC0-1.0",
+            url = "https://github.com/simple-icons/simple-icons",
+            note = "微信、QQ、支付宝、淘宝、哔哩哔哩等常用应用官方品牌标志的 24×24 SVG 矢量路径",
+        ),
+        ElderCredit(
             name = "Open-Meteo（天气数据）",
             license = "CC BY 4.0（非商业免费）",
             url = "https://open-meteo.com/",
@@ -141,6 +153,18 @@ object ElderCredits {
             license = "GPL-3.0",
             url = "https://github.com/cma58/senioren-launcher",
             note = "参考：带照片的吃药提醒与适老化桌面设计",
+        ),
+        ElderCredit(
+            name = "VpnAutoSwitch",
+            license = "Apache-2.0",
+            url = "https://github.com/yaoiwi/VpnAutoSwitch",
+            note = "子女设置底栏曾参考其悬浮导航的视觉层次与震动反馈（v0.15.40）；v0.15.42 起改为纯色胶囊底栏",
+        ),
+        ElderCredit(
+            name = "Material Design 3",
+            license = "Apache-2.0",
+            url = "https://github.com/material-components/material-components-android",
+            note = "界面配色与版式参考：基线紫调色板、12dp 卡片圆角与贴底导航栏",
         ),
     )
 

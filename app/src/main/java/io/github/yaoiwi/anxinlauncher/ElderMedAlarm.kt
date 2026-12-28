@@ -230,7 +230,7 @@ class ElderMedAlarmReceiver : BroadcastReceiver() {
                 ElderMedAlarm.scheduleFollowUp(app, pending, morningAt, key)
             } else {
                 val attempts = store.bump(key)
-                ElderLog.log(app, "MED", "跟进提醒：第 $attempts 次，药=${dueMeds.map { it.name }} key=$key")
+                ElderLog.log(app, "MED", "跟进提醒：第 $attempts 次，药=${dueMeds.size} 种 key=$key")
                 notifyFullScreen(app, dueMeds.map { it.name }, pending, key, followUp = true)
                 if (repeatOn && ElderFollowUp.shouldRepeat(attempts)) {
                     ElderMedAlarm.scheduleFollowUp(app, pending, ElderFollowUp.nextFireAt(now), key)
@@ -349,7 +349,7 @@ class ElderMedAlarmReceiver : BroadcastReceiver() {
  * 开机 / 改时间 / 换时区 / 覆盖升级后重排全部闹钟（清单里 exported=false，仅系统广播）。
  *
  * v0.15.47：原先只监听 BOOT_COMPLETED，手动改时间、换时区或 App 升级后按本地时间计算的
- * 吃药 / 日程 / 整点报时闹钟不会自动重排，容易出现「到点没弹」。现在监听：
+ * 吃药 / 日程闹钟不会自动重排，容易出现「到点没弹」。现在监听：
  *  - BOOT_COMPLETED：开机重排（保留未确认跟进批次，系统会自动恢复 setAlarmClock）
  *  - TIME_SET / TIMEZONE_CHANGED：时钟变动，除重排主闹钟外还要取消旧绝对时刻的跟进闹钟，
  *    防止旧跟进在时间跳转后错点甚至立刻连响
@@ -368,8 +368,6 @@ class ElderBootReceiver : BroadcastReceiver() {
         }
         ElderMedAlarm.scheduleNext(app)
         ElderReminderAlarm.scheduleNext(app)
-        // v0.8.0：整点自动报时（开关关闭时 scheduleNext 内部会自动取消）
-        ElderHourlyChime.scheduleNext(app)
         ElderLog.log(app, "BOOT", "重排闹钟 action=$action 时钟变动=$clockChanged")
     }
 

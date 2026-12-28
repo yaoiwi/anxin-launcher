@@ -23,8 +23,8 @@ import javax.crypto.spec.SecretKeySpec
  */
 object ElderBackup {
     const val BACKUP_TYPE = "anxin-elder-backup"
-    /** v10（v0.15.35）补齐默认卡/来电播报/陌生提醒/重复响铃/整点报时/短信看护；旧备份缺字段回落默认值 */
-    const val BACKUP_VERSION = 10
+    /** v11（v0.15.50）补齐双开应用记忆；v10（v0.15.35）补齐默认卡/来电播报/陌生提醒/重复响铃/短信看护；旧备份缺字段回落默认值 */
+    const val BACKUP_VERSION = 11
     /** 单张头像 base64 上限（与 FamilyAvatars.MAX_B64_CHARS 对齐，纯逻辑层防坏备份） */
     const val MAX_AVATAR_B64_CHARS = 940_000
 
@@ -62,8 +62,9 @@ object ElderBackup {
         val announceCaller: Boolean = true,
         val warnStranger: Boolean = true,
         val repeatUnconfirmed: Boolean = true,
-        val hourlyChime: Boolean = false,
         val remoteSms: Boolean = false,
+        /** v0.15.50：MIUI / HyperOS 双开应用「选一次记住」的目标映射；不含 PIN 与隐私内容 */
+        val dualAppChoicesRaw: String = "",
     )
 
     data class BackupData(
@@ -80,6 +81,12 @@ object ElderBackup {
         /** v0.8.0：家人头像 base64（联系人 id -> PNG 小图），只保留在 family 里存在的 id */
         val avatars: Map<String, String> = emptyMap(),
     )
+
+    /** v0.15.50：清洗双开记忆，防止坏备份把异常包名/超长字符串写进偏好 */
+    fun sanitizeDualAppChoices(raw: String?): String {
+        if (raw.isNullOrBlank() || raw.length > 8_000) return ""
+        return ElderDualAppLogic.encodeMap(ElderDualAppLogic.decodeMap(raw))
+    }
 
     /** 构建备份 JSON（exportedAt 传"yyyy-MM-dd HH:mm"即可，仅用于人看） */
     fun build(data: BackupData, exportedAt: String): JSONObject {
@@ -122,8 +129,8 @@ object ElderBackup {
                     .put("announceCaller", data.prefs.announceCaller)
                     .put("warnStranger", data.prefs.warnStranger)
                     .put("repeatUnconfirmed", data.prefs.repeatUnconfirmed)
-                    .put("hourlyChime", data.prefs.hourlyChime)
-                    .put("remoteSms", data.prefs.remoteSms),
+                    .put("remoteSms", data.prefs.remoteSms)
+                    .put("dualAppChoicesRaw", sanitizeDualAppChoices(data.prefs.dualAppChoicesRaw)),
             )
             .put("tiles", JSONArray(sanitizeTiles(data.tiles)))
             .put("tileLabels", labelsObj)
@@ -186,8 +193,8 @@ object ElderBackup {
                 announceCaller = prefsObj.optBoolean("announceCaller", true),
                 warnStranger = prefsObj.optBoolean("warnStranger", true),
                 repeatUnconfirmed = prefsObj.optBoolean("repeatUnconfirmed", true),
-                hourlyChime = prefsObj.optBoolean("hourlyChime", false),
                 remoteSms = prefsObj.optBoolean("remoteSms", false),
+                dualAppChoicesRaw = sanitizeDualAppChoices(prefsObj.optString("dualAppChoicesRaw", "")),
             )
             val tiles = sanitizeTiles(
                 (0 until o.optJSONArray("tiles")?.length().let { len -> len ?: 0 })

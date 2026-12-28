@@ -14,7 +14,7 @@ import android.provider.Settings
  *  - Android 4.4 起，第三方应用收不到普通短信的 SMS_RECEIVED 广播（只有系统默认短信应用能收），
  *    所以这里通过「通知使用权」读取系统默认短信应用的短信通知；
  *  - 只识别「管理家人」里的号码 / 姓名发来的短信，其他短信一律忽略；
- *  - 指令必须很短：报平安 / 查状态 / 状态 → 回复电量、充电状态、今天吃药确认情况、家庭住址；
+ *  - 指令必须很短：报平安 / 查状态 / 状态 → 回复电量、充电状态、今天吃药确认情况、当前位置（不附家庭住址）；
  *    找手机 / 响铃 → 全屏响铃并亮屏，老人点一下停止；
  *  - 不联网、不上传，只在本机读通知并调用系统短信发送回复。
  */
@@ -94,14 +94,20 @@ object ElderRemoteSms {
         }
     }
 
-    /** 组「报平安」回复短信（纯函数，便于单测） */
+    /** 取不到当前位置时如实提示，绝不回落到家庭住址 */
+    const val LOCATION_UNAVAILABLE_TEXT = "当前位置：暂未获取到（请允许定位权限并打开手机定位开关）"
+
+    /**
+     * 组「报平安」回复短信（纯函数，便于单测）。
+     * v0.15.48：只附当前位置，不再附家庭住址；[locationText] 为完整位置行（含「当前位置：」前缀），
+     * 由 ElderSosSms.formatLocation* 生成；为空时输出 [LOCATION_UNAVAILABLE_TEXT]。
+     */
     fun composeStatus(
         nowMs: Long,
         batteryPercent: Int,
         charging: Boolean,
         meds: List<ElderMed>,
         takenIds: Set<String>,
-        address: String,
         locationText: String? = null,
     ): String {
         val sb = StringBuilder("【安心桌面】报平安\n")
@@ -119,8 +125,8 @@ object ElderRemoteSms {
                 "今天吃药：已服 ${taken.size} 种；还没确认：${pending.joinToString("、") { "${it.name} ${it.time}" }}\n"
             )
         }
-        locationText?.trim()?.takeIf { it.isNotEmpty() }?.let { sb.append("位置：").append(it).append('\n') }
-        address.trim().takeIf { it.isNotEmpty() }?.let { sb.append("家庭住址：").append(it).append('\n') }
+        val loc = locationText?.trim().orEmpty()
+        sb.append(if (loc.isNotEmpty()) loc else LOCATION_UNAVAILABLE_TEXT).append('\n')
         sb.append("时间：")
             .append(java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(nowMs)))
         return sb.toString()

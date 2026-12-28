@@ -11,11 +11,14 @@ class ElderCreditsTest {
     fun `v0_7_8_实际用到的开源库与参考项目都列入致谢且地址可点`() {
         val libraryNames = ElderCredits.libraries.map { it.name }.joinToString("|")
         // 直接依赖 / 构建测试工具都应在「使用的开源库」里
-        listOf("Miuix", "Compose", "AndroidX", "Kotlin", "JSON-java", "JUnit", "Gradle", "Android Gradle Plugin")
-            .forEach { key -> assertTrue("缺少实际使用的库：$key", libraryNames.contains(key)) }
-        // 之前参考过的项目仍在
-        assertTrue(ElderCredits.references.any { it.name.contains("奶奶的家") })
-        assertTrue(ElderCredits.references.any { it.name == "Assists" })
+        listOf(
+            "Miuix", "Compose", "AndroidX", "Kotlin", "JSON-java", "JUnit", "Gradle", "Android Gradle Plugin",
+            "Phosphor Icons", "Lawnicons", "Simple Icons", "Open-Meteo",
+        ).forEach { key -> assertTrue("缺少实际使用的库：$key", libraryNames.contains(key)) }
+        // 之前参考过的项目仍在，新增的参考项目也已列入
+        val referenceNames = ElderCredits.references.map { it.name }.joinToString("|")
+        listOf("奶奶的家", "Assists", "VpnAutoSwitch", "Material Design 3")
+            .forEach { key -> assertTrue("缺少参考项目：$key", referenceNames.contains(key)) }
         assertEquals(
             ElderCredits.libraries.size + ElderCredits.references.size,
             ElderCredits.projects.size,

@@ -6,7 +6,7 @@
       v0.2.0 起不再申请 QUERY_ALL_PACKAGES：
       Android 11+ 用 <queries> 精确声明「需要看见」的应用/动作即可，不拿全量应用清单；
       READ_CONTACTS 仅在「打电话」内置通讯录页由用户主动点击「允许读取通讯录」后按需申请；只在内存展示，不复制入库、不进备份。
-      天气功能不读取定位（原有 ACCESS_COARSE_LOCATION 仅供 SOS 紧急求助），CALL_PHONE 仅用于可选的一键直拨。
+      天气功能不读取定位（ACCESS_COARSE_LOCATION 仅供 SOS 紧急求助与短信报平安单次取当前位置，不持续定位、不上传），CALL_PHONE 仅用于可选的一键直拨。
       v0.15.0：新增 INTERNET 仅用于子女手动开启天气后请求免 Key 的 Open-Meteo 公共天气接口，不上传个人数据。
     -->
     <queries>
@@ -57,6 +57,10 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="alipays" />
         </intent>
+        <!-- v0.15.53 语音播报：Android 11+ 必须声明 TTS 服务可见性，否则系统语音引擎可能初始化失败 -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
 
     <!-- 一键直拨权限：普通安装不请求运行时权限；只有子女手动开启「一键直拨」开关时才申请 -->
@@ -70,7 +74,7 @@
 
     <!-- v0.4.1 吃药提醒：开机重排闹钟；到点发全屏提醒通知（通知权限在设置里添加药物时运行时申请） -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- v0.8.0 整点自动报时（可选，默认关闭）：息屏报时短暂唤醒 CPU，读完即释放 -->
+    <!-- v0.9.0 家人来电 / 陌生来电播报：来电响铃期间短暂唤醒 CPU 以朗读提醒，读完即释放 -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
@@ -86,10 +90,10 @@
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <!--
-      v0.5.0 按需申请运行时权限（默认全部关闭，仅子女显式开启对应功能时才请求）：
+      v0.15.49 起首次进入桌面会集中列出以下运行时权限供子女按用途允许（可逐项拒绝）：
       READ_CALL_LOG：未接来电提醒磁贴；
-      SEND_SMS + ACCESS_COARSE_LOCATION：紧急求助自动给家人发含位置短信。
-      v0.7.0 起移除语音交互，不再申请麦克风权限。
+      SEND_SMS + ACCESS_COARSE_LOCATION：紧急求助 / 报平安取一次当前位置并发短信。
+      通讯录权限只在「打电话」内置通讯录页按需申请；v0.7.0 起不再申请麦克风权限。
     -->
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.SEND_SMS" />
@@ -181,8 +185,6 @@
             android:turnScreenOn="true"
             tools:ignore="UnusedAttribute" />
         <receiver android:name=".ElderReminderAlarmReceiver" android:exported="false" />
-        <!-- v0.8.0 整点自动报时（可选，默认关闭）：与吃药提醒同一套 setAlarmClock 精确闹钟 -->
-        <receiver android:name=".ElderHourlyChimeReceiver" android:exported="false" />
         <!-- v0.15.3 SOS 求助短信基带发送结果回执（显式 PendingIntent，不导出） -->
         <receiver android:name=".ElderSosSmsSentReceiver" android:exported="false" />
         <!-- v0.9.0 家人来电语音播报：只接收系统 PHONE_STATE 广播，读号码需 READ_CALL_LOG -->

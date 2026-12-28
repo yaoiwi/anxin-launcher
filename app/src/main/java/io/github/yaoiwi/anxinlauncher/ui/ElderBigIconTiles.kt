@@ -101,8 +101,8 @@ internal fun BigGlyph(
 }
 
 /**
- * 「客厅大屏」主题顶部：左侧大时间（点一下报时）、可选天气、右上角「设置」胶囊；
- * 下方日期 + 农历，以及吃药 / 日程 / 未接来电提醒和报时提示。
+ * 「客厅大屏」主题顶部：左侧大时间（纯展示）、可选天气、右上角「设置」胶囊；
+ * 下方日期 + 农历，以及吃药 / 日程 / 未接来电提醒。
  */
 @Composable
 internal fun BigIconClockHeader(
@@ -112,7 +112,6 @@ internal fun BigIconClockHeader(
     nextMedLine: String?,
     nextReminderLine: String?,
     missedCount: Int,
-    onSpeakTime: () -> Unit,
     onOpenMissed: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -143,9 +142,7 @@ internal fun BigIconClockHeader(
                     maxLines = 1,
                     softWrap = false,
                     overflow = TextOverflow.Clip,
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable(onClickLabel = "语音报时", onClick = onSpeakTime),
+                    modifier = Modifier.weight(1f),
                 )
                 WeatherInlineBlock(
                     weather = weather,
@@ -224,13 +221,6 @@ internal fun BigIconClockHeader(
                         .clickable(onClickLabel = "查看未接来电", onClick = onOpenMissed),
                 )
             }
-            Spacer(Modifier.height(3.dp))
-            Text(
-                text = "🔊 点一下时间报时",
-                fontSize = 12.sp,
-                color = ElderBigIconColors.hint,
-                maxLines = 1,
-            )
         }
     }
 }

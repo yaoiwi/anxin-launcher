@@ -34,8 +34,10 @@ internal fun ElderRemoteSmsDialog(
     enabled: Boolean,
     smsGranted: Boolean,
     notificationAccess: Boolean,
+    locationGranted: Boolean,
     onRequestSms: () -> Unit,
     onOpenNotificationAccess: () -> Unit,
+    onRequestLocation: () -> Unit,
     onEnable: () -> Unit,
     onDisable: () -> Unit,
     onDismiss: () -> Unit,
@@ -52,9 +54,9 @@ internal fun ElderRemoteSmsDialog(
             Spacer(Modifier.height(6.dp))
             Text(
                 "子女用「管理家人」里的手机号发一条短信：\n" +
-                    "· 发「报平安」→ 自动回复电量、充电状态、今天吃药确认情况、家庭住址；\n" +
+                    "· 发「报平安」→ 自动回复电量、充电状态、今天吃药确认情况、现在的定位（不附家庭住址）；\n" +
                     "· 发「找手机」→ 手机全屏亮起并响铃，老人点一下停止。\n" +
-                    "只认家人号码，陌生人短信一律忽略；不联网、不上传。",
+                    "只认家人号码，陌生人短信一律忽略；位置只通过回复短信发给家人，应用本身不联网、不上传。",
                 fontSize = 13.sp,
                 lineHeight = 20.sp,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -76,10 +78,19 @@ internal fun ElderRemoteSmsDialog(
                 enabled = !notificationAccess,
                 onAction = onOpenNotificationAccess,
             )
+            Spacer(Modifier.height(8.dp))
+            StepRow(
+                title = "3. 允许定位（报平安附当前位置，可选）",
+                done = locationGranted,
+                actionLabel = if (locationGranted) "已允许" else "去允许",
+                enabled = !locationGranted,
+                onAction = onRequestLocation,
+            )
             Spacer(Modifier.height(10.dp))
             Text(
                 "提示：Android 4.4 起普通应用收不到短信广播，只能读默认短信应用的通知，所以需要第 2 步；" +
-                    "请保持短信应用的通知开启。若系统设置里找不到「安心桌面」或开关灰掉，到应用信息右上角 ⋮ → 允许受限设置。",
+                    "请保持短信应用的通知开启。若系统设置里找不到「安心桌面」或开关灰掉，到应用信息右上角 ⋮ → 允许受限设置。" +
+                    "第 3 步只用于报平安时取一次当前位置，不持续定位；没授权时会如实告知家人「暂未获取到位置」，不会再发家庭住址。",
                 fontSize = 12.sp,
                 lineHeight = 18.sp,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,

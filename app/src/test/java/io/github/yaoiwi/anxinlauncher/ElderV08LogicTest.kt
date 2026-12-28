@@ -9,7 +9,7 @@ import org.junit.Test
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-/** v0.8.0 纯逻辑单测：家人排序、头像备份、错过提醒、整点报时、微信自检结果 */
+/** v0.8.0 纯逻辑单测：家人排序、头像备份、错过提醒、微信自检结果（整点报时已于 v0.15.51 移除） */
 class ElderV08LogicTest {
     private val zone = ZoneId.of("Asia/Shanghai")
     private fun at(y: Int, m: Int, d: Int, h: Int, min: Int, s: Int = 0): Long =
@@ -41,7 +41,7 @@ class ElderV08LogicTest {
 
     @Test
     fun `v0_8_0_备份带家人头像往返_越界与非法数据被过滤`() {
-        assertEquals(10, ElderBackup.BACKUP_VERSION)
+        assertEquals(11, ElderBackup.BACKUP_VERSION)
         val b64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
         val data = ElderBackup.BackupData(
             tiles = listOf(ElderGuard.ACTION_DIAL, ElderGuard.ACTION_FAMILY),
@@ -153,23 +153,6 @@ class ElderV08LogicTest {
         )
         assertEquals(listOf("m1", "r1"), items.map { it.id })
         assertEquals("2026-12-25", ElderMissedReminders.todayKey(now, zone))
-    }
-
-    // ===== 整点自动报时 =====
-
-    @Test
-    fun `v0_8_0_整点报时只排7点到21点_其余落到次日7点`() {
-        fun next(h: Int, min: Int, s: Int = 0): Long =
-            ElderHourlyChime.nextChimeAt(at(2026, 12, 25, h, min, s), zone)
-
-        assertEquals(at(2026, 12, 25, 7, 0), next(6, 30))
-        assertEquals(at(2026, 12, 25, 8, 0), next(7, 0))     // 7:00 整点过后排 8:00，不原地重响
-        assertEquals(at(2026, 12, 25, 13, 0), next(12, 15, 30))
-        assertEquals(at(2026, 12, 25, 21, 0), next(20, 0))
-        assertEquals(at(2026, 12, 26, 7, 0), next(21, 0))    // 21:00 之后到次日 7:00
-        assertEquals(at(2026, 12, 26, 7, 0), next(21, 30))
-        assertEquals(at(2026, 12, 26, 7, 0), next(23, 59))
-        // 报时文案由 ElderSpeech.timeAnnouncement 生成（依赖 Android Handler，JVM 单测不直接调）
     }
 
     // ===== 微信通话助手自检结果 =====

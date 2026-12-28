@@ -83,11 +83,12 @@ internal fun ElderPermissionRow(
 internal fun ElderPermissionGuideDialog(
     items: List<ElderPermissions.Item>,
     status: Map<String, Boolean>,
+    specialItems: List<ElderPermissions.SpecialItem>,
+    specialStatus: Map<String, Boolean>,
     onGrantAll: () -> Unit,
     onGrantItem: (ElderPermissions.Item) -> Unit,
+    onOpenSpecial: (ElderPermissions.SpecialItem) -> Unit,
     onOpenAppSettings: () -> Unit,
-    fullScreenAllowed: Boolean,
-    onOpenFullScreenSettings: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -111,15 +112,14 @@ internal fun ElderPermissionGuideDialog(
                         onGrant = { onGrantItem(item) },
                     )
                 }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    item(key = "fullscreen_special") {
-                        ElderSpecialPermissionRow(
-                            title = "全屏提醒权限（安卓 14+）",
-                            reason = "允许后吃药 / 日程提醒到点才会锁屏直接弹出全屏大字；关闭时只在通知栏横幅显示",
-                            granted = fullScreenAllowed,
-                            onGrant = onOpenFullScreenSettings,
-                        )
-                    }
+                item { Spacer(Modifier.height(4.dp)) }
+                items(specialItems, key = { it.key }) { item ->
+                    ElderSpecialPermissionRow(
+                        title = item.title,
+                        reason = item.reason,
+                        granted = specialStatus[item.key] == true,
+                        onGrant = { onOpenSpecial(item) },
+                    )
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -139,7 +139,7 @@ internal fun ElderPermissionGuideDialog(
 
 /** 特殊应用访问权限（非运行时权限，需跳到系统单独授权页） */
 @Composable
-private fun ElderSpecialPermissionRow(
+internal fun ElderSpecialPermissionRow(
     title: String,
     reason: String,
     granted: Boolean,

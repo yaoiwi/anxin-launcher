@@ -2,7 +2,7 @@ package io.github.yaoiwi.anxinlauncher
 
 /**
  * v0.15.24：常见老人应用在 **Windows 磁贴主题** 下的统一「官方品牌色底 + 白色 Lawnicons 线条图形 + 下方文字」磁贴映射。
- * 图标取自 Lawnicons（LawnchairLauncher/lawnicons，MIT），快手按用户要求用库内海外版 Kwai 图标（@lawn/kwai）；
+ * 图标取自 Lawnicons（LawnchairLauncher/lawnicons，Apache-2.0），快手按用户要求用库内海外版 Kwai 图标（@lawn/kwai）；
  * 库内未收录的个别应用保留原有 @mark/ 图形或单字。用户手动长按改色仍优先；其余两套主题不使用本表。
  * 纯 Kotlin 数据表，不依赖 Android 类，方便 JVM 单测。
  */

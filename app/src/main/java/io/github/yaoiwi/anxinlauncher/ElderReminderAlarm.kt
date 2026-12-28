@@ -15,6 +15,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
@@ -84,7 +87,7 @@ object ElderReminderAlarm {
                 return
             }
             am.setAlarmClock(AlarmManager.AlarmClockInfo(next.second, pi), pi)
-            ElderLog.log(app, "REM", "排程成功：日程=${list.size} 条，下次触发=${next.second}「${next.first.title}」")
+            ElderLog.log(app, "REM", "排程成功：日程=${list.size} 条，下次触发=${next.second}")
         } catch (e: Throwable) {
             ElderLog.log(app, "REM", "排程失败：${e.javaClass.simpleName} ${e.message.orEmpty()}")
         }
@@ -239,7 +242,7 @@ class ElderReminderAlarmReceiver : BroadcastReceiver() {
                 ElderReminderAlarm.scheduleFollowUp(app, pending, morningAt, key)
             } else {
                 val attempts = store.bump(key)
-                ElderLog.log(app, "REM", "跟进提醒：第 $attempts 次，日程=${due.map { it.title }} key=$key")
+                ElderLog.log(app, "REM", "跟进提醒：第 $attempts 次，日程=${due.size} 条 key=$key")
                 notifyFullScreen(app, due, pending, key, followUp = true)
                 if (repeatOn && ElderFollowUp.shouldRepeat(attempts)) {
                     ElderReminderAlarm.scheduleFollowUp(app, pending, ElderFollowUp.nextFireAt(now), key)
@@ -257,10 +260,10 @@ class ElderReminderAlarmReceiver : BroadcastReceiver() {
                 store.start(key)
                 if (morningAt > now) {
                     // v0.12.0 夜间勿扰：夜里到点的日程推迟到早上 7:00 提醒
-                    ElderLog.log(app, "REM", "到点落入夜间勿扰，推迟到 $morningAt 日程=${due.map { it.title }}")
+                    ElderLog.log(app, "REM", "到点落入夜间勿扰，推迟到 $morningAt 日程=${due.size} 条")
                     ElderReminderAlarm.scheduleFollowUp(app, ids, morningAt, key)
                 } else {
-                    ElderLog.log(app, "REM", "到点发全屏通知：日程=${due.map { it.title }} key=$key 延迟=${now - plannedAt}ms")
+                    ElderLog.log(app, "REM", "到点发全屏通知：日程=${due.size} 条 key=$key 延迟=${now - plannedAt}ms")
                     notifyFullScreen(app, due, ids, key, followUp = false)
                     if (repeatOn && ElderFollowUp.shouldRepeat(1)) {
                         ElderReminderAlarm.scheduleFollowUp(app, ids, ElderFollowUp.nextFireAt(now), key)
@@ -379,13 +382,13 @@ class ElderReminderAlarmActivity : ComponentActivity() {
             }
             BackHandler { /* 点「知道了」或「稍后再提醒」关闭，避免误触绕过 */ }
             Box(
-                modifier = Modifier.fillMaxSize().background(Color(0xFF101418)),
+                modifier = Modifier.fillMaxSize().background(Color(0xFF101418)).safeDrawingPadding(),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 32.dp),
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                        .padding(horizontal = 24.dp, vertical = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
                 ) {
                     Text(if (testMode) "测试提醒" else "日程提醒", fontSize = 44.sp, fontWeight = FontWeight.Bold, color = Color(0xFFFFC94D))
                     Spacer(Modifier.height(6.dp))

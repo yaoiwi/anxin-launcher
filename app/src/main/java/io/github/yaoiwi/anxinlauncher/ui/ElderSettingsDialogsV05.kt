@@ -200,6 +200,9 @@ internal fun ElderRemindersDialog(
 internal fun ElderSetupWizardDialog(
     permissionItems: List<io.github.yaoiwi.anxinlauncher.ElderPermissions.Item>,
     permissionStatus: Map<String, Boolean>,
+    specialItems: List<io.github.yaoiwi.anxinlauncher.ElderPermissions.SpecialItem> = emptyList(),
+    specialStatus: Map<String, Boolean> = emptyMap(),
+    onOpenSpecial: (io.github.yaoiwi.anxinlauncher.ElderPermissions.SpecialItem) -> Unit = {},
     keepAliveStatus: io.github.yaoiwi.anxinlauncher.ElderKeepAlive.Status,
     onGrantAllPermissions: () -> Unit,
     onGrantPermissionItem: (io.github.yaoiwi.anxinlauncher.ElderPermissions.Item) -> Unit,
@@ -214,6 +217,8 @@ internal fun ElderSetupWizardDialog(
     onFinish: () -> Unit,
     onDismiss: () -> Unit,
     initialStep: Int = 0,
+    /** v0.15.50：首次进桌面已弹过集中权限清单时，向导第 1 步只列未授予项，避免重复罗列 */
+    firstRunPermissionsDone: Boolean = false,
 ) {
     val lastStep = 6
     var step by remember(initialStep) { mutableStateOf(initialStep.coerceIn(0, lastStep)) }
@@ -228,7 +233,10 @@ internal fun ElderSetupWizardDialog(
     )
     val bodies = listOf(
         "花 3 分钟，把长辈桌面配好：给权限 → 做保活 → 设默认桌面 → 加家人 → 挑大磁贴 → 设密码。以后老人按 Home 键就能直接进桌面。",
-        "首次使用请按用途给权限：可一次全允许，也可只点需要的「允许」。不给权限不影响打电话、微信、家人等基础功能，以后在「权限管理」里随时补开。",
+        if (firstRunPermissionsDone)
+            "首次使用已集中列过权限；下面只显示还没授予的项，可补开或跳过，以后也能在「权限管理」里随时改。"
+        else
+            "首次使用请按用途给权限：可一次全允许，也可只点需要的「允许」。不给权限不影响打电话、微信、家人等基础功能，以后在「权限管理」里随时补开。",
         "国产手机常会自动清理后台。请把下面几项做好：忽略电池优化、允许自启动，再在最近任务里锁定安心桌面，这样提醒和微信助手才不会被杀掉。设为默认桌面后系统也会优先保留本应用。",
         "设为默认桌面后，老人按 Home 键直接进入大字桌面，不用再找 App 图标。",
         "添加 2~6 位家人并填好微信备注名，老人就能一键打电话、打微信视频。",
@@ -260,13 +268,43 @@ internal fun ElderSetupWizardDialog(
                 AppButton(text = "以后再说", modifier = Modifier.fillMaxWidth(), onClick = onDismiss)
             } else {
                 if (step == 1) {
-                    LazyColumn(modifier = Modifier.heightIn(max = 300.dp)) {
-                        items(permissionItems, key = { it.key }) { item ->
+                    val pendingRuntime = if (firstRunPermissionsDone)
+                        io.github.yaoiwi.anxinlauncher.ElderPermissions.pendingItems(permissionItems, permissionStatus)
+                    else permissionItems
+                    val pendingSpecial = if (firstRunPermissionsDone)
+                        io.github.yaoiwi.anxinlauncher.ElderPermissions.pendingSpecialItems(specialItems, specialStatus)
+                    else specialItems
+                    LazyColumn(modifier = Modifier.heightIn(max = elderDialogMaxHeightDp(320f).dp)) {
+                        if (pendingRuntime.isEmpty() && pendingSpecial.isEmpty()) {
+                            item {
+                                Text(
+                                    if (firstRunPermissionsDone) "所需权限都已允许 ✓" else "当前系统版本没有需要申请的权限",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                        items(pendingRuntime, key = { it.key }) { item ->
                             ElderPermissionRow(
                                 item = item,
                                 granted = io.github.yaoiwi.anxinlauncher.ElderPermissions.isGranted(item, permissionStatus),
                                 onGrant = { onGrantPermissionItem(item) },
                             )
+                        }
+                        if (pendingSpecial.isNotEmpty()) {
+                            item {
+                                Spacer(Modifier.height(4.dp))
+                                Text("系统设置里单独开启（按功能需要）", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.height(6.dp))
+                            }
+                            items(pendingSpecial, key = { it.key }) { item ->
+                                ElderSpecialPermissionRow(
+                                    title = item.title,
+                                    reason = item.reason,
+                                    granted = specialStatus[item.key] == true,
+                                    onGrant = { onOpenSpecial(item) },
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.height(10.dp))
@@ -313,12 +351,10 @@ internal fun ElderSetupWizardDialog(
     }
 }
 
-/** 语音引擎诊断与系统设置入口（v0.7.0：只用于「点一下报时」的系统 TTS 排查） */
+/** 语音播报引擎诊断与系统设置入口（提醒到点 / 来电播报共用的系统 TTS 排查） */
 @Composable
 internal fun ElderVoiceEngineDialog(
     diagnosis: String,
-    hourlyChime: Boolean,
-    onToggleHourlyChime: (Boolean) -> Unit,
     onOpenTtsSettings: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -327,33 +363,17 @@ internal fun ElderVoiceEngineDialog(
             modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface).padding(20.dp),
         ) {
-            Text("语音引擎设置", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text("语音播报引擎", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             Text("当前状态：$diagnosis", fontSize = 14.sp, lineHeight = 21.sp)
             Spacer(Modifier.height(8.dp))
             Text(
-                "点一下报时使用手机系统的文字转语音（TTS）引擎，不联网、不上传。报时没声音时，请到「文字转语音设置」选择或下载中文语音包，并确认媒体音量不是 0。",
+                "提醒到点语音播报、家人来电播报、陌生来电提醒与低电量提醒使用手机系统的文字转语音（TTS）引擎，不联网、不上传。没有声音时，请到「文字转语音设置」选择或下载中文语音包，并确认媒体音量不是 0。",
                 fontSize = 13.sp, lineHeight = 20.sp,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
             Spacer(Modifier.height(12.dp))
-            // v0.8.0：整点自动报时（可选，默认关闭，7:00–21:00 整点）
-            Text("整点自动报时（可选）", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(3.dp))
-            Text(
-                if (hourlyChime) "已开启：每天 7:00–21:00 每个整点自动语音报时（仍可点时钟随时报时）"
-                else "未开启（默认）：只在点时钟时报时。开启后每天 7:00–21:00 每个整点自动报时",
-                fontSize = 13.sp, lineHeight = 19.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-            Spacer(Modifier.height(6.dp))
-            AppButton(
-                text = if (hourlyChime) "关闭整点自动报时" else "开启整点自动报时",
-                modifier = Modifier.fillMaxWidth(),
-                onClick = { onToggleHourlyChime(!hourlyChime) },
-            )
-            Spacer(Modifier.height(12.dp))
-            AppButton(text = "文字转语音设置（点一下报时）", modifier = Modifier.fillMaxWidth(), onClick = onOpenTtsSettings)
+            AppButton(text = "文字转语音设置", modifier = Modifier.fillMaxWidth(), onClick = onOpenTtsSettings)
             Spacer(Modifier.height(8.dp))
             AppButton(text = "完成", modifier = Modifier.fillMaxWidth(), onClick = onDismiss)
         }

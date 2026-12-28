@@ -139,12 +139,8 @@ open class WeChatCallAccessibilityService : AccessibilityService() {
     @Volatile private var dualPick: DualPick? = null
     @Volatile private var dualPickLastWindowLogAt: Long = 0L
 
-    // —— v0.7.1：微信/支付宝界面上的步骤状态条（无障碍悬浮窗，不拦截触摸，不依赖后台 Toast） ——
-    private var hintView: TextView? = null
-    private var hintWm: WindowManager? = null
-    private val hideHintRunnable = Runnable {
-        try { hintView?.visibility = View.GONE } catch (_: Throwable) {}
-    }
+    // —— v0.7.1：微信/支付宝界面上的步骤状态条（v0.15.50 拆到 WxHintOverlay） ——
+    private val hintOverlay by lazy { WxHintOverlay(this, handler) }
 
     // —— v0.15.0/v0.15.1：微信通话挂断后回桌面（防误拉回：看不清/小窗/遮挡不累计；来电也支持） ——
     private val wxReturnTracker = ElderCallReturn.WxCallReturnTracker()
@@ -542,12 +538,7 @@ open class WeChatCallAccessibilityService : AccessibilityService() {
         wxReturnTracker.reset()
         dualPick = null
         handler.removeCallbacks(dualPickTicker)
-        handler.removeCallbacks(hideHintRunnable)
-        try {
-            hintView?.let { v -> hintWm?.removeView(v) }
-        } catch (_: Throwable) {}
-        hintView = null
-        hintWm = null
+        hintOverlay.destroy()
         super.onDestroy()
     }
 
@@ -739,57 +730,9 @@ open class WeChatCallAccessibilityService : AccessibilityService() {
         }, WX_FAIL_RETURN_DELAY_MS)
     }
 
-    /** 在微信/支付宝界面上方显示一条不拦触摸的状态提示；失败时回退到 Toast */
-    private fun hint(text: String, durationMs: Long = 3_200L) {
-        handler.removeCallbacks(hideHintRunnable)
-        val tv = try {
-            hintView ?: createHintView()?.also { hintView = it }
-        } catch (_: Throwable) { null }
-        if (tv == null) {
-            try { Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show() } catch (_: Throwable) {}
-            return
-        }
-        try {
-            tv.text = text
-            tv.visibility = View.VISIBLE
-            handler.postDelayed(hideHintRunnable, durationMs)
-        } catch (_: Throwable) {}
-    }
-
-    private fun createHintView(): TextView? {
-        val wm = (getSystemService(WINDOW_SERVICE) as? WindowManager) ?: return null
-        val density = resources.displayMetrics.density
-        val tv = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            textSize = 15f
-            gravity = Gravity.CENTER
-            maxLines = 3
-            setPadding((18 * density).toInt(), (10 * density).toInt(), (18 * density).toInt(), (10 * density).toInt())
-            background = GradientDrawable().apply {
-                cornerRadius = 22 * density
-                setColor(0xE62B333A.toInt())
-            }
-        }
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = (52 * density).toInt()
-        }
-        return try {
-            wm.addView(tv, params)
-            hintWm = wm
-            tv
-        } catch (_: Throwable) {
-            null
-        }
-    }
+    /** 在微信/支付宝界面上方显示一条不拦触摸的状态提示；具体实现见 WxHintOverlay */
+    private fun hint(text: String, durationMs: Long = 3_200L) =
+        hintOverlay.show(text, durationMs)
 
     /**
      * 取微信窗口的根节点（全部微信应用窗口）：优先当前活动窗口；搜索键盘弹起导致活动窗口变成输入法时，
@@ -1504,7 +1447,7 @@ open class WeChatCallAccessibilityService : AccessibilityService() {
                 t.inputAttempts = 0
                 t.searchSubmitClickCount = 0
                 t.lastSearchSubmitAt = 0L
-                ElderLog.log(applicationContext, "WX", "搜索框已有目标名字「$name」，开始等待搜索结果")
+                ElderLog.log(applicationContext, "WX", "搜索框已有目标名字「${ElderLog.maskName(name)}」，开始等待搜索结果")
                 hint("正在微信里搜索「$name」", 2_200L)
             }
             if (now - t.lastSearchAt < 800L) return
@@ -1704,7 +1647,7 @@ open class WeChatCallAccessibilityService : AccessibilityService() {
         t.emptyTreeSince = 0L
         t.lastMenuClickByGesture = false
         t.lastMenuDiagSig = ""
-        ElderLog.log(applicationContext, "WX", "首名「${t.primaryName}」未搜到，改用备用名「$alt」重搜")
+        ElderLog.log(applicationContext, "WX", "首名「${ElderLog.maskName(t.primaryName)}」未搜到，改用备用名「${ElderLog.maskName(alt)}」重搜")
         hint("没搜到「${t.primaryName}」，改搜「$alt」", 3_000L)
         return true
     }

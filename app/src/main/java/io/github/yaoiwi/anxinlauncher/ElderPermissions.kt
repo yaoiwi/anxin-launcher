@@ -40,7 +40,7 @@ object ElderPermissions {
     val CALL_LOG = Item(
         key = "call_log",
         title = "未接来电提醒",
-        reason = "桌面时钟下提示漏接电话，点一下直接回拨",
+        reason = "桌面提示真正没接的电话（已接、已回拨的不显示），点一下直接回拨",
         permission = Manifest.permission.READ_CALL_LOG,
     )
     val NOTIFICATION = Item(
@@ -59,15 +59,53 @@ object ElderPermissions {
     )
     val LOCATION = Item(
         key = "location",
-        title = "求助短信附位置",
-        reason = "求助短信带上最后已知位置；不给则附紧急信息卡里的家庭住址",
+        title = "求助与报平安附当前位置",
+        reason = "求助短信先取当前位置（最多 5 秒），报平安取一次当前位置；不给则不附位置（求助短信回落最后已知位置或家庭住址，报平安如实提示未获取到）",
         permission = Manifest.permission.ACCESS_COARSE_LOCATION,
     )
 
     val ALL: List<Item> = listOf(CALL, DEFAULT_SIM, CALL_LOG, NOTIFICATION, SOS_SMS, LOCATION)
 
+    /**
+     * 非运行时权限：需要在系统设置里单独开启的授权项。
+     * 首次使用权限清单与设置页「权限管理」共用，逐项列出用途，默认关闭、按需开启。
+     */
+    data class SpecialItem(
+        val key: String,
+        val title: String,
+        val reason: String,
+        val minSdk: Int = Build.VERSION_CODES.O,
+    )
+
+    val NOTIFICATION_ACCESS = SpecialItem(
+        key = "notification_access",
+        title = "通知使用权（短信报平安 / 找手机）",
+        reason = "读取系统默认短信应用的通知，只认「管理家人」发来的短指令；默认关闭，用到时再开",
+    )
+    val FULL_SCREEN = SpecialItem(
+        key = "fullscreen",
+        title = "全屏提醒（安卓 14+）",
+        reason = "吃药、日程到点锁屏直接弹出全屏大字；关闭时只在通知栏横幅显示",
+        minSdk = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
+    )
+    val ACCESSIBILITY = SpecialItem(
+        key = "accessibility",
+        title = "无障碍服务（微信通话助手）",
+        reason = "老人点家人卡片自动打微信视频；默认关闭，只在开启后工作，不读取聊天内容",
+    )
+    val BATTERY = SpecialItem(
+        key = "battery",
+        title = "忽略电池优化（保持运行）",
+        reason = "加入省电白名单，锁屏、夜间省电时提醒和闹钟不被系统限制",
+    )
+
+    val SPECIAL_ITEMS: List<SpecialItem> = listOf(NOTIFICATION_ACCESS, FULL_SCREEN, ACCESSIBILITY, BATTERY)
+
     /** 当前系统版本需要/支持的权限项（通知权限仅 Android 13+ 存在） */
     fun itemsFor(sdkInt: Int): List<Item> = ALL.filter { sdkInt >= it.minSdk }
+
+    /** 当前系统版本需要/支持的特殊授权项（全屏提醒仅 Android 14+ 存在） */
+    fun specialItemsFor(sdkInt: Int): List<SpecialItem> = SPECIAL_ITEMS.filter { sdkInt >= it.minSdk }
 
     /** 一次性请求时使用的全部权限数组 */
     fun allPermissions(sdkInt: Int): Array<String> =
@@ -75,6 +113,14 @@ object ElderPermissions {
 
     fun isGranted(item: Item, status: Map<String, Boolean>): Boolean =
         status[item.permission] == true
+
+    /** v0.15.50：首次集中授权后，向导第 1 步只列尚未授予的运行时权限 */
+    fun pendingItems(items: List<Item>, status: Map<String, Boolean>): List<Item> =
+        items.filterNot { isGranted(it, status) }
+
+    /** v0.15.50：首次集中授权后，向导第 1 步只列尚未开启的特殊权限 */
+    fun pendingSpecialItems(items: List<SpecialItem>, status: Map<String, Boolean>): List<SpecialItem> =
+        items.filterNot { status[it.key] == true }
 
     /** 根据授权结果推导设置页各开关应处的状态与已授权项数 */
     data class Outcome(

@@ -12,7 +12,7 @@ class ElderV1535LogicTest {
 
     @Test
     fun backup_v10_roundTripsNewlyCoveredPrefs() {
-        assertEquals(10, ElderBackup.BACKUP_VERSION)
+        assertEquals(11, ElderBackup.BACKUP_VERSION)
         val data = ElderBackup.BackupData(
             tiles = listOf(ElderGuard.ACTION_WX_RECEIVE_QR),
             labels = emptyMap(),
@@ -23,7 +23,6 @@ class ElderV1535LogicTest {
                 announceCaller = false,
                 warnStranger = false,
                 repeatUnconfirmed = false,
-                hourlyChime = true,
                 remoteSms = true,
             ),
         )
@@ -35,7 +34,6 @@ class ElderV1535LogicTest {
         assertFalse(p.announceCaller)
         assertFalse(p.warnStranger)
         assertFalse(p.repeatUnconfirmed)
-        assertTrue(p.hourlyChime)
         assertTrue(p.remoteSms)
     }
 
@@ -55,7 +53,6 @@ class ElderV1535LogicTest {
         assertTrue(p.announceCaller)
         assertTrue(p.warnStranger)
         assertTrue(p.repeatUnconfirmed)
-        assertFalse(p.hourlyChime)
         assertFalse(p.remoteSms)
     }
 
