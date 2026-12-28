@@ -5,8 +5,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** v0.2.0 纯逻辑单测：通讯录联系人来电识别、家人优先、日志脱敏 */
-class ElderV200LogicTest {
+/** v1.0.0 纯逻辑单测：通讯录联系人来电识别、家人优先、日志脱敏 */
+class ElderV100LogicTest {
     private val family = listOf(
         FamilyContact(id = "f1", name = "大女儿", phone = "13800138000", wechatName = "女儿"),
     )

@@ -1203,7 +1203,7 @@ fun ElderSettingsScreen(
                         }
                         if (search.rowVisible(K.WARN_STRANGER, allCall)) {
                             if (shown) SectionDivider()
-                        // v0.11.1 / v0.2.0：非家人来电提醒（通讯录联系人报姓名，其余按陌生号码防诈骗提醒）
+                        // v0.11.1 / v1.0.0：非家人来电提醒（通讯录联系人报姓名，其余按陌生号码防诈骗提醒）
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,

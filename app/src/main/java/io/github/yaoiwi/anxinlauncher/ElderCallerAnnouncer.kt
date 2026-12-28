@@ -11,7 +11,7 @@ import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 
 /**
- * v0.9.0：家人来电语音播报；v0.11.1 增加陌生来电提醒；v0.15.55 识别通讯录联系人。
+ * v0.9.0：家人来电语音播报；v0.11.1 增加陌生来电提醒；v1.0.0 识别通讯录联系人。
  *
  * 系统来电响起（PHONE_STATE = RINGING）时，读取来电号码并依次判断：
  *  - 命中「管理家人」：家人播报开启时播报「XX 来电话了，快接电话」；
