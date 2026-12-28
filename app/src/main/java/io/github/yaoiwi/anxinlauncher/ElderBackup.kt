@@ -259,7 +259,8 @@ object ElderBackup {
 
     const val ENCRYPTED_TYPE = "anxin-elder-backup-encrypted"
     const val ENCRYPTED_VERSION = 1
-    const val PASSWORD_MIN_LEN = 4
+    // v0.15.54：最低 6 位数字（100 万种组合），降低离线爆破风险；旧 4~5 位加密备份仍可正常解密导入
+    const val PASSWORD_MIN_LEN = 6
     const val PASSWORD_MAX_LEN = 6
     const val CRYPTO_ITERATIONS = 100_000
     private const val CRYPTO_KDF = "pbkdf2-sha256"

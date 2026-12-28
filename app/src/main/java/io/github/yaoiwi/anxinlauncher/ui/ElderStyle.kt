@@ -35,9 +35,12 @@ internal data class ElderPalette(
     val hintBg: Color,
     val segmentOff: Color,
     val muted: Color,
-    /** 首页设置入口（顶部「设置」与底部「子女设置」）的底色与文字色，随白天/深色切换 */
+    /** 首页设置入口与二级页中性色块（原 ElderWpTiles.back）的底色与文字色，随白天/深色切换 */
     val chromeFill: Color,
     val chromeInk: Color,
+    val chromeInkMuted: Color,
+    /** 次级中性块（原 ElderWpTiles.key），与 chromeFill 保持层次 */
+    val chromeFillAlt: Color,
 )
 
 internal val LightElderPalette = ElderPalette(
@@ -57,6 +60,8 @@ internal val LightElderPalette = ElderPalette(
     muted = Color(0xFF9AA0A6),
     chromeFill = Color(0xFFE9ECF1),
     chromeInk = Color(0xFF2B2F36),
+    chromeInkMuted = Color(0xFF5A6370),
+    chromeFillAlt = Color(0xFFDDE2E9),
 )
 
 internal val DarkElderPalette = ElderPalette(
@@ -74,8 +79,10 @@ internal val DarkElderPalette = ElderPalette(
     hintBg = Color(0xFF16283C),
     segmentOff = Color(0xFF2A3039),
     muted = Color(0xFF5A6370),
-    chromeFill = Color(0xFF2A3039),
-    chromeInk = Color(0xFFF3F5F8),
+    chromeFill = Color(0xFF37474F),
+    chromeInk = Color(0xFFFFFFFF),
+    chromeInkMuted = Color(0xDBFFFFFF),
+    chromeFillAlt = Color(0xFF546E7A),
 )
 
 internal val LocalElderPalette = staticCompositionLocalOf { LightElderPalette }

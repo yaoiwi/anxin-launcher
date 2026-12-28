@@ -57,6 +57,11 @@ object ElderCallerAnnouncer {
     fun strangerAnnouncement(number: String?): String =
         if (normalize(number).isEmpty()) "" else STRANGER_TEXT
 
+    /** 来电播报日志行：姓名脱敏、只留号码尾号（纯函数，便于单测） */
+    fun logLine(hitName: String?, tail: String): String =
+        if (hitName.isNullOrBlank()) "陌生来电播报（号码尾号 $tail）"
+        else "家人来电播报：${ElderLog.maskName(hitName)}（号码尾号 $tail）"
+
     /**
      * 决定这次来电要播报什么：命中家人按家人播报（受 [announceFamily] 控制），
      * 否则按陌生号码提醒（受 [warnStranger] 控制）；都没有或号码无效返回空串。
@@ -180,11 +185,7 @@ class ElderCallerAnnounceReceiver : BroadcastReceiver() {
         lastNumber = number
         lastAt = now
         val tail = number.filter { it.isDigit() }.takeLast(4)
-        ElderLog.log(
-            app, "CALL",
-            if (hit != null) "家人来电播报：${hit.name}（号码尾号 $tail）"
-            else "陌生来电播报（号码尾号 $tail）",
-        )
+        ElderLog.log(app, "CALL", ElderCallerAnnouncer.logLine(hit?.name, tail))
         try {
             val pending = goAsync()
             // 来电时屏幕刚亮、系统可能正处于省电策略：短暂持有唤醒锁，避免 TTS 刚读一半被打断

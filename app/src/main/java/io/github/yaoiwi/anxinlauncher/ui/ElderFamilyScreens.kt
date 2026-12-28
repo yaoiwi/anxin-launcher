@@ -210,7 +210,7 @@ internal fun FamilyOverlay(
                     .weight(1f)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(if (wpTiles) 0.dp else 24.dp))
-                    .background(if (wpTiles) ElderWpTiles.back else ElderCard)
+                    .background(if (wpTiles) elderColors.chromeFill else ElderCard)
                     .padding(24.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -219,14 +219,14 @@ internal fun FamilyOverlay(
                         "还没有家人",
                         fontSize = tierSp(28, fontTier),
                         fontWeight = FontWeight.Bold,
-                        color = if (wpTiles) ElderWpTiles.onTile else ElderInk,
+                        color = if (wpTiles) elderColors.chromeInk else ElderInk,
                     )
                     Spacer(Modifier.height(10.dp))
                     Text(
                         "请子女在「子女设置 → 管理家人」里添加。\n添加后会显示在这里，点一下就能拨号。",
                         fontSize = tierSp(17, fontTier),
                         lineHeight = tierSp(27, fontTier),
-                        color = if (wpTiles) ElderWpTiles.onTileMuted else ElderSubInk,
+                        color = if (wpTiles) elderColors.chromeInkMuted else ElderSubInk,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -257,8 +257,8 @@ internal fun FamilyOverlay(
         BigActionButton(
             text = "返回桌面",
             fontTier = fontTier,
-            background = if (wpTiles) ElderWpTiles.back else ElderAccentFill,
-            contentColor = if (wpTiles) ElderWpTiles.onTile else ElderOnAccent,
+            background = if (wpTiles) elderColors.chromeFill else ElderAccentFill,
+            contentColor = if (wpTiles) elderColors.chromeInk else ElderOnAccent,
             corner = if (wpTiles) 0.dp else 20.dp,
             onClick = onBack,
         )
@@ -397,7 +397,7 @@ internal fun SosOverlay(
                     .weight(1f)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(if (wpTiles) 0.dp else 22.dp))
-                    .background(if (wpTiles) ElderWpTiles.back else ElderCard)
+                    .background(if (wpTiles) elderColors.chromeFill else ElderCard)
                     .padding(20.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -405,7 +405,7 @@ internal fun SosOverlay(
                     "还没有添加家人。\n请子女在「子女设置 → 家人」里添加，之后这里会显示家人的大按钮。",
                     fontSize = tierSp(17, fontTier),
                     lineHeight = tierSp(26, fontTier),
-                    color = if (wpTiles) ElderWpTiles.onTileMuted else ElderSubInk,
+                    color = if (wpTiles) elderColors.chromeInkMuted else ElderSubInk,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -424,8 +424,8 @@ internal fun SosOverlay(
         BigActionButton(
             text = "我没事，返回桌面",
             fontTier = fontTier,
-            background = if (wpTiles) ElderWpTiles.back else ElderAccentFill,
-            contentColor = if (wpTiles) ElderWpTiles.onTile else ElderOnAccent,
+            background = if (wpTiles) elderColors.chromeFill else ElderAccentFill,
+            contentColor = if (wpTiles) elderColors.chromeInk else ElderOnAccent,
             corner = if (wpTiles) 0.dp else 20.dp,
             onClick = onBack,
         )

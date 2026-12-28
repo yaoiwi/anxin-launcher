@@ -164,7 +164,7 @@ internal fun WxChooserOverlay(
             Box(
                 modifier = Modifier.weight(1f).fillMaxWidth()
                     .clip(RoundedCornerShape(if (wpTiles) 0.dp else 24.dp))
-                    .background(if (wpTiles) ElderWpTiles.back else ElderCard).padding(24.dp),
+                    .background(if (wpTiles) elderColors.chromeFill else ElderCard).padding(24.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -172,7 +172,7 @@ internal fun WxChooserOverlay(
                         "还没有家人。\n请子女在「子女设置 → 管理家人」里添加联系人，\n添加后这里会显示家人头像，点一下就能打微信电话。",
                         fontSize = tierSp(19, fontTier),
                         lineHeight = tierSp(30, fontTier),
-                        color = if (wpTiles) ElderWpTiles.onTileMuted else ElderInk,
+                        color = if (wpTiles) elderColors.chromeInkMuted else ElderInk,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -235,8 +235,8 @@ internal fun WxChooserOverlay(
         BigActionButton(
             text = "返回桌面",
             fontTier = fontTier,
-            background = if (wpTiles) ElderWpTiles.back else ElderAccentFill,
-            contentColor = if (wpTiles) ElderWpTiles.onTile else ElderOnAccent,
+            background = if (wpTiles) elderColors.chromeFill else ElderAccentFill,
+            contentColor = if (wpTiles) elderColors.chromeInk else ElderOnAccent,
             corner = if (wpTiles) 0.dp else 20.dp,
             onClick = onBack,
         )
@@ -255,13 +255,13 @@ private fun WxModeButton(
     val bg = when {
         selected && wpTiles -> ElderWpTiles.wx
         selected -> ElderAccentFill
-        wpTiles -> ElderWpTiles.back
+        wpTiles -> elderColors.chromeFill
         else -> ElderCard
     }
     val fg = when {
         selected && wpTiles -> ElderWpTiles.onTile
         selected -> ElderOnAccent
-        wpTiles -> ElderWpTiles.onTileMuted
+        wpTiles -> elderColors.chromeInkMuted
         else -> ElderSubInk
     }
     Box(

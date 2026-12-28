@@ -46,6 +46,11 @@ object ElderStartScreenLogic {
     const val ROTATE_PERIOD_MS = 12_000L
     const val FRONT_DURATION_MS = 7_000L
 
+    /** v0.15.54：首页时钟刷新间隔。Windows 主题 3 秒驱动 12 秒轮播（误差 ≤3 秒），
+     *  其他主题对齐下一分钟边界；避免每秒整页重组增加长辈机 CPU 与耗电 */
+    fun homeTickDelayMs(wpStyle: Boolean, nowMillis: Long): Long =
+        if (wpStyle) 3_000L else (60_000L - (nowMillis % 60_000L) + 100L)
+
     /** 角标数字上限文本（>99 显示 99+） */
     const val BADGE_MAX = 99
 

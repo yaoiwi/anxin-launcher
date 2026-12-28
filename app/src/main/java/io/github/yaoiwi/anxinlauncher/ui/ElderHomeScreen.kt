@@ -750,8 +750,7 @@ private fun HomeContent(
     LaunchedEffect(style) {
         while (true) {
             now = System.currentTimeMillis()
-            // Windows 主题每秒刷新以驱动动态轮播；其他主题对齐到下一分钟边界，避免时钟慢十几秒
-            delay(if (wpStyle) 1_000L else (60_000L - now % 60_000L + 100L))
+            delay(ElderStartScreenLogic.homeTickDelayMs(wpStyle, now))
         }
     }
 

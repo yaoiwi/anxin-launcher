@@ -64,13 +64,13 @@ internal fun MissedCallsOverlay(
                 Box(
                     modifier = Modifier.fillMaxWidth().height(180.dp)
                         .clip(RoundedCornerShape(if (wpTiles) 0.dp else 24.dp))
-                        .background(if (wpTiles) ElderWpTiles.back else ElderCard),
+                        .background(if (wpTiles) elderColors.chromeFill else ElderCard),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         "放心，没有漏接的电话",
                         fontSize = tierSp(22, fontTier),
-                        color = if (wpTiles) ElderWpTiles.onTileMuted else ElderSubInk,
+                        color = if (wpTiles) elderColors.chromeInkMuted else ElderSubInk,
                     )
                 }
             } else {
@@ -125,8 +125,8 @@ internal fun MissedCallsOverlay(
         BigActionButton(
             text = "返回桌面",
             fontTier = fontTier,
-            background = if (wpTiles) ElderWpTiles.back else ElderAccentFill,
-            contentColor = if (wpTiles) ElderWpTiles.onTile else ElderOnAccent,
+            background = if (wpTiles) elderColors.chromeFill else ElderAccentFill,
+            contentColor = if (wpTiles) elderColors.chromeInk else ElderOnAccent,
             corner = if (wpTiles) 0.dp else 20.dp,
             onClick = onBack,
         )
@@ -157,8 +157,8 @@ internal fun DialPadOverlay(
         BigActionButton(
             text = "返回桌面",
             fontTier = fontTier,
-            background = if (wpTiles) ElderWpTiles.back else ElderAccentFill,
-            contentColor = if (wpTiles) ElderWpTiles.onTile else ElderOnAccent,
+            background = if (wpTiles) elderColors.chromeFill else ElderAccentFill,
+            contentColor = if (wpTiles) elderColors.chromeInk else ElderOnAccent,
             corner = if (wpTiles) 0.dp else 20.dp,
             onClick = onBack,
         )
@@ -182,7 +182,7 @@ internal fun DialPadPanel(
         Box(
             modifier = Modifier.fillMaxWidth()
                 .clip(RoundedCornerShape(if (wpTiles) 0.dp else 20.dp))
-                .background(if (wpTiles) ElderWpTiles.back else ElderCard)
+                .background(if (wpTiles) elderColors.chromeFill else ElderCard)
                 .padding(horizontal = 16.dp, vertical = 18.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
@@ -191,8 +191,8 @@ internal fun DialPadPanel(
                 fontSize = tierSp(34, fontTier),
                 fontWeight = FontWeight.Bold,
                 color = if (number.isEmpty()) {
-                    if (wpTiles) ElderWpTiles.onTileMuted else ElderSubInk
-                } else if (wpTiles) ElderWpTiles.onTile else ElderInk,
+                    if (wpTiles) elderColors.chromeInkMuted else ElderSubInk
+                } else if (wpTiles) elderColors.chromeInk else ElderInk,
                 maxLines = 1,
             )
         }
@@ -231,7 +231,7 @@ internal fun DialPadPanel(
             Box(
                 modifier = Modifier.weight(1f).height(bigButtonHeightDp(fontTier))
                     .clip(RoundedCornerShape(if (wpTiles) 0.dp else 20.dp))
-                    .background(if (wpTiles) ElderWpTiles.key else ElderCard)
+                    .background(if (wpTiles) elderColors.chromeFillAlt else ElderCard)
                     .clickable { number = number.dropLast(1) },
                 contentAlignment = Alignment.Center,
             ) {
@@ -239,7 +239,7 @@ internal fun DialPadPanel(
                     "删一位",
                     fontSize = tierSp(20, fontTier),
                     fontWeight = FontWeight.SemiBold,
-                    color = if (wpTiles) ElderWpTiles.onTile else ElderInk,
+                    color = if (wpTiles) elderColors.chromeInk else ElderInk,
                 )
             }
             Box(

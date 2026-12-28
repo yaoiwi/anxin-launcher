@@ -31,7 +31,7 @@ import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 
 /**
  * v0.13.0：导出备份前选择是否用口令加密。
- * 口令留空 = 明文导出（旧版本也能导入）；填 4~6 位数字 = 加密导出（导入时需输入同一口令）。
+ * 口令留空 = 明文导出（旧版本也能导入）；填 6 位数字 = 加密导出（导入时需输入同一口令）。
  */
 @Composable
 fun ElderBackupExportDialog(
@@ -50,7 +50,7 @@ fun ElderBackupExportDialog(
             Text("导出备份", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             Text(
-                "备份里有住址、病史、用药和家人头像。通过微信发给子女时，可以设一个 4~6 位数字口令加密，" +
+                "备份里有住址、病史、用药和家人头像。通过微信发给子女时，可以设一个 6 位数字口令加密，" +
                     "导入时需输入同一口令；口令不填则直接导出（旧版本也能导入）。",
                 fontSize = 13.sp, lineHeight = 20.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
@@ -58,7 +58,7 @@ fun ElderBackupExportDialog(
             TextField(
                 value = p1,
                 onValueChange = { p1 = it.filter { c -> c.isDigit() }.take(ElderBackup.PASSWORD_MAX_LEN) },
-                label = "口令（可选，4~6 位数字；不填则不加密）",
+                label = "口令（可选，6 位数字；不填则不加密）",
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
@@ -84,7 +84,7 @@ fun ElderBackupExportDialog(
                 AppButton(text = "导出", onClick = {
                     when {
                         p1.isEmpty() && p2.isEmpty() -> onExport(null)
-                        !ElderBackup.isValidPassword(p1) -> err = "口令需为 4~6 位纯数字（或留空不加密）"
+                        !ElderBackup.isValidPassword(p1) -> err = "口令需为 6 位纯数字（或留空不加密）"
                         p1 != p2 -> err = "两次输入不一致，请重新确认"
                         else -> onExport(p1)
                     }
@@ -114,14 +114,14 @@ fun ElderBackupImportPasswordDialog(
             Text("输入备份口令", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             Text(
-                "这份备份已用口令加密。请输入导出时设置的 4~6 位数字口令，解密后还会让你确认一次再覆盖当前配置。",
+                "这份备份已用口令加密。请输入导出时设置的数字口令（旧备份可能是 4~5 位，新备份为 6 位），解密后还会让你确认一次再覆盖当前配置。",
                 fontSize = 13.sp, lineHeight = 20.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
             Spacer(Modifier.height(12.dp))
             TextField(
                 value = pwd,
                 onValueChange = { pwd = it.filter { c -> c.isDigit() }.take(ElderBackup.PASSWORD_MAX_LEN) },
-                label = "备份口令（4~6 位数字）",
+                label = "备份口令（数字，新备份为 6 位）",
                 modifier = Modifier.fillMaxWidth(),
             )
             if (err.isNotEmpty()) {

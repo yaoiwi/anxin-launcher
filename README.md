@@ -40,7 +40,7 @@
 
 ## 📖 快速上手
 
-1. 到 [Release](https://github.com/yaoiwi/anxin-launcher/releases/latest) 下载最新版 `anxin-launcher-x.y.z-release-signed.apk` 安装（**覆盖安装即可，设置会保留**）。
+1. 到 [Release](https://github.com/yaoiwi/anxin-launcher/releases/latest) 下载最新版 `anxin-launcher-x.y.z-release-signed.apk` 安装（**覆盖安装即可，设置会保留**；若之前装的是 v0.15.53 及更早的 debug 签名测试包，需先卸载一次再装 release 签名版，建议先导出备份）。
 2. 首次进入桌面会集中列出所需权限，请子女按用途一次允许或逐项允许（通知、定位、短信等均可拒绝，不影响基础功能）；特殊权限与保活按需单独开启。随后可打开「安心桌面」（子女设置），按 7 步向导配齐：**保活 → 默认桌面 → 家人 → 磁贴 → PIN**，可随时跳过。
 3. 「桌面 → 设为默认桌面」；「管理家人」添加 2~6 位家人（走系统通讯录选择器，**免通讯录权限**）；「管理桌面磁贴」按习惯挑卡片（默认六项：**微信通话、抖音、家人、打电话、微信扫一扫、支付宝扫一扫**）。
 4. 可选：设置吃药提醒、开启「微信通话助手」（无障碍服务，Android 13+ 侧载需先在应用详情里「允许受限设置」）、填写紧急信息卡；安卓 14+ 建议到系统「特殊应用权限 → 全屏通知」允许安心桌面（设置页「权限管理 / 保持运行」都有一键直达），否则提醒只显示通知栏横幅。
@@ -68,12 +68,14 @@
 需要 JDK 17+ 与 Android SDK 36：
 
 ```bash
-./gradlew :app:test            # 376 项纯逻辑 JVM 单测（Debug / Release 各跑一遍）
+./gradlew :app:test            # 380 项纯逻辑 JVM 单测（Debug / Release 各跑一遍）
 ./gradlew :app:lintDebug       # Lint：0 error / 0 warning
 ./gradlew :app:assembleRelease # 产物：app/build/outputs/apk/release/app-release.apk
 ```
 
-仓库已配置 GitHub Actions（`.github/workflows/ci.yml`，模板见 `ci.yml.example`）：每次推送自动跑 Debug / Release 单测、Lint 与 Release 构建。Release 未配置 `keystore.properties` 时回落 debug 签名，覆盖安装升级请保持同签名。
+仓库已配置 GitHub Actions（`.github/workflows/ci.yml`，模板见 `ci.yml.example`）：每次推送自动跑 Debug / Release 单测、Lint 与 Release 构建；打 `v*` 标签时自动发布 GitHub Release 并上传 `anxin-launcher-<版本>-release-signed.apk`。
+
+**发布签名**：CI 从仓库 Secrets 读取 `KEYSTORE_BASE64`、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD` 解码并签名，同时用 `apksigner` 打印证书指纹；本地构建可用 `keystore.properties` 或同名环境变量。四项均未配置时回落 debug 签名，正式发版请保持同一 keystore 以便覆盖升级。
 
 ---
 

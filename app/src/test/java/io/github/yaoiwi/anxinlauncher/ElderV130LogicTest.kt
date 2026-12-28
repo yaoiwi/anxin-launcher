@@ -179,24 +179,25 @@ class ElderV130LogicTest {
     // ===== 9. 备份口令加密 =====
 
     @Test
-    fun passwordValidation_4To6Digits() {
+    fun passwordValidation_6Digits() {
         assertFalse(ElderBackup.isValidPassword(""))
         assertFalse(ElderBackup.isValidPassword("123"))
+        assertFalse(ElderBackup.isValidPassword("12345"))
         assertFalse(ElderBackup.isValidPassword("1234567"))
-        assertFalse(ElderBackup.isValidPassword("12a4"))
-        assertTrue(ElderBackup.isValidPassword("1234"))
+        assertFalse(ElderBackup.isValidPassword("12a456"))
+        assertTrue(ElderBackup.isValidPassword("123456"))
         assertTrue(ElderBackup.isValidPassword("654321"))
     }
 
     @Test
     fun encryptDecrypt_roundtripAndRandomSalt() {
         val plain = """{"hello":"世界","n":1}"""
-        val e1 = ElderBackup.encrypt(plain, "2468")!!
-        val e2 = ElderBackup.encrypt(plain, "2468")!!
+        val e1 = ElderBackup.encrypt(plain, "246810")!!
+        val e2 = ElderBackup.encrypt(plain, "246810")!!
         assertTrue(ElderBackup.isEncrypted(e1))
         assertFalse(ElderBackup.isEncrypted(plain))
         assertNotEquals(e1, e2)
-        assertEquals(plain, ElderBackup.decrypt(e1, "2468"))
+        assertEquals(plain, ElderBackup.decrypt(e1, "246810"))
         // 加密信封不能被明文解析直接读出来
         assertNull(ElderBackup.parse(e1))
     }
@@ -204,27 +205,27 @@ class ElderV130LogicTest {
     @Test
     fun decrypt_rejectsWrongPasswordTamperAndBadEnvelope() {
         val plain = """{"a":"hello"}"""
-        val enc = ElderBackup.encrypt(plain, "1357")!!
-        assertNull(ElderBackup.decrypt(enc, "1358"))
+        val enc = ElderBackup.encrypt(plain, "135790")!!
+        assertNull(ElderBackup.decrypt(enc, "135791"))
         assertNull(ElderBackup.decrypt(enc, ""))
         assertNull(ElderBackup.encrypt(plain, "12"))
-        assertNull(ElderBackup.decrypt("not json", "1357"))
-        assertNull(ElderBackup.decrypt(plain, "1357"))
+        assertNull(ElderBackup.decrypt("not json", "135790"))
+        assertNull(ElderBackup.decrypt(plain, "135790"))
 
         // 篡改密文 -> AES-GCM 校验失败
         val o = JSONObject(enc)
         val data = o.getString("data")
         val tampered = if (data[0] == 'A') "B" else "A"
         o.put("data", tampered + data.substring(1))
-        assertNull(ElderBackup.decrypt(o.toString(), "1357"))
+        assertNull(ElderBackup.decrypt(o.toString(), "135790"))
 
         // 恶意超大迭代次数 -> 直接拒绝，不跑 KDF
         val heavy = JSONObject(enc).put("iterations", 50_000_000)
-        assertNull(ElderBackup.decrypt(heavy.toString(), "1357"))
+        assertNull(ElderBackup.decrypt(heavy.toString(), "135790"))
 
         // 非法算法名 / base64 垃圾
-        assertNull(ElderBackup.decrypt(JSONObject(enc).put("cipher", "des").toString(), "1357"))
-        assertNull(ElderBackup.decrypt(JSONObject(enc).put("salt", "!!!").toString(), "1357"))
+        assertNull(ElderBackup.decrypt(JSONObject(enc).put("cipher", "des").toString(), "135790"))
+        assertNull(ElderBackup.decrypt(JSONObject(enc).put("salt", "!!!").toString(), "135790"))
     }
 
     @Test
@@ -237,12 +238,12 @@ class ElderV130LogicTest {
             prefs = ElderBackup.PrefsSnapshot(lockHomeLayout = true, fontTier = 2),
         )
         val plain = ElderBackup.build(data, "2026-12-26 03:00").toString()
-        val enc = ElderBackup.encrypt(plain, "6688")!!
-        val restored = ElderBackup.parseEncrypted(enc, "6688")
+        val enc = ElderBackup.encrypt(plain, "668899")!!
+        val restored = ElderBackup.parseEncrypted(enc, "668899")
         assertNotNull(restored)
         assertEquals("幸福路 18 号", restored!!.infoCard.address)
         assertTrue(restored.prefs.lockHomeLayout)
         assertEquals(2, restored.prefs.fontTier)
-        assertNull(ElderBackup.parseEncrypted(enc, "0000"))
+        assertNull(ElderBackup.parseEncrypted(enc, "000000"))
     }
 }

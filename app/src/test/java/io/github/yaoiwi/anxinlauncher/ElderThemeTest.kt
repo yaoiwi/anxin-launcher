@@ -43,6 +43,9 @@ class ElderThemeTest {
         assertTrue("$name 危险色文字/卡片对比不足", contrast(palette.danger, palette.card) >= 4.5)
         assertTrue("$name 提示卡文字对比不足", contrast(palette.subInk, palette.hintBg) >= 4.5)
         assertTrue("$name 设置入口文字对比不足", contrast(palette.chromeInk, palette.chromeFill) >= 4.5)
+        assertTrue("$name 中性块次要文字对比不足", contrast(palette.chromeInkMuted, palette.chromeFill) >= 4.5)
+        assertTrue("$name 次级中性块文字对比不足", contrast(palette.chromeInk, palette.chromeFillAlt) >= 4.5)
+        assertTrue("$name 次级中性块次要文字对比不足", contrast(palette.chromeInkMuted, palette.chromeFillAlt) >= 4.5)
     }
 
     @Test
@@ -69,5 +72,8 @@ class ElderThemeTest {
         assertTrue(luminance(DarkElderPalette.chromeFill) < luminance(LightElderPalette.chromeFill))
         assertTrue(luminance(DarkElderPalette.chromeInk) > luminance(DarkElderPalette.chromeFill))
         assertTrue(contrast(DarkElderPalette.chromeInk, DarkElderPalette.chromeFill) >= 7.0)
+        // 二级页中性块与次级中性块同样随主题切换并保持层次
+        assertTrue(luminance(LightElderPalette.chromeFillAlt) < luminance(LightElderPalette.chromeFill))
+        assertTrue(luminance(DarkElderPalette.chromeFillAlt) > luminance(DarkElderPalette.chromeFill))
     }
 }

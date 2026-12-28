@@ -149,14 +149,14 @@ internal fun InfoCardOverlay(
                 Column(
                     modifier = Modifier.fillMaxWidth()
                         .clip(RoundedCornerShape(if (wpTiles) 0.dp else 22.dp))
-                        .background(if (wpTiles) ElderWpTiles.back else ElderCard)
+                        .background(if (wpTiles) elderColors.chromeFill else ElderCard)
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                 ) {
                     rows.forEach { (label, value) ->
                         Text(
                             label,
                             fontSize = tierSp(13, fontTier),
-                            color = if (wpTiles) ElderWpTiles.onTileMuted else ElderSubInk,
+                            color = if (wpTiles) elderColors.chromeInkMuted else ElderSubInk,
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
@@ -164,7 +164,7 @@ internal fun InfoCardOverlay(
                             fontSize = tierSp(19, fontTier),
                             fontWeight = FontWeight.SemiBold,
                             lineHeight = tierSp(27, fontTier),
-                            color = if (wpTiles) ElderWpTiles.onTile else ElderInk,
+                            color = if (wpTiles) elderColors.chromeInk else ElderInk,
                         )
                         Spacer(Modifier.height(10.dp))
                     }
@@ -217,8 +217,8 @@ internal fun InfoCardOverlay(
         BigActionButton(
             text = "返回桌面",
             fontTier = fontTier,
-            background = if (wpTiles) ElderWpTiles.back else ElderAccentFill,
-            contentColor = if (wpTiles) ElderWpTiles.onTile else ElderOnAccent,
+            background = if (wpTiles) elderColors.chromeFill else ElderAccentFill,
+            contentColor = if (wpTiles) elderColors.chromeInk else ElderOnAccent,
             corner = if (wpTiles) 0.dp else 20.dp,
             onClick = onBack,
         )

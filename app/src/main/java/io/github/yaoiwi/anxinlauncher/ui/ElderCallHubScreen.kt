@@ -394,10 +394,10 @@ internal fun CallHubOverlay(
     val cardInk = if (wpTiles) ElderWpTiles.onTile else ElderInk
     val cardSub = if (wpTiles) ElderWpTiles.onTileMuted else ElderSubInk
     val corner = if (wpTiles) 0.dp else 20.dp
-    val secondaryBg = if (wpTiles) ElderWpTiles.key else ElderSegmentOff
-    val secondaryInk = if (wpTiles) ElderWpTiles.onTile else ElderInk
-    val backBg = if (wpTiles) ElderWpTiles.back else ElderAccentFill
-    val backInk = if (wpTiles) ElderWpTiles.onTile else ElderOnAccent
+    val secondaryBg = if (wpTiles) elderColors.chromeFillAlt else ElderSegmentOff
+    val secondaryInk = if (wpTiles) elderColors.chromeInk else ElderInk
+    val backBg = if (wpTiles) elderColors.chromeFill else ElderAccentFill
+    val backInk = if (wpTiles) elderColors.chromeInk else ElderOnAccent
 
     Column(
         modifier = Modifier.fillMaxSize().background(ElderBg).padding(horizontal = 16.dp, vertical = 12.dp),
@@ -425,12 +425,15 @@ internal fun CallHubOverlay(
                 val bg = when {
                     selected && wpTiles -> ElderWpTiles.dial
                     selected -> ElderAccentFill
-                    wpTiles -> ElderWpTiles.back
+                    wpTiles -> elderColors.chromeFill
                     else -> ElderCard
                 }
-                val fg = if (selected || wpTiles) {
-                    if (selected && !wpTiles) ElderOnAccent else Color.White
-                } else ElderInk
+                val fg = when {
+                    selected && wpTiles -> Color.White
+                    selected -> ElderOnAccent
+                    wpTiles -> elderColors.chromeInk
+                    else -> ElderInk
+                }
                 Box(
                     modifier = Modifier.weight(1f).fillMaxHeight()
                         .clip(RoundedCornerShape(if (wpTiles) 0.dp else 16.dp))
@@ -449,7 +452,7 @@ internal fun CallHubOverlay(
 
         if (tab == ElderCallTab.CONTACTS) {
             if (hasPermission) {
-                val fieldInk = if (wpTiles) Color.White else ElderInk
+                val fieldInk = if (wpTiles) elderColors.chromeInk else ElderInk
                 BasicTextField(
                     value = query,
                     onValueChange = { query = it.take(ElderCallContactsLogic.MAX_QUERY_LEN) },
@@ -460,7 +463,7 @@ internal fun CallHubOverlay(
                     keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                     modifier = Modifier.fillMaxWidth()
                         .clip(RoundedCornerShape(if (wpTiles) 0.dp else 16.dp))
-                        .background(if (wpTiles) ElderWpTiles.back else ElderCard),
+                        .background(if (wpTiles) elderColors.chromeFill else ElderCard),
                     decorationBox = { inner ->
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp),
@@ -468,7 +471,11 @@ internal fun CallHubOverlay(
                         ) {
                             Box(modifier = Modifier.weight(1f).heightIn(min = 54.dp), contentAlignment = Alignment.CenterStart) {
                                 if (query.isEmpty()) {
-                                    Text("输入姓名或号码找一找", fontSize = tierSp(19, fontTier), color = cardSub)
+                                    Text(
+                                        "输入姓名或号码找一找",
+                                        fontSize = tierSp(19, fontTier),
+                                        color = if (wpTiles) elderColors.chromeInkMuted else ElderSubInk,
+                                    )
                                 }
                                 inner()
                             }
@@ -728,8 +735,8 @@ internal fun CallHubOverlay(
         }
         val isPinned = detail.phone in pins
         val addState = ElderCallContactsLogic.familyAddState(currentFamily, detail.phone)
-        val dialogBg = if (wpTiles) Color(0xFF1E2933) else ElderCard
-        val dialogInk = if (wpTiles) Color.White else ElderInk
+        val dialogBg = if (wpTiles) elderColors.chromeFill else ElderCard
+        val dialogInk = if (wpTiles) elderColors.chromeInk else ElderInk
         Dialog(
             onDismissRequest = { if (!addingFamily) detailPerson = null },
             properties = DialogProperties(usePlatformDefaultWidth = false),
