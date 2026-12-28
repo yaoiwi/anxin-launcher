@@ -1,16 +1,23 @@
 package io.github.yaoiwi.anxinlauncher
 
+import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.ContactsContract
 import android.telephony.TelephonyManager
+import androidx.core.content.ContextCompat
 
 /**
- * v0.9.0：家人来电语音播报；v0.11.1 增加陌生来电提醒。
+ * v0.9.0：家人来电语音播报；v0.11.1 增加陌生来电提醒；v0.15.55 识别通讯录联系人。
  *
- * 系统来电响起（PHONE_STATE = RINGING）时，读取来电号码并与「管理家人」里的号码比对：
- *  - 命中家人且开了家人播报：播报「XX 来电话了，快接电话」；
- *  - 不在家人名单且开了陌生提醒：播报「陌生号码来电话了，请小心，不要随便转账」；
+ * 系统来电响起（PHONE_STATE = RINGING）时，读取来电号码并依次判断：
+ *  - 命中「管理家人」：家人播报开启时播报「XX 来电话了，快接电话」；
+ *  - 不在家人名单但系统通讯录里有（需已授权 READ_CONTACTS）：陌生提醒开启时播报「XX 来电话了」，
+ *    不再把熟人当陌生号码警示；
+ *  - 通讯录也查不到（或未授权通讯录）：陌生提醒开启时播报「陌生号码来电话了，请小心，不要随便转账」；
  *  - 无号码（对方隐藏号码或未允许读取通话记录）一律静默，不打扰也不泄露。纯本地，不联网。
  */
 object ElderCallerAnnouncer {
@@ -42,12 +49,15 @@ object ElderCallerAnnouncer {
     fun matchFamily(number: String?, contacts: List<FamilyContact>): FamilyContact? =
         contacts.firstOrNull { it.phone.isNotBlank() && matches(it.phone, number) }
 
-    /** 播报文本；非家人或空名返回空串（不播） */
-    fun announcement(contact: FamilyContact?): String {
-        val name = contact?.name?.trim().orEmpty()
-        if (name.isEmpty()) return ""
-        return "${name.take(12)}来电话了，快接电话"
+    /** 播报文本；空名返回空串（不播） */
+    fun contactAnnouncement(name: String?): String {
+        val trimmed = name?.trim().orEmpty()
+        if (trimmed.isEmpty()) return ""
+        return "${trimmed.take(12)}来电话了，快接电话"
     }
+
+    /** 家人播报文本；非家人或空名返回空串（不播） */
+    fun announcement(contact: FamilyContact?): String = contactAnnouncement(contact?.name)
 
     /** 是否应按陌生号码提醒：开关开启、号码有效、且不在家人名单 */
     fun shouldWarnStranger(number: String?, contacts: List<FamilyContact>, warnStranger: Boolean): Boolean =
@@ -58,29 +68,76 @@ object ElderCallerAnnouncer {
         if (normalize(number).isEmpty()) "" else STRANGER_TEXT
 
     /** 来电播报日志行：姓名脱敏、只留号码尾号（纯函数，便于单测） */
-    fun logLine(hitName: String?, tail: String): String =
-        if (hitName.isNullOrBlank()) "陌生来电播报（号码尾号 $tail）"
-        else "家人来电播报：${ElderLog.maskName(hitName)}（号码尾号 $tail）"
+    fun logLine(hitName: String?, tail: String, contactName: String? = null): String = when {
+        !hitName.isNullOrBlank() -> "家人来电播报：${ElderLog.maskName(hitName)}（号码尾号 $tail）"
+        !contactName.isNullOrBlank() -> "通讯录联系人来电播报：${ElderLog.maskName(contactName)}（号码尾号 $tail）"
+        else -> "陌生来电播报（号码尾号 $tail）"
+    }
 
     /**
-     * 决定这次来电要播报什么：命中家人按家人播报（受 [announceFamily] 控制），
-     * 否则按陌生号码提醒（受 [warnStranger] 控制）；都没有或号码无效返回空串。
+     * 决定这次来电要播报什么：
+     *  - 命中家人：按家人播报（受 [announceFamily] 控制），即使通讯录也能查到也以家人名单为准；
+     *  - 非家人但通讯录命中（[contactName] 非空）：按「XX 来电话了」播报（受 [warnStranger] 控制）；
+     *  - 其余有效号码：按陌生号码提醒（受 [warnStranger] 控制）；
+     *  - 都没有或号码无效返回空串。
      */
     fun announcementFor(
         number: String?,
         contacts: List<FamilyContact>,
         announceFamily: Boolean,
         warnStranger: Boolean,
+        contactName: String? = null,
     ): String {
         val hit = matchFamily(number, contacts)
-        return when {
-            hit != null -> if (announceFamily) announcement(hit) else ""
-            else -> if (shouldWarnStranger(number, contacts, warnStranger)) strangerAnnouncement(number) else ""
+        if (hit != null) return if (announceFamily) announcement(hit) else ""
+        if (!warnStranger || normalize(number).isEmpty()) return ""
+        return contactAnnouncement(contactName).ifEmpty { STRANGER_TEXT }
+    }
+
+    /**
+     * 按来电号码查系统通讯录里的联系人姓名。仅在已授权 READ_CONTACTS 时查询，
+     * 实时读取、不落库、不进备份；未授权、查不到或出错返回 null（调用方回落陌生提醒）。
+     */
+    fun lookupContactName(context: Context, number: String?): String? {
+        val normalized = normalize(number)
+        if (normalized.isEmpty()) return null
+        val granted = try {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) ==
+                PackageManager.PERMISSION_GRANTED
+        } catch (_: Throwable) {
+            return null
         }
+        if (!granted) return null
+        // 先按原始写法查，查不到再用规整后的号码（去掉 +86 等前缀）兜底
+        val candidates = listOfNotNull(number?.trim()?.takeIf { it.isNotEmpty() }, normalized).distinct()
+        for (candidate in candidates) {
+            try {
+                val uri = Uri.withAppendedPath(
+                    ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
+                    Uri.encode(candidate),
+                )
+                val cursor = context.contentResolver.query(
+                    uri,
+                    arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME),
+                    null,
+                    null,
+                    null,
+                ) ?: continue
+                try {
+                    if (cursor.moveToFirst()) {
+                        val name = cursor.getString(0)?.trim()
+                        if (!name.isNullOrEmpty()) return name
+                    }
+                } finally {
+                    cursor.close()
+                }
+            } catch (_: Throwable) { /* 尝试下一个写法 */ }
+        }
+        return null
     }
 }
 
-/** 来电状态广播：响铃时播报家人姓名（清单里只接收系统 PHONE_STATE） */
+/** 来电状态广播：响铃时播报家人或通讯录联系人姓名（清单里只接收系统 PHONE_STATE） */
 class ElderCallerAnnounceReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != TelephonyManager.ACTION_PHONE_STATE_CHANGED) return
@@ -175,17 +232,14 @@ class ElderCallerAnnounceReceiver : BroadcastReceiver() {
         if (number == lastNumber && now - lastAt < 60_000L) return
         val contacts = try { ElderFamilyStore(app).load() } catch (_: Throwable) { emptyList() }
         val hit = ElderCallerAnnouncer.matchFamily(number, contacts)
-        val text = ElderCallerAnnouncer.announcementFor(
-            number = number,
-            contacts = contacts,
-            announceFamily = prefs.announceCaller,
-            warnStranger = prefs.warnStranger,
-        )
-        if (text.isEmpty()) return
+        val announceFamily = prefs.announceCaller
+        val warnStranger = prefs.warnStranger
+        // 家人命中但关闭家人播报，或非家人关闭陌生提醒 / 号码无效：直接不播
+        if (hit != null && !announceFamily) return
+        if (hit == null && (!warnStranger || ElderCallerAnnouncer.normalize(number).isEmpty())) return
         lastNumber = number
         lastAt = now
         val tail = number.filter { it.isDigit() }.takeLast(4)
-        ElderLog.log(app, "CALL", ElderCallerAnnouncer.logLine(hit?.name, tail))
         try {
             val pending = goAsync()
             // 来电时屏幕刚亮、系统可能正处于省电策略：短暂持有唤醒锁，避免 TTS 刚读一半被打断
@@ -198,10 +252,27 @@ class ElderCallerAnnounceReceiver : BroadcastReceiver() {
                 try { wakeLock?.release() } catch (_: Throwable) {}
                 try { pending.finish() } catch (_: Throwable) {}
             }
-            ElderSpeech.speak(app, text) {}
+            // 通讯录查询放后台线程，不阻塞广播主线程；未授权或查不到时回落陌生提醒
+            Thread {
+                try {
+                    val contactName = if (hit == null) ElderCallerAnnouncer.lookupContactName(app, number) else null
+                    val text = ElderCallerAnnouncer.announcementFor(
+                        number = number,
+                        contacts = contacts,
+                        announceFamily = announceFamily,
+                        warnStranger = warnStranger,
+                        contactName = contactName,
+                    )
+                    if (text.isEmpty()) return@Thread
+                    ElderLog.log(app, "CALL", ElderCallerAnnouncer.logLine(hit?.name, tail, contactName))
+                    android.os.Handler(android.os.Looper.getMainLooper()).post { ElderSpeech.speak(app, text) {} }
+                } catch (_: Throwable) {}
+            }.start()
             android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ done() }, 15_000L)
         } catch (_: Throwable) {
-            ElderSpeech.speak(app, text)
+            val fallback = ElderCallerAnnouncer.announcementFor(number, contacts, announceFamily, warnStranger)
+            ElderLog.log(app, "CALL", ElderCallerAnnouncer.logLine(hit?.name, tail))
+            ElderSpeech.speak(app, fallback)
         }
     }
 

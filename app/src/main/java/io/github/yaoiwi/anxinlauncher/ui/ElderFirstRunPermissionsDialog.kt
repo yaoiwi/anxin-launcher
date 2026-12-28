@@ -66,7 +66,7 @@ internal fun ElderFirstRunPermissionsDialog(
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
             Spacer(Modifier.height(10.dp))
-            LazyColumn(modifier = Modifier.heightIn(max = elderDialogMaxHeightDp(340f).dp)) {
+            LazyColumn(modifier = Modifier.heightIn(max = elderDialogMaxHeightDp(285f).dp)) {
                 if (hardDenied) {
                     item {
                         Column(
@@ -137,6 +137,14 @@ internal fun ElderFirstRunPermissionsDialog(
                 AppButton(text = "去设默认桌面", modifier = Modifier.weight(1f), onClick = onOpenDefaultHome)
                 AppButton(text = "去设置保活", modifier = Modifier.weight(1f), onClick = onOpenKeepAlive)
             }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "提示：部分手机切换默认桌面后会把导航方式恢复成三键导航（系统固定行为）；" +
+                    "若想用手势导航，可在系统设置里改回。",
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
             Spacer(Modifier.height(8.dp))
             AppButton(text = "完成", modifier = Modifier.fillMaxWidth(), onClick = onDismiss)
         }

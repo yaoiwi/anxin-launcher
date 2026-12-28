@@ -327,7 +327,7 @@ fun ElderSettingsScreen(
         if (ok) {
             prefs.warnStranger = true
             warnStranger = true
-            elderToast(context, "已开启陌生来电提醒：非家人号码来电会播报「请小心」")
+            elderToast(context, "已开启陌生来电提醒：通讯录联系人报姓名，其余号码提示「请小心」")
         } else {
             prefs.warnStranger = false
             warnStranger = false
@@ -1203,7 +1203,7 @@ fun ElderSettingsScreen(
                         }
                         if (search.rowVisible(K.WARN_STRANGER, allCall)) {
                             if (shown) SectionDivider()
-                        // v0.11.1：陌生来电提醒（不在家人名单的号码也播报，提醒防诈骗）
+                        // v0.11.1 / v0.2.0：非家人来电提醒（通讯录联系人报姓名，其余按陌生号码防诈骗提醒）
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1212,8 +1212,8 @@ fun ElderSettingsScreen(
                                 Text("陌生来电语音提醒", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = SettingsInk)
                                 Spacer(Modifier.height(3.dp))
                                 Text(
-                                    if (warnStranger) "已开启：不在家人名单里的号码来电时播报「陌生号码来电话了，请小心，不要随便转账」"
-                                    else "未开启：陌生号码来电只响铃，不播报",
+                                    if (warnStranger) "已开启：家人以外的来电会语音提醒；已授权通讯录时联系人报姓名，通讯录外的号码播报「陌生号码来电话了，请小心，不要随便转账」"
+                                    else "未开启：家人以外的来电只响铃，不播报",
                                     fontSize = 13.sp, lineHeight = 19.sp, color = SettingsSubInk,
                                 )
                             }
