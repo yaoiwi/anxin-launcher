@@ -68,6 +68,8 @@ class ElderHomeActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // v1.1.2：回到桌面说明刚才的拨号已结束或已放弃，取消还没触发的视频自动点，避免串到下一通语音电话
+        try { VideoCallAuto.cancel() } catch (_: Throwable) {}
         reload()
     }
 

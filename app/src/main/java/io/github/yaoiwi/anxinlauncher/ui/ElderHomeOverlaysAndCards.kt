@@ -243,6 +243,25 @@ internal fun WxChooserOverlay(
     }
 }
 
+/**
+ * v1.1.2：「打视频」模式下的前置提示：通话助手未连接时就在选择按钮下方说明，
+ * 避免点完联系人拨出才发现这次按语音拨打。已连接或选了「打语音」时不占位。
+ */
+@Composable
+internal fun VideoCallAssistHint(videoSelected: Boolean, fontTier: Int) {
+    if (!videoSelected) return
+    val context = LocalContext.current
+    val connected = WeChatCallLauncher.isAccessibilityConnected(context)
+    if (connected) return
+    Text(
+        "未开启「安心桌面通话助手」无障碍：本次会按语音拨打；开启后才能自动点视频通话",
+        fontSize = tierSp(14, fontTier),
+        lineHeight = tierSp(20, fontTier),
+        color = ElderAccent,
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+    )
+}
+
 /** v1.1.1：微信通话与电话「语音/视频」共用的模式大按钮（selectedBg 用于按场景区分选中色） */
 @Composable
 internal fun CallModeButton(

@@ -53,7 +53,7 @@ class ElderV1500LogicTest {
 
     @Test
     fun backupV11_roundTripsDualAppChoicesAndCleansBadData() {
-        assertEquals(11, ElderBackup.BACKUP_VERSION)
+        assertEquals(12, ElderBackup.BACKUP_VERSION)
         val raw = ElderDualAppLogic.withChoice(
             "", "com.tencent.mm", ElderDualAppLogic.SavedChoice(999, "com.tencent.mm/.ui.LauncherUI")
         )
@@ -65,7 +65,7 @@ class ElderV1500LogicTest {
             prefs = ElderBackup.PrefsSnapshot(dualAppChoicesRaw = raw),
         )
         val json = ElderBackup.build(data, "2026-12-27 20:00")
-        assertEquals(11, json.optInt("version"))
+        assertEquals(12, json.optInt("version"))
         val parsed = ElderBackup.parse(json.toString())
         assertEquals(raw, parsed?.prefs?.dualAppChoicesRaw)
 

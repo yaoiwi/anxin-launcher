@@ -1,6 +1,7 @@
 package io.github.yaoiwi.anxinlauncher
 
 import org.json.JSONObject
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,12 +49,20 @@ class ElderVideoCallLogicTest {
     }
 
     @Test
+    fun `设置搜索能用打视频等词搜到通话助手`() {
+        listOf("打视频", "打语音", "高清视频", "电话视频").forEach {
+            assertTrue("搜索词应命中: $it", ElderSettingsKeywords.WX_HELPER.contains(it))
+        }
+    }
+
+    @Test
     fun `诊断文本与等待常量在合理范围`() {
         assertTrue(VideoCallAutoLogic.looksVideoRelated("视频通话"))
         assertTrue(VideoCallAutoLogic.looksVideoRelated("高清视频通话"))
         assertFalse(VideoCallAutoLogic.looksVideoRelated("录音"))
         assertFalse(VideoCallAutoLogic.looksVideoRelated(null))
-        assertTrue(VideoCallAutoLogic.WATCH_TIMEOUT_MS in 30_000L..120_000L)
+        // v1.1.2：等待上限收窄到 40 秒，避免长时间残留把后面的语音电话/来电误点成视频
+        assertTrue(VideoCallAutoLogic.WATCH_TIMEOUT_MS in 30_000L..45_000L)
         assertTrue(VideoCallAutoLogic.WATCH_TICK_MS in 300L..1_500L)
         assertTrue(VideoCallAutoLogic.WATCH_TICK_MS < VideoCallAutoLogic.WATCH_TIMEOUT_MS)
     }
@@ -67,24 +76,27 @@ class ElderVideoCallLogicTest {
     }
 
     @Test
-    fun `备份往返保留高清视频通话开关_旧备份默认关闭`() {
-        val data = ElderBackup.BackupData(
-            tiles = listOf(ElderGuard.ACTION_DIAL),
-            labels = emptyMap(),
-            infoCard = ElderInfoCard(),
-            family = emptyList(),
-            prefs = ElderBackup.PrefsSnapshot(videoCallAuto = true),
-        )
-        val parsed = ElderBackup.parse(ElderBackup.build(data, "2026-12-29 13:00").toString())
-        assertTrue(parsed != null)
-        assertTrue(parsed!!.prefs.videoCallAuto)
-
+    fun `旧备份含已废弃的videoCallAuto字段仍可解析_新导出不再包含`() {
+        // v11 旧备份带 videoCallAuto 字段：解析时直接忽略，其余字段照常恢复
         val old = JSONObject()
             .put("type", ElderBackup.BACKUP_TYPE)
             .put("version", 11)
-            .put("prefs", JSONObject().put("fontTier", 0))
+            .put("prefs", JSONObject().put("fontTier", 1).put("videoCallAuto", true))
         val parsedOld = ElderBackup.parse(old.toString())
         assertTrue(parsedOld != null)
-        assertFalse(parsedOld!!.prefs.videoCallAuto)
+        assertEquals(1, parsedOld!!.prefs.fontTier)
+
+        // v12 新导出的备份不再写入该废弃字段
+        val built = ElderBackup.build(
+            ElderBackup.BackupData(
+                tiles = listOf(ElderGuard.ACTION_DIAL),
+                labels = emptyMap(),
+                infoCard = ElderInfoCard(),
+                family = emptyList(),
+                prefs = ElderBackup.PrefsSnapshot(),
+            ),
+            "2026-12-29 13:00",
+        )
+        assertFalse(built.getJSONObject("prefs").has("videoCallAuto"))
     }
 }

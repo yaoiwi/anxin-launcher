@@ -38,7 +38,7 @@ class ElderFamilyTest {
     }
 
     @Test
-    fun `家人清洗_去重保序_丢弃非法号码_空名补家人_上限6位`() {
+    fun `家人清洗_去重保序_丢弃非法号码_空名补家人_不限人数`() {
         val raw = listOf(
             FamilyContact("a", " 妈妈 ", "138 0013 8000", ""),
             FamilyContact("b", "爸爸", "138-0013-8000", ""), // 与上一条同号，丢弃
@@ -51,9 +51,10 @@ class ElderFamilyTest {
         assertEquals(listOf("13800138000", "+8613800138001", "120"), out.map { it.phone })
         assertEquals(listOf("a", "c", "e"), out.map { it.id })
 
+        // v1.1.2：去掉 6 位上限，9 位、10 位都原样保留
         val many = (1..9).map { FamilyContact("id$it", "家人$it", "1380013800$it") }
-        assertEquals(6, ElderFamily.sanitizeContacts(many).size)
-        assertEquals(6, ElderFamily.addContact(many.take(6), many[6]).size)
+        assertEquals(9, ElderFamily.sanitizeContacts(many).size)
+        assertEquals(10, ElderFamily.addContact(many, FamilyContact("id10", "家人10", "13800138010")).size)
     }
 
     @Test

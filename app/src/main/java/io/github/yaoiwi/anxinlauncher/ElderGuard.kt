@@ -469,15 +469,6 @@ class ElderPrefs(context: Context) {
         get() = sp.getBoolean("directDial", false)
         set(v) { sp.edit { putBoolean("directDial", v) } }
 
-    /**
-     * v1.1.0：高清视频通话（实验）。默认 false；
-     * v1.1.1 起设置页不再提供这个全局开关，改由老人在家人/联系人页明确选「打语音 / 打视频」；
-     * 此字段仅保留用于旧备份兼容解析，拨号逻辑不再读取。
-     */
-    var videoCallAuto: Boolean
-        get() = sp.getBoolean("videoCallAuto", false)
-        set(v) { sp.edit { putBoolean("videoCallAuto", v) } }
-
     /** v0.7.3：首次拨号时是否已自动问过「读取电话状态」（用于沿用系统默认电话卡） */
     var simPermissionPrompted: Boolean
         get() = sp.getBoolean("simPermissionPrompted", false)

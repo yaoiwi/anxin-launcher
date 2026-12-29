@@ -34,7 +34,6 @@ data class FamilyContact(
 )
 
 object ElderFamily {
-    const val MAX_CONTACTS = 6
     const val DEFAULT_NAME = "家人"
 
     /**
@@ -78,9 +77,9 @@ object ElderFamily {
      *  - 姓名去空白，空则用「家人」；
      *  - 电话规范化，非法号码丢弃；
      *  - 同号码去重（先出现的保留）；
-     *  - 最多 [max] 位。
+     *  - 不再限制人数（v1.1.2 起去掉 6 位上限，由子女按需要添加）。
      */
-    fun sanitizeContacts(raw: List<FamilyContact>, max: Int = MAX_CONTACTS): List<FamilyContact> {
+    fun sanitizeContacts(raw: List<FamilyContact>): List<FamilyContact> {
         val out = LinkedHashMap<String, FamilyContact>()
         for (c in raw) {
             val phone = normalizePhone(c.phone)
@@ -88,12 +87,11 @@ object ElderFamily {
             val name = c.name.trim().ifEmpty { DEFAULT_NAME }.take(12)
             val id = c.id.trim().ifEmpty { "phone:$phone" }
             out[phone] = c.copy(id = id, name = name, phone = phone, wechatName = c.wechatName.take(32))
-            if (out.size >= max) break
         }
         return out.values.toList()
     }
 
-    /** 追加一位家人（纯函数）：自动去重、校验、封顶，结果可直接落盘 */
+    /** 追加一位家人（纯函数）：自动去重、校验，结果可直接落盘 */
     fun addContact(current: List<FamilyContact>, contact: FamilyContact): List<FamilyContact> =
         sanitizeContacts(current + contact)
 

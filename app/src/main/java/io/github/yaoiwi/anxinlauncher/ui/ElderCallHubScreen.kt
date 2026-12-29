@@ -409,7 +409,7 @@ internal fun CallHubOverlay(
         Spacer(Modifier.height(4.dp))
         Text(
             text = if (tab == ElderCallTab.CONTACTS) {
-                "先选打语音还是打视频，再点联系人拨打；点名字可置顶或设为家人"
+                "先选打语音还是打视频（电话视频通话，不是微信视频），再点联系人拨打；点名字可置顶或设为家人"
             } else {
                 "大号数字按键，按一下读一下，核对后点拨打"
             },
@@ -477,6 +477,7 @@ internal fun CallHubOverlay(
                     onClick = { video = true },
                 )
             }
+            VideoCallAssistHint(video, fontTier)
             Spacer(Modifier.height(10.dp))
             if (hasPermission) {
                 val fieldInk = if (wpTiles) elderColors.chromeInk else ElderInk
@@ -802,7 +803,7 @@ internal fun CallHubOverlay(
                     onDial(detail.phone, true)
                 }
                 Text(
-                    "打视频：拨出后由无障碍在系统通话界面点一次「视频通话」（需开启「安心桌面通话助手」；对方也要支持运营商视频通话，点不到就按普通语音通话）",
+                    "打视频（电话视频通话，不是微信视频）：拨出后由无障碍在系统通话界面点一次「视频通话」（需开启「安心桌面通话助手」；对方也要支持运营商视频通话，点不到就按普通语音通话）",
                     fontSize = tierSp(14, 0),
                     lineHeight = tierSp(20, 0),
                     color = dialogInk.copy(alpha = 0.8f),

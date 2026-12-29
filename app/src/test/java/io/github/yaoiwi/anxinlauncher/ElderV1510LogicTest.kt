@@ -88,7 +88,7 @@ class ElderV1510LogicTest {
     }
 
     @Test
-    fun `设为桌面家人状态_区分已存在已满非法与可添加`() {
+    fun `设为桌面家人状态_区分已存在非法与可添加_不再限制人数`() {
         val family = listOf(FamilyContact(id = "1", name = "儿子", phone = "13800138000"))
         assertEquals(
             ElderCallContactsLogic.FamilyAddState.ALREADY_ADDED,
@@ -102,12 +102,13 @@ class ElderV1510LogicTest {
             ElderCallContactsLogic.FamilyAddState.READY,
             ElderCallContactsLogic.familyAddState(family, "13900139000"),
         )
-        val full = (1..ElderFamily.MAX_CONTACTS).map {
+        // v1.1.2：去掉家人上限，已有 6 位甚至 10 位仍可继续添加
+        val many = (1..10).map {
             FamilyContact(id = "$it", name = "家人$it", phone = "1390000000$it")
         }
         assertEquals(
-            ElderCallContactsLogic.FamilyAddState.FULL,
-            ElderCallContactsLogic.familyAddState(full, "13800138001"),
+            ElderCallContactsLogic.FamilyAddState.READY,
+            ElderCallContactsLogic.familyAddState(many, "13800138001"),
         )
         assertEquals("设为桌面家人", ElderCallContactsLogic.familyAddButtonText(ElderCallContactsLogic.FamilyAddState.READY))
     }

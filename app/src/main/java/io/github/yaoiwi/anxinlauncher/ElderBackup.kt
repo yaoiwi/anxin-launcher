@@ -23,8 +23,11 @@ import javax.crypto.spec.SecretKeySpec
  */
 object ElderBackup {
     const val BACKUP_TYPE = "anxin-elder-backup"
-    /** v11（v0.15.50）补齐双开应用记忆；v10（v0.15.35）补齐默认卡/来电播报/陌生提醒/重复响铃/短信看护；旧备份缺字段回落默认值 */
-    const val BACKUP_VERSION = 11
+    /**
+     * v12（v1.1.2）去掉已废弃的 videoCallAuto 字段（旧 v11 备份里的该字段仍可正常解析、直接忽略）；
+     * v11（v0.15.50）补齐双开应用记忆；v10（v0.15.35）补齐默认卡/来电播报/陌生提醒/重复响铃/短信看护；旧备份缺字段回落默认值
+     */
+    const val BACKUP_VERSION = 12
     /** 单张头像 base64 上限（与 FamilyAvatars.MAX_B64_CHARS 对齐，纯逻辑层防坏备份） */
     const val MAX_AVATAR_B64_CHARS = 940_000
 
@@ -34,8 +37,6 @@ object ElderBackup {
         /** v0.11.0：深色模式 system / light / dark；旧备份没有此字段时按 darkMode 布尔转换 */
         val darkModeMode: String = ElderGuard.DARK_MODE_SYSTEM,
         val directDial: Boolean = false,
-        /** v1.1.0：高清视频通话自动点（实验，需要无障碍服务；旧备份缺字段默认关） */
-        val videoCallAuto: Boolean = false,
         val wxAutoAnswer: Boolean = false,
         /** 磁贴主题 0 简约卡片 / 1 Windows 磁贴 / 2 客厅大屏（原名「大图标」，v0.15.36 起 2 由原大字单列改为客厅大屏）；旧备份缺字段回落 Windows 磁贴 */
         val homeStyle: Int = ElderGuard.DEFAULT_HOME_STYLE,
@@ -111,7 +112,6 @@ object ElderBackup {
                     )
                     .put("darkModeMode", ElderGuard.normalizeDarkMode(data.prefs.darkModeMode))
                     .put("directDial", data.prefs.directDial)
-                    .put("videoCallAuto", data.prefs.videoCallAuto)
                     .put("wxAutoAnswer", data.prefs.wxAutoAnswer)
                     .put("homeStyle", data.prefs.homeStyle)
                     .put("sosAutoSms", data.prefs.sosAutoSms)
@@ -174,7 +174,7 @@ object ElderBackup {
                 fontTier = prefsObj.optInt("fontTier", 0).coerceIn(0, 2),
                 darkModeMode = darkModeMode,
                 directDial = prefsObj.optBoolean("directDial", false),
-                videoCallAuto = prefsObj.optBoolean("videoCallAuto", false),
+                // v1.1.2：旧备份里的 videoCallAuto 字段已废弃（改为页面内选打语音/打视频），忽略不读
                 wxAutoAnswer = prefsObj.optBoolean("wxAutoAnswer", false),
                 homeStyle = prefsObj.optInt("homeStyle", ElderGuard.DEFAULT_HOME_STYLE).coerceIn(0, 2),
                 sosAutoSms = prefsObj.optBoolean("sosAutoSms", false),

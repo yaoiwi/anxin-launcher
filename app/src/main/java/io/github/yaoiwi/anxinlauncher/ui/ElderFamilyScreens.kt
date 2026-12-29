@@ -86,6 +86,9 @@ internal fun dialPhone(
             }
         }
     }
+    // v1.1.2：任何新拨号先取消上一次尚未触发的视频自动点，避免串到下一通语音电话上
+    // （如果是本次选「打视频」且拨出成功，下面 startVideoWatch 会重新启动等待）
+    io.github.yaoiwi.anxinlauncher.VideoCallAuto.cancel()
     // v0.12.0：记录从安心桌面发起拨号，挂断后 15 分钟内自动回桌面
     io.github.yaoiwi.anxinlauncher.ElderCallReturn.markLaunchedFromHome(context)
     if (direct && context.checkSelfPermission(android.Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -225,7 +228,7 @@ internal fun FamilyOverlay(
         Text("家人", fontSize = tierSp(32, fontTier), fontWeight = FontWeight.Bold, color = ElderInk)
         Spacer(Modifier.height(4.dp))
         Text(
-            if (contacts.isEmpty()) "还没有添加家人" else "先选打语音还是打视频，再点家人",
+            if (contacts.isEmpty()) "还没有添加家人" else "先选打语音还是打视频（这是电话视频通话，不是微信视频），再点家人",
             fontSize = tierSp(16, fontTier),
             color = ElderSubInk,
         )
@@ -254,6 +257,7 @@ internal fun FamilyOverlay(
                     onClick = { video = true },
                 )
             }
+            VideoCallAssistHint(video, fontTier)
             Spacer(Modifier.height(12.dp))
         } else {
             Spacer(Modifier.height(4.dp))

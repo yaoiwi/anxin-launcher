@@ -12,8 +12,8 @@ fun signingValue(env: String, prop: String): String? =
 
 // 安心桌面 / AnxinLauncher（长辈桌面）独立源码工程 0.14.2
 // 包名 io.github.yaoiwi.anxinlauncher，无 root / 无 Xposed；仅手动开启可选天气时联网
-val appVersionCode = 102
-val appVersionName = "1.1.1"
+val appVersionCode = 103
+val appVersionName = "1.1.2"
 
 val storePath = signingValue("KEYSTORE_FILE", "storeFile")
 val storePwd = signingValue("KEYSTORE_PASSWORD", "storePassword")
@@ -101,8 +101,7 @@ dependencies {
     implementation("org.jetbrains.compose.animation:animation-android:1.12.0")
     implementation("androidx.activity:activity-compose:1.13.0")
 
-    // JSON 解析（配置读写）
-    implementation("org.json:json:20240303")
-
+    // JSON 解析：主程序与 Android 运行时自带 org.json，这里只在 JVM 单测（testImplementation）使用
+    testImplementation("org.json:json:20240303")
     testImplementation("junit:junit:4.13.2")
 }

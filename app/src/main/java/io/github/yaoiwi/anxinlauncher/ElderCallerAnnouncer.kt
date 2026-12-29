@@ -210,6 +210,8 @@ class ElderCallerAnnounceReceiver : BroadcastReceiver() {
             return
         }
         if (state != TelephonyManager.EXTRA_STATE_RINGING) return
+        // v1.1.2：来电话响起时取消尚未触发的「打视频」自动点，避免把来电接通界面误点成视频通话
+        try { VideoCallAuto.cancel() } catch (_: Throwable) {}
         val app = context.applicationContext
         // v0.15.4：呼叫等待（本机通话中又有来电响铃）不清除已接通标记，否则挂断后不再自动回桌面
         val persistedOffhook = try { ElderPrefs(app).callFromHomeOffhookAtMs } catch (_: Throwable) { 0L }

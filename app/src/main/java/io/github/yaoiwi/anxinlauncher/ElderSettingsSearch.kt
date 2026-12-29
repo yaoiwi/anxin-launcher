@@ -75,7 +75,7 @@ object ElderSettingsKeywords {
     const val ANNOUNCE_CALLER = "家人来电语音播报 家人来电 来电 播报 语音 姓名 来电播报"
     const val WARN_STRANGER = "陌生来电语音提醒 陌生来电 陌生号码 防诈骗 诈骗 小心 提醒"
     const val RETURN_HOME_CALL = "挂断电话自动回桌面 挂断 回桌面 自动回桌面 电话 微信视频 语音通话 挂电话"
-    const val WX_HELPER = "安心桌面通话助手 微信通话助手 通话助手 微信 无障碍 助手 微信通话 高清视频通话 视频通话 运营商 自动点 服务"
+    const val WX_HELPER = "安心桌面通话助手 微信通话助手 通话助手 微信 无障碍 助手 微信通话 高清视频通话 视频通话 运营商 自动点 打视频 打语音 高清视频 电话视频 电话视频通话 服务"
     const val WX_PROBE = "安心桌面通话助手自检 微信通话助手自检 自检 检测 微信 无障碍 测试"
     const val WX_AUTO_ANSWER = "微信来电自动接听 自动接听 微信 来电 接听 代接"
     const val WX_DISABLE = "关闭安心桌面通话助手 关闭微信通话助手 关闭 无障碍"

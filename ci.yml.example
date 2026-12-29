@@ -6,6 +6,11 @@ on:
     tags: [ 'v*' ]
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # 仅取消同一 PR 分支的重复运行；main 与 tag 发布保持每个提交都完整跑完
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,6 +21,14 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Check tag matches app version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VERSION="$(grep -oE 'appVersionName = "[^"]+"' app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)"/\1/')"
+          if [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "::error::标签 $GITHUB_REF_NAME 与 appVersionName=$VERSION 不一致，请先改版本号或换标签"
+            exit 1
+          fi
       - name: Prepare release keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}

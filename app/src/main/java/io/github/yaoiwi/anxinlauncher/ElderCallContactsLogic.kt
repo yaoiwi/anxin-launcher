@@ -102,24 +102,19 @@ object ElderCallContactsLogic {
         return if (clean.contains(norm)) clean.filterNot { it == norm } else withPinned(clean, norm)
     }
 
-    enum class FamilyAddState { READY, ALREADY_ADDED, FULL, INVALID_PHONE }
+    // v1.1.2：去掉家人 6 位上限，不再有 FULL 状态
+    enum class FamilyAddState { READY, ALREADY_ADDED, INVALID_PHONE }
 
-    fun familyAddState(
-        current: List<FamilyContact>,
-        phone: String,
-        max: Int = ElderFamily.MAX_CONTACTS,
-    ): FamilyAddState {
+    fun familyAddState(current: List<FamilyContact>, phone: String): FamilyAddState {
         val norm = ElderFamily.normalizePhone(phone)
         if (!ElderFamily.isValidPhone(norm)) return FamilyAddState.INVALID_PHONE
         if (current.any { ElderFamily.normalizePhone(it.phone) == norm }) return FamilyAddState.ALREADY_ADDED
-        if (current.size >= max) return FamilyAddState.FULL
         return FamilyAddState.READY
     }
 
     fun familyAddButtonText(state: FamilyAddState): String = when (state) {
         FamilyAddState.READY -> "设为桌面家人"
         FamilyAddState.ALREADY_ADDED -> "已在桌面「家人」名单里"
-        FamilyAddState.FULL -> "桌面家人已满 ${ElderFamily.MAX_CONTACTS} 位"
         FamilyAddState.INVALID_PHONE -> "号码无效，不能设为家人"
     }
 }

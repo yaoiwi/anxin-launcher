@@ -14,4 +14,16 @@ object VideoCallAuto {
         if (!VideoCallAutoLogic.shouldWatch(videoRequested, service != null)) return false
         return try { service!!.startVideoCallWatch() } catch (_: Throwable) { false }
     }
+
+    /**
+     * v1.1.2：取消尚未触发的视频自动点。
+     * 在下面这些时刻调用，避免把「刚才选了打视频」的等待串到别的电话上：
+     *  - 发起任何新的拨号（尤其语音拨号）之前；
+     *  - 回到长辈桌面（说明放弃了刚才的拨号）；
+     *  - 来电响铃（是来电，不是刚才拨出的那通）。
+     */
+    fun cancel() {
+        val service = WeChatCallAccessibilityService.instance ?: return
+        try { service.cancelVideoCallWatch() } catch (_: Throwable) {}
+    }
 }

@@ -854,9 +854,9 @@ fun ElderSettingsScreen(
                         ActionRow(
                             title = "管理家人",
                             summary = if (familyCount == 0) {
-                                "还没有添加。添加后桌面「家人」磁贴、紧急求助页都能直接点；最多 ${ElderFamily.MAX_CONTACTS} 位"
+                                "还没有添加。添加后桌面「家人」磁贴、紧急求助页都能直接点，人数不限"
                             } else {
-                                "已添加 $familyCount 位（最多 ${ElderFamily.MAX_CONTACTS} 位）；点家人头像可换照片，不需要通讯录权限"
+                                "已添加 $familyCount 位（人数不限）；点家人头像可换照片，不需要通讯录权限"
                             },
                             onClick = { showFamily = true },
                         )
@@ -2068,111 +2068,94 @@ fun ElderSettingsScreen(
         )
     }
     pendingImport?.let { data ->
-        Dialog(onDismissRequest = { pendingImport = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Column(
-                modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
-                    .background(MiuixTheme.colorScheme.surface).padding(20.dp),
-            ) {
-                Text("确认导入备份？", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "将恢复 ${data.tiles.size} 张桌面卡片、${data.family.size} 位家人" +
-                        (if (data.avatars.isNotEmpty()) "（含 ${data.avatars.size} 张头像）" else "") +
-                        (if (!io.github.yaoiwi.anxinlauncher.ElderInfoCards.isEmpty(data.infoCard)) "、1 张信息卡" else "") +
-                        "，并覆盖当前配置。PIN 密码不受影响。",
-                    fontSize = 14.sp, lineHeight = 21.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-                Spacer(Modifier.height(14.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    AppButton(text = "取消", onClick = { pendingImport = null })
-                    Spacer(Modifier.width(8.dp))
-                    AppButton(text = "确认导入", onClick = {
-                        pendingImport = null
-                        try {
-                            // v0.15.35：合并为一次写入（顺序 + 名称 + 配色），避免导入时重复落盘
-                            val saved = ElderTileStore(context).save(data.tiles, data.labels, data.tileColors)
-                            tiles = saved.tiles
-                            tileLabels = saved.labels
-                            tileColors = data.tileColors
-                            // v0.8.0：家人头像一并恢复（坏图/无数据时保留原状，界面回落姓名首字）
-                            val restoredFamily = data.family.map { c ->
-                                val b64 = data.avatars[c.id]
-                                val newFile = if (!b64.isNullOrBlank()) {
-                                    try { FamilyAvatars.restoreFromBase64(context, c.id, b64) } catch (_: Throwable) { null }
-                                } else null
-                                if (newFile != null) {
-                                    if (c.avatarFile.isNotBlank() && c.avatarFile != newFile) {
-                                        FamilyAvatars.delete(context, c.avatarFile)
-                                    }
-                                    c.copy(avatarFile = newFile)
-                                } else c
+        ElderImportConfirmDialog(
+            data = data,
+            onDismiss = { pendingImport = null },
+            onConfirm = {
+                pendingImport = null
+                try {
+                    // v0.15.35：合并为一次写入（顺序 + 名称 + 配色），避免导入时重复落盘
+                    val saved = ElderTileStore(context).save(data.tiles, data.labels, data.tileColors)
+                    tiles = saved.tiles
+                    tileLabels = saved.labels
+                    tileColors = data.tileColors
+                    // v0.8.0：家人头像一并恢复（坏图/无数据时保留原状，界面回落姓名首字）
+                    val restoredFamily = data.family.map { c ->
+                        val b64 = data.avatars[c.id]
+                        val newFile = if (!b64.isNullOrBlank()) {
+                            try { FamilyAvatars.restoreFromBase64(context, c.id, b64) } catch (_: Throwable) { null }
+                        } else null
+                        if (newFile != null) {
+                            if (c.avatarFile.isNotBlank() && c.avatarFile != newFile) {
+                                FamilyAvatars.delete(context, c.avatarFile)
                             }
-                            familyStore.save(restoredFamily)
-                            familyCount = restoredFamily.size
-                            infoCard = infoCardStore.save(data.infoCard)
-                            medsStore.save(data.meds)
-                            medsCount = data.meds.size
-                            ElderMedAlarm.scheduleNext(context)
-                            remindersStore.save(data.reminders)
-                            remindersCount = data.reminders.size
-                            ElderReminderAlarm.scheduleNext(context)
-                            prefs.sosAutoSms = data.prefs.sosAutoSms && smsGranted
-                            sosAutoSms = prefs.sosAutoSms
-                            prefs.sosRecipientIds = data.prefs.sosRecipientIds
-                            sosRecipientIds = prefs.sosRecipientIds
-                            sosRecipientsTick++
-                            prefs.wxAutoAnswer = data.prefs.wxAutoAnswer
-                            WeChatCallAccessibilityService.instance?.setAutoAnswer(data.prefs.wxAutoAnswer)
-                            wxAutoAnswer = data.prefs.wxAutoAnswer
-                            prefs.fontTier = data.prefs.fontTier
-                            fontTier = prefs.fontTier
-                            prefs.homeStyle = data.prefs.homeStyle
-                            homeStyle = prefs.homeStyle
-                            // v0.15.6：直拨无 CALL_PHONE 权限时 prefs 也要落 false，否则下次进来开关又显示开
-                            val restoredDirect = data.prefs.directDial && context.checkSelfPermission(
-                                android.Manifest.permission.CALL_PHONE
-                            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                            prefs.directDial = restoredDirect
-                            directDial = restoredDirect
-                            prefs.speakReminders = data.prefs.speakReminders
-                            speakReminders = data.prefs.speakReminders
-                            prefs.quietHours = data.prefs.quietHours
-                            quietHours = data.prefs.quietHours
-                            prefs.returnHomeAfterCall = data.prefs.returnHomeAfterCall
-                            returnHomeAfterCall = data.prefs.returnHomeAfterCall
-                            // v0.15.35：同步恢复此前漏掉的偏好
-                            prefs.preferredSimSlot = data.prefs.preferredSimSlot
-                            prefs.announceCaller = data.prefs.announceCaller
-                            announceCaller = prefs.announceCaller
-                            prefs.warnStranger = data.prefs.warnStranger
-                            warnStranger = prefs.warnStranger
-                            prefs.repeatUnconfirmed = data.prefs.repeatUnconfirmed
-                            repeatUnconfirmed = prefs.repeatUnconfirmed
-                            prefs.remoteSms = data.prefs.remoteSms
-                            remoteSms = prefs.remoteSms
-                            prefs.dualAppChoicesRaw = ElderBackup.sanitizeDualAppChoices(data.prefs.dualAppChoicesRaw)
-                            prefs.lockHomeLayout = data.prefs.lockHomeLayout
-                            lockLayout = prefs.lockHomeLayout
-                            prefs.tileSizeMode = data.prefs.tileSizeMode
-                            tileSizeMode = prefs.tileSizeMode
-                            prefs.liveTileRotate = data.prefs.liveTileRotate
-                            liveTileRotate = prefs.liveTileRotate
-                            prefs.weatherEnabled = data.prefs.weatherEnabled
-                            prefs.weatherCityCode = data.prefs.weatherCityCode
-                            prefs.weatherCityName = data.prefs.weatherCityName
-                            prefs.weatherCityLat = data.prefs.weatherCityLat
-                            prefs.weatherCityLon = data.prefs.weatherCityLon
-                            weatherTick = weatherTick + 1
-                            prefs.replaceTileSpanOverrides(data.prefs.tileSpanOverrides)
-                            if (data.prefs.darkModeMode != prefs.darkThemeMode) onDarkModeChange(data.prefs.darkModeMode)
-                            elderToast(context, "已恢复备份：${saved.tiles.size} 张卡片、${data.family.size} 位家人")
-                        } catch (_: Throwable) {
-                            elderToast(context, "恢复失败，请重试")
-                        }
-                    })
+                            c.copy(avatarFile = newFile)
+                        } else c
+                    }
+                    familyStore.save(restoredFamily)
+                    familyCount = restoredFamily.size
+                    infoCard = infoCardStore.save(data.infoCard)
+                    medsStore.save(data.meds)
+                    medsCount = data.meds.size
+                    ElderMedAlarm.scheduleNext(context)
+                    remindersStore.save(data.reminders)
+                    remindersCount = data.reminders.size
+                    ElderReminderAlarm.scheduleNext(context)
+                    prefs.sosAutoSms = data.prefs.sosAutoSms && smsGranted
+                    sosAutoSms = prefs.sosAutoSms
+                    prefs.sosRecipientIds = data.prefs.sosRecipientIds
+                    sosRecipientIds = prefs.sosRecipientIds
+                    sosRecipientsTick++
+                    prefs.wxAutoAnswer = data.prefs.wxAutoAnswer
+                    WeChatCallAccessibilityService.instance?.setAutoAnswer(data.prefs.wxAutoAnswer)
+                    wxAutoAnswer = data.prefs.wxAutoAnswer
+                    prefs.fontTier = data.prefs.fontTier
+                    fontTier = prefs.fontTier
+                    prefs.homeStyle = data.prefs.homeStyle
+                    homeStyle = prefs.homeStyle
+                    // v0.15.6：直拨无 CALL_PHONE 权限时 prefs 也要落 false，否则下次进来开关又显示开
+                    val restoredDirect = data.prefs.directDial && context.checkSelfPermission(
+                        android.Manifest.permission.CALL_PHONE
+                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    prefs.directDial = restoredDirect
+                    directDial = restoredDirect
+                    prefs.speakReminders = data.prefs.speakReminders
+                    speakReminders = data.prefs.speakReminders
+                    prefs.quietHours = data.prefs.quietHours
+                    quietHours = data.prefs.quietHours
+                    prefs.returnHomeAfterCall = data.prefs.returnHomeAfterCall
+                    returnHomeAfterCall = data.prefs.returnHomeAfterCall
+                    // v0.15.35：同步恢复此前漏掉的偏好
+                    prefs.preferredSimSlot = data.prefs.preferredSimSlot
+                    prefs.announceCaller = data.prefs.announceCaller
+                    announceCaller = prefs.announceCaller
+                    prefs.warnStranger = data.prefs.warnStranger
+                    warnStranger = prefs.warnStranger
+                    prefs.repeatUnconfirmed = data.prefs.repeatUnconfirmed
+                    repeatUnconfirmed = prefs.repeatUnconfirmed
+                    prefs.remoteSms = data.prefs.remoteSms
+                    remoteSms = prefs.remoteSms
+                    prefs.dualAppChoicesRaw = ElderBackup.sanitizeDualAppChoices(data.prefs.dualAppChoicesRaw)
+                    prefs.lockHomeLayout = data.prefs.lockHomeLayout
+                    lockLayout = prefs.lockHomeLayout
+                    prefs.tileSizeMode = data.prefs.tileSizeMode
+                    tileSizeMode = prefs.tileSizeMode
+                    prefs.liveTileRotate = data.prefs.liveTileRotate
+                    liveTileRotate = prefs.liveTileRotate
+                    prefs.weatherEnabled = data.prefs.weatherEnabled
+                    prefs.weatherCityCode = data.prefs.weatherCityCode
+                    prefs.weatherCityName = data.prefs.weatherCityName
+                    prefs.weatherCityLat = data.prefs.weatherCityLat
+                    prefs.weatherCityLon = data.prefs.weatherCityLon
+                    weatherTick = weatherTick + 1
+                    prefs.replaceTileSpanOverrides(data.prefs.tileSpanOverrides)
+                    if (data.prefs.darkModeMode != prefs.darkThemeMode) onDarkModeChange(data.prefs.darkModeMode)
+                    elderToast(context, "已恢复备份：${saved.tiles.size} 张卡片、${data.family.size} 位家人")
+                } catch (_: Throwable) {
+                    elderToast(context, "恢复失败，请重试")
                 }
-            }
-        }
+            },
+        )
     }
 
     // v0.9.0：自检相关弹窗抽到 ElderSettingsProbeDialogs.kt，本页只保留状态与触发

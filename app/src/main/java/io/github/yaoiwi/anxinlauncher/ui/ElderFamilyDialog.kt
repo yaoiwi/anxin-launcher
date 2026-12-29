@@ -48,7 +48,7 @@ import androidx.compose.foundation.layout.widthIn
 import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 
 /**
- * 子女设置 → 管理家人（最多 6 位）。
+ * 子女设置 → 管理家人（v1.1.2 起不限人数，按需要添加）。
  * 添加方式：
  *  1) 从通讯录选择：拉起系统选择器只选一位，App 只读这一条（姓名 / 号码 / 头像），不需要 READ_CONTACTS；
  *  2) 手动输入：没有通讯录应用或不想授权时的兜底。
@@ -79,10 +79,6 @@ fun ElderFamilyDialog(
             phone = ElderFamily.normalizePhone(candidate.phone),
         )
         when {
-            contacts.size >= ElderFamily.MAX_CONTACTS -> {
-                error = "最多添加 ${ElderFamily.MAX_CONTACTS} 位家人，先移除一位再添加"
-                if (clean.avatarFile.isNotBlank()) FamilyAvatars.delete(context, clean.avatarFile)
-            }
             !ElderFamily.isValidPhone(clean.phone) -> {
                 error = "号码需要 3~20 位数字（例如 13800138000）"
                 if (clean.avatarFile.isNotBlank()) FamilyAvatars.delete(context, clean.avatarFile)
@@ -151,16 +147,12 @@ fun ElderFamilyDialog(
     }
 
     val openPicker: () -> Unit = {
-        if (contacts.size >= ElderFamily.MAX_CONTACTS) {
-            error = "最多添加 ${ElderFamily.MAX_CONTACTS} 位家人，先移除一位再添加"
-        } else {
-            try {
-                pickContact.launch(
-                    Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)
-                )
-            } catch (_: Throwable) {
-                error = "没有可用的通讯录应用，请在下面手动输入姓名和号码"
-            }
+        try {
+            pickContact.launch(
+                Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)
+            )
+        } catch (_: Throwable) {
+            error = "没有可用的通讯录应用，请在下面手动输入姓名和号码"
         }
     }
 
@@ -173,7 +165,7 @@ fun ElderFamilyDialog(
                 .background(MiuixTheme.colorScheme.surface)
                 .padding(horizontal = 20.dp, vertical = 18.dp),
         ) {
-            Text("家人（${contacts.size}/${ElderFamily.MAX_CONTACTS}）", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text("家人（${contacts.size} 位）", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
             Text(
                 "只保存你挑选的家人；不读取整本通讯录，也不需要通讯录权限。填上微信备注名后，「微信语音 / 微信视频」卡片就能直接找他。点家人头像或下面的「换照片」可从相册换一张照片（只存在本机）。",
@@ -278,8 +270,7 @@ fun ElderFamilyDialog(
                 item {
                     Spacer(Modifier.height(8.dp))
                     AppButton(
-                        text = if (contacts.size >= ElderFamily.MAX_CONTACTS) "已达 ${ElderFamily.MAX_CONTACTS} 位上限" else "从通讯录选择",
-                        enabled = contacts.size < ElderFamily.MAX_CONTACTS,
+                        text = "从通讯录选择",
                         onClick = openPicker,
                     )
                     Spacer(Modifier.height(12.dp))
@@ -313,7 +304,7 @@ fun ElderFamilyDialog(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         AppButton(
                             text = "添加这位家人",
-                            enabled = contacts.size < ElderFamily.MAX_CONTACTS && phone.isNotBlank(),
+                            enabled = phone.isNotBlank(),
                             onClick = {
                                 addContact(
                                     FamilyContact(
