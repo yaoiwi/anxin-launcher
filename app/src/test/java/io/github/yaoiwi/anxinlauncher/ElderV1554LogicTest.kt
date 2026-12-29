@@ -28,10 +28,12 @@ class ElderV1554LogicTest {
     }
 
     @Test
-    fun backupPassword_requiresSixDigits() {
+    fun backupPassword_requiresSixToTwelveAlphanumeric() {
         assertTrue(ElderBackup.isValidPassword("123456"))
+        assertTrue(ElderBackup.isValidPassword("12a456"))
+        assertTrue(ElderBackup.isValidPassword("AnXin2026"))
         assertFalse(ElderBackup.isValidPassword("12345"))
-        assertFalse(ElderBackup.isValidPassword("1234567"))
-        assertFalse(ElderBackup.isValidPassword("12a456"))
+        assertFalse(ElderBackup.isValidPassword("1234567890123"))
+        assertFalse(ElderBackup.isValidPassword("12a456!"))
     }
 }

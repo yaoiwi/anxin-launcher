@@ -179,14 +179,17 @@ class ElderV130LogicTest {
     // ===== 9. 备份口令加密 =====
 
     @Test
-    fun passwordValidation_6Digits() {
+    fun passwordValidation_alphanumericSixToTwelve() {
         assertFalse(ElderBackup.isValidPassword(""))
         assertFalse(ElderBackup.isValidPassword("123"))
         assertFalse(ElderBackup.isValidPassword("12345"))
-        assertFalse(ElderBackup.isValidPassword("1234567"))
-        assertFalse(ElderBackup.isValidPassword("12a456"))
+        assertFalse(ElderBackup.isValidPassword("1234567890123"))
+        assertFalse(ElderBackup.isValidPassword("12a456!"))
+        assertFalse(ElderBackup.isValidPassword("中文口令六位"))
         assertTrue(ElderBackup.isValidPassword("123456"))
         assertTrue(ElderBackup.isValidPassword("654321"))
+        assertTrue(ElderBackup.isValidPassword("12a456"))
+        assertTrue(ElderBackup.isValidPassword("AnXin2026abc"))
     }
 
     @Test

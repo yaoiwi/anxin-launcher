@@ -254,28 +254,32 @@ object ElderBackup {
             .distinct()
             .ifEmpty { ElderGuard.DEFAULT_TILES }
 
-    // ===== v0.13.0：备份可选口令加密（PBKDF2-HMAC-SHA256 + AES-256-GCM） =====
+    // ===== v0.13.0 / v1.1.3：备份可选口令加密（PBKDF2-HMAC-SHA256 + AES-256-GCM） =====
     //
     // 备份里有住址、病史、用药、家人头像，明文 JSON 经微信传给子女时等于裸奔。
-    // 导出时可选择 4~6 位数字口令加密：文件仍是一个 JSON 信封（type=anxin-elder-backup-encrypted），
+    // 导出时可选择 6~12 位字母或数字口令加密：文件仍是一个 JSON 信封（type=anxin-elder-backup-encrypted），
     // 导入时自动识别信封并弹出输入口令；不设口令的旧格式完全兼容、不受影响。
     // 口令只用于本次加解密，不保存；忘记口令无法恢复（信封里没有任何可逆提示）。
 
     const val ENCRYPTED_TYPE = "anxin-elder-backup-encrypted"
     const val ENCRYPTED_VERSION = 1
-    // v0.15.54：最低 6 位数字（100 万种组合），降低离线爆破风险；旧 4~5 位加密备份仍可正常解密导入
+    // v1.1.3：6~12 位 ASCII 字母或数字 + 310,000 次 PBKDF2（旧 6 位纯数字仅 100 万种组合，易被离线爆破）。
+    // 信封自带 iterations，旧 4~6 位纯数字加密备份（含 4~5 位历史备份）仍可正常解密导入。
     const val PASSWORD_MIN_LEN = 6
-    const val PASSWORD_MAX_LEN = 6
-    const val CRYPTO_ITERATIONS = 100_000
+    const val PASSWORD_MAX_LEN = 12
+    const val CRYPTO_ITERATIONS = 310_000
     private const val CRYPTO_KDF = "pbkdf2-sha256"
     private const val CRYPTO_CIPHER = "aes-256-gcm"
     private const val MIN_CRYPTO_ITERATIONS = 10_000
     private const val MAX_CRYPTO_ITERATIONS = 600_000
     private const val MAX_PASSWORD_CHARS = 64
 
-    /** 导出时的口令格式：4~6 位纯数字（与子女 PIN 一致的输入习惯） */
+    /** 允许的口令字符：ASCII 数字与英文字母（避免全角/中文在部分输入法下难以一致输入） */
+    fun isAllowedPasswordChar(c: Char): Boolean = c in '0'..'9' || c in 'a'..'z' || c in 'A'..'Z'
+
+    /** 导出时的口令格式：6~12 位 ASCII 字母或数字 */
     fun isValidPassword(password: String): Boolean =
-        password.length in PASSWORD_MIN_LEN..PASSWORD_MAX_LEN && password.all { it.isDigit() }
+        password.length in PASSWORD_MIN_LEN..PASSWORD_MAX_LEN && password.all(::isAllowedPasswordChar)
 
     /** 是否为口令加密的备份信封（只看外层 type；损坏的 JSON 视为不是） */
     fun isEncrypted(text: String): Boolean = try {
