@@ -32,5 +32,8 @@ class ElderCreditsTest {
             ElderCredits.projects.size,
             ElderCredits.projects.map { it.url }.distinct().size,
         )
+        // 许可证标注与上游实际声明保持一致：JSON-java 官方为公有领域，Assists 未声明许可证
+        assertTrue(ElderCredits.libraries.any { it.name.contains("JSON-java") && it.license == "Public Domain" })
+        assertTrue(ElderCredits.references.any { it.name == "Assists" && it.license == "未声明许可证" })
     }
 }

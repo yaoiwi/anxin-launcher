@@ -92,15 +92,15 @@
 
 ---
 
-## ⚠️ 名称授权
+## ⚠️ 名称与商标
 
-「安心桌面」名称与图标不随代码许可免费授权，二次分发请改名。
+「安心桌面」名称与图标属于本项目的商标性标识，不随代码的 GPL-3.0 许可授权；二次分发请改名，以免与官方版本混淆。
 
 ---
 
 ## 📄 许可证
 
-本项目基于 [GPL-3.0](LICENSE) 开源，欢迎提交 Issue 与 Pull Request。
+本项目代码基于 [GPL-3.0](LICENSE) 开源，欢迎提交 Issue 与 Pull Request。内嵌图标、天气数据与第三方依赖的许可证、署名与商标说明见 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)。
 
 <p align="center">Made with ❤️ for the elders</p>
 

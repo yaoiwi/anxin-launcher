@@ -68,9 +68,9 @@ object ElderCredits {
         ),
         ElderCredit(
             name = "JSON-java（org.json）",
-            license = "JSON License",
+            license = "Public Domain",
             url = "https://github.com/stleary/JSON-java",
-            note = "配置、备份文件、家人 / 吃药 / 提醒数据的 JSON 读写（20240303）",
+            note = "配置、备份文件、家人 / 吃药 / 提醒数据的 JSON 读写（20240303）；官方现已声明为公有领域",
         ),
         ElderCredit(
             name = "JUnit 4",
@@ -108,9 +108,9 @@ object ElderCredits {
         ),
         ElderCredit(
             name = "Assists",
-            license = "GPL-3.0",
+            license = "未声明许可证",
             url = "https://github.com/pppscn/Assists",
-            note = "无障碍节点兼容方案：用系统随选朗读同名类注册服务，兼容微信 8.0.52+ 对第三方无障碍节点树的混淆",
+            note = "无障碍节点兼容思路参考：用系统随选朗读同名类注册服务，兼容微信 8.0.52+ 对第三方无障碍节点树的混淆（仅参考思路，未复制代码）",
         ),
         ElderCredit(
             name = "QuickWeChatCall",
