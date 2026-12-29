@@ -1,0 +1,439 @@
+package io.github.yaoiwi.anxinlauncher.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.yaoiwi.anxinlauncher.ElderRemoteSms
+import io.github.yaoiwi.anxinlauncher.ElderSettingsKeywords as K
+import io.github.yaoiwi.anxinlauncher.ElderSettingsTabs
+import io.github.yaoiwi.anxinlauncher.WeChatCallAccessibilityService
+import io.github.yaoiwi.anxinlauncher.WeChatCallLauncher
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import top.yukonga.miuix.kmp.basic.Text
+
+/**
+ * v1.1.3：子女设置页「通话与微信」「远程看护」两个分组。
+ *
+ * 机械拆分，界面文案与交互与拆分前一致；状态从 [ElderSettingsState] 读写。
+ */
+/** v1.1.3：拆出的「通话与微信」分组（一键直拨 / 默认电话卡 / 来电播报 / 通话助手 / 自动接听）。 */
+@Composable
+internal fun ElderSettingsCallSection(state: ElderSettingsState) {
+    val search = state.search
+    if (!ElderSettingsTabs.showGroup(state.selectedSettingsTab, K.TITLE_CALL, search.active)) return
+    if (!state.sCall) return
+    // —— 通话与微信（v0.3.0） ——
+    Text("通话与微信", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SettingsSubInk)
+    Spacer(Modifier.height(6.dp))
+    AppCard {
+        Column {
+            var shown = false
+            if (search.rowVisible(K.DIRECT_DIAL, state.allCall)) {
+                if (shown) SectionDivider()
+                Row(
+                    modifier =
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "一键直拨电话",
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = SettingsInk,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            if (state.directDial)
+                                "已开启：家人页/联系人卡/「打电话」页直接呼出，双卡按默认电话卡拨打（紧急求助页仍需按绿色拨号键确认）"
+                            else "未开启（默认）：自动打开系统拨号盘并填好号码，由老人按绿色拨号键确认",
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            color = SettingsSubInk,
+                        )
+                    }
+                    Spacer(Modifier.padding(start = 8.dp))
+                    AppButton(
+                        text = if (state.directDial) "关闭" else "开启",
+                        onClick = {
+                            if (state.directDial) {
+                                state.prefs.directDial = false
+                                state.directDial = false
+                                elderToast(state.context, "已关闭一键直拨，恢复先打开拨号盘确认")
+                            } else {
+                                state.callPermissionLauncher.launch(
+                                    arrayOf(
+                                        android.Manifest.permission.CALL_PHONE,
+                                        android.Manifest.permission.READ_PHONE_STATE,
+                                    )
+                                )
+                            }
+                        },
+                    )
+                }
+                shown = true
+            }
+            if (search.rowVisible(K.SIM, state.allCall)) {
+                if (shown) SectionDivider()
+                ActionRow(
+                    title = "默认电话卡（双卡不再每次选卡）",
+                    summary =
+                        io.github.yaoiwi.anxinlauncher.ElderCallSim.status(state.context) +
+                            if (
+                                io.github.yaoiwi.anxinlauncher.ElderCallSim.hasPhoneState(
+                                    state.context
+                                )
+                            )
+                                " · 点此选择卡1/卡2"
+                            else "",
+                    onClick = {
+                        // v0.8.1：可主动选择「跟随系统 / 卡1 / 卡2」，不再只能沿用系统默认卡
+                        if (
+                            !io.github.yaoiwi.anxinlauncher.ElderCallSim.hasPhoneState(
+                                state.context
+                            )
+                        ) {
+                            state.simPickPermissionLauncher.launch(
+                                android.Manifest.permission.READ_PHONE_STATE
+                            )
+                        } else {
+                            state.showSimPick = true
+                        }
+                    },
+                )
+                shown = true
+            }
+            if (search.rowVisible(K.ANNOUNCE_CALLER, state.allCall)) {
+                if (shown) SectionDivider()
+                // v0.9.0：家人来电语音播报（只播报「管理家人」里的号码）
+                Row(
+                    modifier =
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "家人来电语音播报",
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = SettingsInk,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            if (state.announceCaller) "已开启：家人打来电话时播报「XX 来电话了，快接电话」；只播报家人名单里的号码"
+                            else "未开启：来电时只响铃，不播报姓名",
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            color = SettingsSubInk,
+                        )
+                    }
+                    Spacer(Modifier.padding(start = 8.dp))
+                    AppButton(
+                        text = if (state.announceCaller) "关闭" else "开启",
+                        onClick = {
+                            if (state.announceCaller) {
+                                state.prefs.announceCaller = false
+                                state.announceCaller = false
+                                elderToast(state.context, "已关闭来电语音播报")
+                            } else {
+                                val ok =
+                                    state.context.checkSelfPermission(
+                                        android.Manifest.permission.READ_PHONE_STATE
+                                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                                        state.context.checkSelfPermission(
+                                            android.Manifest.permission.READ_CALL_LOG
+                                        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                if (ok) {
+                                    state.prefs.announceCaller = true
+                                    state.announceCaller = true
+                                    elderToast(state.context, "已开启家人来电播报")
+                                } else {
+                                    state.announcePermissionLauncher.launch(
+                                        arrayOf(
+                                            android.Manifest.permission.READ_PHONE_STATE,
+                                            android.Manifest.permission.READ_CALL_LOG,
+                                        )
+                                    )
+                                }
+                            }
+                        },
+                    )
+                }
+                shown = true
+            }
+            if (search.rowVisible(K.WARN_STRANGER, state.allCall)) {
+                if (shown) SectionDivider()
+                // v0.11.1 / v1.0.0：非家人来电提醒（通讯录联系人报姓名，其余按陌生号码防诈骗提醒）
+                Row(
+                    modifier =
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "陌生来电语音提醒",
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = SettingsInk,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            if (state.warnStranger)
+                                "已开启：家人以外的来电会语音提醒；已授权通讯录时联系人报姓名，通讯录外的号码播报「陌生号码来电话了，请小心，不要随便转账」"
+                            else "未开启：家人以外的来电只响铃，不播报",
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            color = SettingsSubInk,
+                        )
+                    }
+                    Spacer(Modifier.padding(start = 8.dp))
+                    AppButton(
+                        text = if (state.warnStranger) "关闭" else "开启",
+                        onClick = {
+                            if (state.warnStranger) {
+                                state.prefs.warnStranger = false
+                                state.warnStranger = false
+                                elderToast(state.context, "已关闭陌生来电语音提醒")
+                            } else {
+                                val ok =
+                                    state.context.checkSelfPermission(
+                                        android.Manifest.permission.READ_PHONE_STATE
+                                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                                        state.context.checkSelfPermission(
+                                            android.Manifest.permission.READ_CALL_LOG
+                                        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                if (ok) {
+                                    state.prefs.warnStranger = true
+                                    state.warnStranger = true
+                                    elderToast(state.context, "已开启陌生来电提醒")
+                                } else {
+                                    state.strangerPermissionLauncher.launch(
+                                        arrayOf(
+                                            android.Manifest.permission.READ_PHONE_STATE,
+                                            android.Manifest.permission.READ_CALL_LOG,
+                                        )
+                                    )
+                                }
+                            }
+                        },
+                    )
+                }
+                shown = true
+            }
+            if (search.rowVisible(K.RETURN_HOME_CALL, state.allCall)) {
+                if (shown) SectionDivider()
+                // v0.12.0：挂断电话自动回桌面（仅从安心桌面拨出的系统电话）
+                Row(
+                    modifier =
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "挂断电话自动回桌面",
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = SettingsInk,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            if (state.returnHomeAfterCall) {
+                                val wxNote =
+                                    if (state.wxHelperOn) "从桌面拨出的系统电话，以及本桌面发起或来电接通的微信语音/视频挂断后"
+                                    else "从桌面拨出的系统电话挂断后（微信通话回桌面还需开启下方安心桌面通话助手）"
+                                "已开启：${wxNote}自动回到桌面；若挂断前主动切去别的应用，不强行拉回"
+                            } else "未开启：挂断后停在原应用，需要老人自己回到桌面",
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            color = SettingsSubInk,
+                        )
+                    }
+                    Spacer(Modifier.padding(start = 8.dp))
+                    AppButton(
+                        text = if (state.returnHomeAfterCall) "关闭" else "开启",
+                        onClick = {
+                            val next = !state.returnHomeAfterCall
+                            state.prefs.returnHomeAfterCall = next
+                            state.returnHomeAfterCall = next
+                            elderToast(
+                                state.context,
+                                if (next) "已开启：挂断电话后自动回桌面" else "已关闭：挂断电话后不自动回桌面",
+                            )
+                        },
+                    )
+                }
+                shown = true
+            }
+            if (search.rowVisible(K.WX_HELPER, state.allCall)) {
+                if (shown) SectionDivider()
+                val wxVersionText =
+                    remember(state.wxHelperOn) { WeChatCallLauncher.weChatVersion(state.context) }
+                val wxLastSuccessText =
+                    remember(state.wxLastSuccessAt) {
+                        if (state.wxLastSuccessAt > 0L)
+                            SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
+                                .format(Date(state.wxLastSuccessAt))
+                        else "还没有记录"
+                    }
+                ActionRow(
+                    title =
+                        when {
+                            !state.wxHelperOn -> "安心桌面通话助手：未开启"
+                            state.wxHelperConnected -> "安心桌面通话助手：已开启"
+                            else -> "安心桌面通话助手：已开启（连接中）"
+                        },
+                    summary =
+                        when {
+                            !state.wxHelperOn ->
+                                "微信语音/视频、收款码、付款码、扫一扫，以及联系人/家人里选「打视频」拨电话时自动点「视频通话」共用；点这里去系统无障碍开启「安心桌面通话助手」"
+                            !state.wxHelperConnected ->
+                                "系统开关还开着，服务正在自动重连（刚开机或刚更新后稍等片刻即可，无需反复开关）· 最近成功拨出：$wxLastSuccessText"
+                            else -> "微信 $wxVersionText · 最近成功拨出：$wxLastSuccessText · 点这里去系统无障碍设置"
+                        },
+                    onClick = {
+                        state.wxHelperOn =
+                            WeChatCallLauncher.isAccessibilityEnabledInSettings(state.context)
+                        state.wxHelperConnected =
+                            WeChatCallLauncher.isAccessibilityConnected(state.context)
+                        WeChatCallLauncher.openAccessibilitySettings(state.context)
+                    },
+                )
+                // v0.8.0：自检（只读不点、不拨出）：检测服务、微信版本与能否读取微信界面
+                shown = true
+            }
+            if (search.rowVisible(K.WX_PROBE, state.allCall)) {
+                if (shown) SectionDivider()
+                ActionRow(
+                    title = "安心桌面通话助手自检",
+                    summary = "检查无障碍服务、微信版本与能否读取微信界面；只读不点按钮、不拨出，结束后自动返回并显示结果",
+                    onClick = {
+                        val connected =
+                            try {
+                                WeChatCallLauncher.isAccessibilityConnected(state.context)
+                            } catch (_: Throwable) {
+                                false
+                            }
+                        state.wxHelperOn =
+                            try {
+                                WeChatCallLauncher.isAccessibilityEnabledInSettings(state.context)
+                            } catch (_: Throwable) {
+                                connected
+                            }
+                        state.wxHelperConnected = connected
+                        when {
+                            !connected -> state.showWxProbeNotReady = true
+                            !WeChatCallLauncher.isWeChatInstalled(state.context) ->
+                                elderToast(state.context, "还没有安装微信，请先安装微信")
+                            else -> state.showWxProbeConfirm = true
+                        }
+                    },
+                )
+                shown = true
+            }
+            if (
+                state.wxHelperOn &&
+                    (search.rowVisible(K.WX_AUTO_ANSWER, state.allCall) ||
+                        search.rowVisible(K.WX_DISABLE, state.allCall))
+            ) {
+                if (search.rowVisible(K.WX_AUTO_ANSWER, state.allCall)) {
+                    if (shown) SectionDivider()
+                    Row(
+                        modifier =
+                            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "微信来电自动接听",
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = SettingsInk,
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                if (state.wxAutoAnswer) "已开启：子女打微信语音/视频过来会自动接听；只认「管理家人」里的微信备注名/姓名"
+                                else "未开启（默认）：来电仍需老人自己点绿色接听键；开启后只自动接听家人来电",
+                                fontSize = 13.sp,
+                                lineHeight = 19.sp,
+                                color = SettingsSubInk,
+                            )
+                        }
+                        Spacer(Modifier.padding(start = 8.dp))
+                        AppButton(
+                            text = if (state.wxAutoAnswer) "关闭" else "开启",
+                            onClick = {
+                                val next = !state.wxAutoAnswer
+                                state.prefs.wxAutoAnswer = next
+                                WeChatCallAccessibilityService.instance?.setAutoAnswer(next)
+                                state.wxAutoAnswer = next
+                                elderToast(
+                                    state.context,
+                                    if (next) "已开启自动接听（需保持「安心桌面通话助手」开启）" else "已关闭自动接听，来电恢复手动接听",
+                                )
+                            },
+                        )
+                    }
+                    shown = true
+                }
+                if (search.rowVisible(K.WX_DISABLE, state.allCall)) {
+                    if (shown) SectionDivider()
+                    ActionRow(
+                        title = "关闭安心桌面通话助手",
+                        summary = "跳到系统无障碍设置，将「安心桌面通话助手」开关关闭即可",
+                        onClick = { WeChatCallLauncher.openAccessibilitySettings(state.context) },
+                    )
+
+                    shown = true
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(14.dp))
+}
+
+/** v1.1.3：拆出的「远程看护」分组（短信报平安 / 找手机）。 */
+@Composable
+internal fun ElderSettingsRemoteSection(state: ElderSettingsState) {
+    val search = state.search
+    if (!ElderSettingsTabs.showGroup(state.selectedSettingsTab, K.TITLE_REMOTE, search.active))
+        return
+    if (!state.sRemote) return
+    // —— 远程看护（v0.12.0：短信报平安 / 找手机） ——
+    Text("远程看护", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SettingsSubInk)
+    Spacer(Modifier.height(6.dp))
+    AppCard {
+        Column {
+            if (search.rowVisible(K.REMOTE_SMS, state.allRemote)) {
+                ActionRow(
+                    title = if (state.remoteSms) "短信报平安 / 找手机：已开启" else "短信报平安 / 找手机：未开启",
+                    summary =
+                        when {
+                            state.remoteSms && state.smsGranted && state.notificationAccess ->
+                                "家人发「报平安」自动回复电量、吃药确认与当前位置（不附家庭住址）${if (!state.locationGranted) "；定位未授权，暂无法附位置" else ""}；发「找手机」响铃亮屏。只认家人号码"
+                            state.remoteSms ->
+                                "已打开，但还缺${if (!state.smsGranted) "短信权限" else ""}${if (!state.smsGranted && !state.notificationAccess) "和" else ""}${if (!state.notificationAccess) "通知使用权" else ""}，点这里补齐${if (!state.locationGranted) "；定位权限可选，用于报平安附当前位置" else ""}"
+                            else -> "家人发短信「报平安」自动回复电量、吃药情况与当前位置（不附住址）；发「找手机」响铃。需短信权限与通知使用权，默认关闭"
+                        },
+                    onClick = {
+                        state.notificationAccess =
+                            ElderRemoteSms.hasNotificationAccess(state.context)
+                        state.showRemoteSms = true
+                    },
+                )
+            }
+        }
+    }
+    Spacer(Modifier.height(14.dp))
+}
