@@ -1,6 +1,5 @@
 package io.github.yaoiwi.anxinlauncher
 
-import android.os.Handler
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 
@@ -15,7 +14,7 @@ import android.view.accessibility.AccessibilityNodeInfo
  */
 internal class VideoCallWatcher(
     private val service: WeChatCallAccessibilityService,
-    private val handler: Handler,
+    private val tickers: AccessibilityTickerScheduler,
 ) {
     /** 当前是否在等待「视频通话」按钮 */
     var active: Boolean = false
@@ -26,15 +25,23 @@ internal class VideoCallWatcher(
     private var lastDiagAt = 0L
     private var diagCount = 0
 
-    private val app get() = service.applicationContext
+    private val app
+        get() = service.applicationContext
 
-    private val ticker = object : Runnable {
-        override fun run() {
-            if (!active) return
-            try { tick() } catch (_: Throwable) {}
-            if (active) handler.postDelayed(this, VideoCallAutoLogic.WATCH_TICK_MS)
+    private val ticker: Runnable =
+        object : Runnable {
+            override fun run() {
+                if (!active) return
+                try {
+                    tick()
+                } catch (_: Throwable) {}
+                if (active)
+                    tickers.schedule(
+                        AccessibilityTickerScheduler.VIDEO,
+                        VideoCallAutoLogic.WATCH_TICK_MS,
+                    )
+            }
         }
-    }
 
     /** 开始等待：最多等 [VideoCallAutoLogic.WATCH_TIMEOUT_MS] 毫秒，找到「视频通话」按钮点一次即结束 */
     fun start(): Boolean {
@@ -45,11 +52,13 @@ internal class VideoCallWatcher(
         lastDiagAt = 0L
         diagCount = 0
         ElderLog.log(
-            app, "VIDEO",
+            app,
+            "VIDEO",
             "开始等待「视频通话」按钮：最多 ${VideoCallAutoLogic.WATCH_TIMEOUT_MS / 1000} 秒，" +
                 ElderLog.deviceSnapshot(app),
         )
-        handler.postDelayed(ticker, 500L)
+        tickers.register(AccessibilityTickerScheduler.VIDEO, ticker)
+        tickers.schedule(AccessibilityTickerScheduler.VIDEO, 500L)
         return true
     }
 
@@ -57,12 +66,12 @@ internal class VideoCallWatcher(
     fun cancel(log: Boolean = true) {
         if (log && active) ElderLog.log(app, "VIDEO", "取消等待视频通话按钮")
         active = false
-        handler.removeCallbacks(ticker)
+        tickers.cancel(AccessibilityTickerScheduler.VIDEO)
     }
 
     private fun endSilently() {
         active = false
-        handler.removeCallbacks(ticker)
+        tickers.cancel(AccessibilityTickerScheduler.VIDEO)
     }
 
     private fun tick() {
@@ -70,14 +79,20 @@ internal class VideoCallWatcher(
         if (now - startedAt > VideoCallAutoLogic.WATCH_TIMEOUT_MS) {
             if (diagCount < 20) {
                 ElderLog.log(
-                    app, "VIDEO",
+                    app,
+                    "VIDEO",
                     "超时：${VideoCallAutoLogic.WATCH_TIMEOUT_MS / 1000} 秒内没点到「视频通话」，继续普通语音通话",
                 )
             }
             endSilently()
             return
         }
-        val ws = try { service.windows } catch (_: Throwable) { null } ?: return
+        val ws =
+            try {
+                service.windows
+            } catch (_: Throwable) {
+                null
+            } ?: return
         var foundNode: AccessibilityNodeInfo? = null
         var foundLabel: String? = null
         var foundPkg: String? = null
@@ -86,8 +101,18 @@ internal class VideoCallWatcher(
         val collected = ArrayList<AccessibilityNodeInfo>()
         try {
             for (w in ws) {
-                val root = try { w.root } catch (_: Throwable) { null } ?: continue
-                val pkg = try { root.packageName?.toString() } catch (_: Throwable) { null }
+                val root =
+                    try {
+                        w.root
+                    } catch (_: Throwable) {
+                        null
+                    } ?: continue
+                val pkg =
+                    try {
+                        root.packageName?.toString()
+                    } catch (_: Throwable) {
+                        null
+                    }
                 if (!VideoCallAutoLogic.isPhoneUiPackage(pkg)) {
                     service.recycleQuietly(root)
                     continue
@@ -97,13 +122,24 @@ internal class VideoCallWatcher(
                 service.collectNodes(root, nodes, 0)
                 collected.addAll(nodes)
                 for (n in nodes) {
-                    val text = try { n.text?.toString() } catch (_: Throwable) { null }
-                    val desc = try { n.contentDescription?.toString() } catch (_: Throwable) { null }
-                    val label = when {
-                        VideoCallAutoLogic.isVideoCallLabel(text) -> text
-                        VideoCallAutoLogic.isVideoCallLabel(desc) -> desc
-                        else -> null
-                    }
+                    val text =
+                        try {
+                            n.text?.toString()
+                        } catch (_: Throwable) {
+                            null
+                        }
+                    val desc =
+                        try {
+                            n.contentDescription?.toString()
+                        } catch (_: Throwable) {
+                            null
+                        }
+                    val label =
+                        when {
+                            VideoCallAutoLogic.isVideoCallLabel(text) -> text
+                            VideoCallAutoLogic.isVideoCallLabel(desc) -> desc
+                            else -> null
+                        }
                     if (label != null) {
                         if (foundNode == null && isNodeUsable(n)) {
                             foundNode = n
@@ -123,7 +159,8 @@ internal class VideoCallWatcher(
                     val rect = service.boundsOf(foundNode)
                     val ok = service.clickNodeOrParent(foundNode)
                     ElderLog.log(
-                        app, "VIDEO",
+                        app,
+                        "VIDEO",
                         "点「${foundLabel.orEmpty()}」${if (ok) "成功" else "失败"} " +
                             "pkg=${foundPkg.orEmpty()} rect=${rect.toShortString()}",
                     )
@@ -132,16 +169,16 @@ internal class VideoCallWatcher(
                         return
                     }
                 }
-            } else if (phonePkgs.isNotEmpty() && diagCount < 20 &&
-                now - startedAt > 3_000L && now - lastDiagAt >= 3_000L
+            } else if (
+                phonePkgs.isNotEmpty() &&
+                    diagCount < 20 &&
+                    now - startedAt > 3_000L &&
+                    now - lastDiagAt >= 3_000L
             ) {
                 // 每 3 秒记一次现场（最多 20 条）：窗口包名 + 含「视频」的短文本，便于真机排查按钮实际叫什么
                 lastDiagAt = now
                 diagCount++
-                ElderLog.log(
-                    app, "VIDEO",
-                    "等待中：电话窗口=$phonePkgs 视频相关文本=$videoTexts",
-                )
+                ElderLog.log(app, "VIDEO", "等待中：电话窗口=$phonePkgs 视频相关文本=$videoTexts")
             }
         } finally {
             collected.forEach { service.recycleQuietly(it) }
@@ -149,13 +186,19 @@ internal class VideoCallWatcher(
     }
 
     private fun isNodeUsable(n: AccessibilityNodeInfo): Boolean {
-        val visible = try { n.isVisibleToUser } catch (_: Throwable) { true }
+        val visible =
+            try {
+                n.isVisibleToUser
+            } catch (_: Throwable) {
+                true
+            }
         if (!visible) return false
         val r = service.boundsOf(n)
         if (r.width() <= 0 || r.height() <= 0) return false
         // 排除整屏容器：避免把带「视频通话」文字的整块布局当按钮点中心
         val dm = service.resources.displayMetrics
-        if (r.width() >= dm.widthPixels * 0.95f && r.height() >= dm.heightPixels * 0.5f) return false
+        if (r.width() >= dm.widthPixels * 0.95f && r.height() >= dm.heightPixels * 0.5f)
+            return false
         return service.hasClickableSelfOrParent(n)
     }
 }
