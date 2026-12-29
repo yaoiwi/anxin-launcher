@@ -141,7 +141,7 @@ internal fun WxChooserOverlay(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(if (wpTiles) 8.dp else 12.dp),
         ) {
-            WxModeButton(
+            CallModeButton(
                 label = "打视频",
                 selected = mode == WeChatCallMode.VIDEO,
                 fontTier = fontTier,
@@ -149,7 +149,7 @@ internal fun WxChooserOverlay(
                 modifier = Modifier.weight(1f),
                 onClick = { mode = WeChatCallMode.VIDEO },
             )
-            WxModeButton(
+            CallModeButton(
                 label = "打语音",
                 selected = mode == WeChatCallMode.VOICE,
                 fontTier = fontTier,
@@ -243,17 +243,19 @@ internal fun WxChooserOverlay(
     }
 }
 
+/** v1.1.1：微信通话与电话「语音/视频」共用的模式大按钮（selectedBg 用于按场景区分选中色） */
 @Composable
-private fun WxModeButton(
+internal fun CallModeButton(
     label: String,
     selected: Boolean,
     fontTier: Int,
     wpTiles: Boolean,
     modifier: Modifier = Modifier,
+    selectedBg: Color = ElderWpTiles.wx,
     onClick: () -> Unit,
 ) {
     val bg = when {
-        selected && wpTiles -> ElderWpTiles.wx
+        selected && wpTiles -> selectedBg
         selected -> ElderAccentFill
         wpTiles -> elderColors.chromeFill
         else -> ElderCard

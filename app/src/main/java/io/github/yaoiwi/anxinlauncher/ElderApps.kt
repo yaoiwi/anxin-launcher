@@ -144,7 +144,7 @@ fun launchPackageTarget(
         } else {
             ElderLog.log(
                 app, "AnxDualApp",
-                "无障碍服务未连接，MIUI 系统双开选择框无法自动点选（请到设置开启「微信通话助手」无障碍）",
+                "无障碍服务未连接，MIUI 系统双开选择框无法自动点选（请到设置开启「安心桌面通话助手」无障碍）",
             )
         }
     }

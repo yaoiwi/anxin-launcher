@@ -115,8 +115,6 @@ fun ElderSettingsScreen(
     var tileLabels by remember { mutableStateOf(initialSnap.labels) }
     var tileColors by remember { mutableStateOf(initialSnap.colors) }
     var directDial by remember { mutableStateOf(prefs.directDial) }
-    // v1.1.0：高清视频通话（实验）——拨出后在系统通话界面自动点「视频通话」
-    var videoCallAuto by remember { mutableStateOf(prefs.videoCallAuto) }
     // v0.15.1：wxHelperOn 表示「系统无障碍开关是否开着」；wxHelperConnected 表示「服务当前是否已连上」
     var wxHelperOn by remember { mutableStateOf(WeChatCallLauncher.isAccessibilityEnabledInSettings(context)) }
     var wxHelperConnected by remember { mutableStateOf(WeChatCallLauncher.isAccessibilityConnected(context)) }
@@ -124,7 +122,7 @@ fun ElderSettingsScreen(
     val medsStore = remember { ElderMedsStore(context) }
     var medsCount by remember { mutableIntStateOf(medsStore.load().size) }
     var wxAutoAnswer by remember { mutableStateOf(prefs.wxAutoAnswer) }
-    // v0.8.0：微信通话助手状态（最近成功拨出时间）与自检弹窗（声明在 ON_RESUME 观察器之前）
+    // v0.8.0：安心桌面通话助手状态（最近成功拨出时间）与自检弹窗（声明在 ON_RESUME 观察器之前）
     var wxLastSuccessAt by remember { mutableLongStateOf(prefs.wxLastSuccessAtMs) }
     var showWxProbeConfirm by remember { mutableStateOf(false) }
     var showWxProbeNotReady by remember { mutableStateOf(false) }
@@ -586,7 +584,7 @@ fun ElderSettingsScreen(
     val allAux = search.sectionAll(K.TITLE_AUX)
     val sAux = search.sectionVisible(K.TITLE_AUX, K.AUX_ROWS)
     val allCall = search.sectionAll(K.TITLE_CALL)
-    // 微信通话助手未开启时不显示「自动接听 / 关闭助手」两行，搜索也不应把它们算进可见分组
+    // 安心桌面通话助手未开启时不显示「自动接听 / 关闭助手」两行，搜索也不应把它们算进可见分组
     val visibleCallRows = remember(wxHelperOn) {
         if (wxHelperOn) K.CALL_ROWS
         else K.CALL_ROWS.filter { it != K.WX_AUTO_ANSWER && it != K.WX_DISABLE }
@@ -1142,41 +1140,6 @@ fun ElderSettingsScreen(
                         }
                             shown = true
                         }
-                        if (search.rowVisible(K.VIDEO_CALL, allCall)) {
-                            if (shown) SectionDivider()
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text("高清视频通话（实验）", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = SettingsInk)
-                                Spacer(Modifier.height(3.dp))
-                                Text(
-                                    if (videoCallAuto) "已开启：从桌面拨出电话后，自动在系统通话界面点「视频通话」（需开启下方「微信通话助手」无障碍；对方也要支持运营商视频通话）"
-                                    else "未开启（默认）：只打普通语音电话",
-                                    fontSize = 13.sp, lineHeight = 19.sp, color = SettingsSubInk,
-                                )
-                            }
-                            Spacer(Modifier.padding(start = 8.dp))
-                            AppButton(text = if (videoCallAuto) "关闭" else "开启", onClick = {
-                                if (videoCallAuto) {
-                                    prefs.videoCallAuto = false
-                                    videoCallAuto = false
-                                    elderToast(context, "已关闭高清视频通话自动点")
-                                } else {
-                                    prefs.videoCallAuto = true
-                                    videoCallAuto = true
-                                    val connected = try { WeChatCallLauncher.isAccessibilityConnected(context) } catch (_: Throwable) { false }
-                                    elderToast(
-                                        context,
-                                        if (connected) "已开启：拨出电话后会自动点「视频通话」"
-                                        else "已开启；需先到系统无障碍开启「安心桌面 · 微信通话助手」才生效",
-                                    )
-                                }
-                            })
-                        }
-                            shown = true
-                        }
                         if (search.rowVisible(K.SIM, allCall)) {
                             if (shown) SectionDivider()
                         ActionRow(
@@ -1294,7 +1257,7 @@ fun ElderSettingsScreen(
                                 Spacer(Modifier.height(3.dp))
                                 Text(
                                     if (returnHomeAfterCall) {
-                                        val wxNote = if (wxHelperOn) "从桌面拨出的系统电话，以及本桌面发起或来电接通的微信语音/视频挂断后" else "从桌面拨出的系统电话挂断后（微信通话回桌面还需开启下方微信通话助手）"
+                                        val wxNote = if (wxHelperOn) "从桌面拨出的系统电话，以及本桌面发起或来电接通的微信语音/视频挂断后" else "从桌面拨出的系统电话挂断后（微信通话回桌面还需开启下方安心桌面通话助手）"
                                         "已开启：${wxNote}自动回到桌面；若挂断前主动切去别的应用，不强行拉回"
                                     } else "未开启：挂断后停在原应用，需要老人自己回到桌面",
                                     fontSize = 13.sp, lineHeight = 19.sp, color = SettingsSubInk,
@@ -1319,13 +1282,13 @@ fun ElderSettingsScreen(
                         }
                         ActionRow(
                             title = when {
-                                !wxHelperOn -> "微信通话助手：未开启"
-                                wxHelperConnected -> "微信通话助手：已开启"
-                                else -> "微信通话助手：已开启（连接中）"
+                                !wxHelperOn -> "安心桌面通话助手：未开启"
+                                wxHelperConnected -> "安心桌面通话助手：已开启"
+                                else -> "安心桌面通话助手：已开启（连接中）"
                             },
                             summary = when {
                                 !wxHelperOn ->
-                                    "微信语音/视频、收款码、付款码与扫一扫共用；点这里去系统无障碍开启「安心桌面 · 微信通话助手」"
+                                    "微信语音/视频、收款码、付款码、扫一扫，以及联系人/家人里选「打视频」拨电话时自动点「视频通话」共用；点这里去系统无障碍开启「安心桌面通话助手」"
                                 !wxHelperConnected ->
                                     "系统开关还开着，服务正在自动重连（刚开机或刚更新后稍等片刻即可，无需反复开关）· 最近成功拨出：$wxLastSuccessText"
                                 else ->
@@ -1343,7 +1306,7 @@ fun ElderSettingsScreen(
                         if (search.rowVisible(K.WX_PROBE, allCall)) {
                             if (shown) SectionDivider()
                         ActionRow(
-                            title = "微信通话助手自检",
+                            title = "安心桌面通话助手自检",
                             summary = "检查无障碍服务、微信版本与能否读取微信界面；只读不点按钮、不拨出，结束后自动返回并显示结果",
                             onClick = {
                                 val connected = try { WeChatCallLauncher.isAccessibilityConnected(context) } catch (_: Throwable) { false }
@@ -1384,7 +1347,7 @@ fun ElderSettingsScreen(
                                         wxAutoAnswer = next
                                         elderToast(
                                             context,
-                                            if (next) "已开启自动接听（需保持「微信通话助手」开启）"
+                                            if (next) "已开启自动接听（需保持「安心桌面通话助手」开启）"
                                             else "已关闭自动接听，来电恢复手动接听",
                                         )
                                     },
@@ -1395,8 +1358,8 @@ fun ElderSettingsScreen(
                             if (search.rowVisible(K.WX_DISABLE, allCall)) {
                                 if (shown) SectionDivider()
                             ActionRow(
-                                title = "关闭微信通话助手",
-                                summary = "跳到系统无障碍设置，将「安心桌面 · 微信通话助手」开关关闭即可",
+                                title = "关闭安心桌面通话助手",
+                                summary = "跳到系统无障碍设置，将「安心桌面通话助手」开关关闭即可",
                                 onClick = { WeChatCallLauncher.openAccessibilitySettings(context) },
                             )
                 
@@ -2171,8 +2134,6 @@ fun ElderSettingsScreen(
                             ) == android.content.pm.PackageManager.PERMISSION_GRANTED
                             prefs.directDial = restoredDirect
                             directDial = restoredDirect
-                            prefs.videoCallAuto = data.prefs.videoCallAuto
-                            videoCallAuto = data.prefs.videoCallAuto
                             prefs.speakReminders = data.prefs.speakReminders
                             speakReminders = data.prefs.speakReminders
                             prefs.quietHours = data.prefs.quietHours
@@ -2234,7 +2195,7 @@ fun ElderSettingsScreen(
                     WeChatCallAccessibilityService.instance?.startProbe() == true
                 } catch (_: Throwable) { false }
                 if (!started) {
-                    elderToast(context, "微信通话助手未连接，请先到系统无障碍关闭再重新打开")
+                    elderToast(context, "安心桌面通话助手未连接，请先到系统无障碍关闭再重新打开")
                     WeChatCallLauncher.openAccessibilitySettings(context)
                 } else {
                     prefs.wxProbeRequestedAtMs = System.currentTimeMillis()

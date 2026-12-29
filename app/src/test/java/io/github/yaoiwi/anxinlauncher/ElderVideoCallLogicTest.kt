@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** v1.1.0：高清视频通话自动点按的纯逻辑单测 */
+/** v1.1.0/v1.1.1：高清视频通话自动点按的纯逻辑单测 */
 class ElderVideoCallLogicTest {
 
     @Test
@@ -56,6 +56,14 @@ class ElderVideoCallLogicTest {
         assertTrue(VideoCallAutoLogic.WATCH_TIMEOUT_MS in 30_000L..120_000L)
         assertTrue(VideoCallAutoLogic.WATCH_TICK_MS in 300L..1_500L)
         assertTrue(VideoCallAutoLogic.WATCH_TICK_MS < VideoCallAutoLogic.WATCH_TIMEOUT_MS)
+    }
+
+    @Test
+    fun `只有明确选择打视频且无障碍已连接才启动视频等待`() {
+        assertTrue(VideoCallAutoLogic.shouldWatch(videoRequested = true, serviceConnected = true))
+        assertFalse(VideoCallAutoLogic.shouldWatch(videoRequested = false, serviceConnected = true))
+        assertFalse(VideoCallAutoLogic.shouldWatch(videoRequested = true, serviceConnected = false))
+        assertFalse(VideoCallAutoLogic.shouldWatch(videoRequested = false, serviceConnected = false))
     }
 
     @Test

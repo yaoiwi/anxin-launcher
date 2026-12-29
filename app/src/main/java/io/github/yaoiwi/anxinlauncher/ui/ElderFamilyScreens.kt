@@ -30,8 +30,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,13 +59,32 @@ import top.yukonga.miuix.kmp.basic.Text
  * 拨号：
  *  - 默认（[direct] = false，读取 ElderPrefs.directDial 默认值）跳系统拨号盘（ACTION_DIAL），老人按一下绿色拨号键即可拨出；
  *  - 只有子女在设置里开启「一键直拨」并已授予 CALL_PHONE 时才走 ACTION_CALL 直接呼出；
- *  - 直接呼出失败（权限被撤/厂商限制）自动回落系统拨号盘，保证电话一定能打。
+ *  - 直接呼出失败（权限被撤/厂商限制）自动回落系统拨号盘，保证电话一定能打；
+ *  - v1.1.1：[video] = true 表示老人在家人/联系人页明确选了「打视频」，拨出后由无障碍在系统通话界面自动点一次「视频通话」；
+ *    默认 false（打语音）绝不会自动点视频。无障碍未连接时仍照常拨打语音并提示。
  */
-internal fun dialPhone(context: Context, rawPhone: String, direct: Boolean = ElderPrefs(context).directDial): Boolean {
+internal fun dialPhone(
+    context: Context,
+    rawPhone: String,
+    direct: Boolean = ElderPrefs(context).directDial,
+    video: Boolean = false,
+): Boolean {
     val phone = ElderFamily.normalizePhone(rawPhone)
     if (!ElderFamily.isValidPhone(phone)) {
         Toast.makeText(context, "号码不对，请联系子女检查", Toast.LENGTH_SHORT).show()
         return false
+    }
+    val startVideoWatch: () -> Unit = {
+        if (video) {
+            val watching = io.github.yaoiwi.anxinlauncher.VideoCallAuto.onDialStarted(true)
+            if (!watching) {
+                Toast.makeText(
+                    context,
+                    "视频通话需先开启「安心桌面通话助手」无障碍，本次先按语音拨打",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
     }
     // v0.12.0：记录从安心桌面发起拨号，挂断后 15 分钟内自动回桌面
     io.github.yaoiwi.anxinlauncher.ElderCallReturn.markLaunchedFromHome(context)
@@ -74,8 +95,8 @@ internal fun dialPhone(context: Context, rawPhone: String, direct: Boolean = Eld
             // v0.7.3：沿用系统默认电话卡，避免双卡每次弹窗选卡
             io.github.yaoiwi.anxinlauncher.ElderCallSim.applyDefaultSim(context, callIntent)
             context.startActivity(callIntent)
-            // v1.1.0：开启「高清视频通话」时，拨出后由无障碍在系统通话界面自动点「视频通话」
-            io.github.yaoiwi.anxinlauncher.VideoCallAuto.onDialStarted(context)
+            // v1.1.1：只有明确选「打视频」时才启动自动点视频通话
+            startVideoWatch()
             return true
         } catch (_: Throwable) { /* 回落拨号盘 */ }
     }
@@ -86,7 +107,7 @@ internal fun dialPhone(context: Context, rawPhone: String, direct: Boolean = Eld
     return try {
         context.startActivity(intent)
         // 走系统拨号盘时同样启动等待：老人按下绿色拨号键、通话界面出现后自动点「视频通话」
-        io.github.yaoiwi.anxinlauncher.VideoCallAuto.onDialStarted(context)
+        startVideoWatch()
         true
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, "没有找到拨号应用，请手动拨打 $phone", Toast.LENGTH_LONG).show()
@@ -189,10 +210,12 @@ internal fun FamilyOverlay(
     contacts: List<FamilyContact>,
     fontTier: Int,
     wpTiles: Boolean,
-    onDial: (String) -> Unit,
+    onDial: (String, Boolean) -> Unit,
     onOpenSos: () -> Unit,
     onBack: () -> Unit,
 ) {
+    // v1.1.1：和微信通话一样先选语音/视频，再点家人；默认语音，选「打视频」才在拨出后自动点高清视频通话
+    var video by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -202,11 +225,39 @@ internal fun FamilyOverlay(
         Text("家人", fontSize = tierSp(32, fontTier), fontWeight = FontWeight.Bold, color = ElderInk)
         Spacer(Modifier.height(4.dp))
         Text(
-            if (contacts.isEmpty()) "还没有添加家人" else "点一下卡片，即可拨打这位家人",
+            if (contacts.isEmpty()) "还没有添加家人" else "先选打语音还是打视频，再点家人",
             fontSize = tierSp(16, fontTier),
             color = ElderSubInk,
         )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
+        if (contacts.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(if (wpTiles) 8.dp else 12.dp),
+            ) {
+                CallModeButton(
+                    label = "打语音",
+                    selected = !video,
+                    fontTier = fontTier,
+                    wpTiles = wpTiles,
+                    modifier = Modifier.weight(1f),
+                    selectedBg = ElderWpTiles.dial,
+                    onClick = { video = false },
+                )
+                CallModeButton(
+                    label = "打视频",
+                    selected = video,
+                    fontTier = fontTier,
+                    wpTiles = wpTiles,
+                    modifier = Modifier.weight(1f),
+                    selectedBg = ElderWpTiles.dial,
+                    onClick = { video = true },
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+        } else {
+            Spacer(Modifier.height(4.dp))
+        }
 
         if (contacts.isEmpty()) {
             Box(
@@ -244,7 +295,7 @@ internal fun FamilyOverlay(
                 verticalArrangement = Arrangement.spacedBy(if (wpTiles) 8.dp else 12.dp),
             ) {
                 items(contacts, key = { it.id }) { contact ->
-                    FamilyContactCard(contact, fontTier, wpTiles) { onDial(contact.phone) }
+                    FamilyContactCard(contact, fontTier, wpTiles, video) { onDial(contact.phone, video) }
                 }
             }
         }
@@ -270,7 +321,13 @@ internal fun FamilyOverlay(
 }
 
 @Composable
-private fun FamilyContactCard(contact: FamilyContact, fontTier: Int, wpTiles: Boolean, onClick: () -> Unit) {
+private fun FamilyContactCard(
+    contact: FamilyContact,
+    fontTier: Int,
+    wpTiles: Boolean,
+    video: Boolean,
+    onClick: () -> Unit,
+) {
     val avatar = when (fontTier) {
         ElderFontTier.XLARGE -> 72.dp
         ElderFontTier.LARGE -> 68.dp
@@ -292,7 +349,7 @@ private fun FamilyContactCard(contact: FamilyContact, fontTier: Int, wpTiles: Bo
             .height(cardHeight)
             .clip(RoundedCornerShape(if (wpTiles) 0.dp else 24.dp))
             .background(bg)
-            .clickable(onClickLabel = "给${contact.name}拨号", onClick = onClick)
+            .clickable(onClickLabel = if (video) "给${contact.name}打视频" else "给${contact.name}打语音", onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -316,7 +373,12 @@ private fun FamilyContactCard(contact: FamilyContact, fontTier: Int, wpTiles: Bo
             maxLines = 1,
         )
         Spacer(Modifier.height(2.dp))
-        Text("点一下拨号", fontSize = tierSp(14, fontTier), fontWeight = FontWeight.SemiBold, color = hint)
+        Text(
+            if (video) "点一下打视频" else "点一下打语音",
+            fontSize = tierSp(14, fontTier),
+            fontWeight = FontWeight.SemiBold,
+            color = hint,
+        )
     }
 }
 

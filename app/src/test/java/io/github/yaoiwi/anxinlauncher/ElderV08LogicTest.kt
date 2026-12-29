@@ -155,7 +155,7 @@ class ElderV08LogicTest {
         assertEquals("2026-12-25", ElderMissedReminders.todayKey(now, zone))
     }
 
-    // ===== 微信通话助手自检结果 =====
+    // ===== 安心桌面通话助手自检结果 =====
 
     @Test
     fun `v0_8_0_自检结果_识别主界面或搜索入口才算通过`() {

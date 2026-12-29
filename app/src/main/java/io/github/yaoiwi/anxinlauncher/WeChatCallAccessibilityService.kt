@@ -28,7 +28,7 @@ import android.widget.TextView
 import android.widget.Toast
 
 /**
- * 可选的「微信通话助手」无障碍服务：只在老人/子女点击卡片后被显式启动，用于在 WeChat 前台界面完成：
+ * 可选的「安心桌面通话助手」无障碍服务：只在老人/子女点击卡片后被显式启动，用于在 WeChat 前台界面完成：
  *   找到联系人（优先点可见会话，找不到再进「通讯录 / 搜索」输入名字）→ 进入聊天 → 点「+」
  *   → 点「视频通话 / 语音通话」（新版微信语音在「视频通话」弹层里会自动二次点选）。
  *
@@ -745,7 +745,7 @@ open class WeChatCallAccessibilityService : AccessibilityService() {
         return hasClickableSelfOrParent(n)
     }
 
-    // —— v0.8.0：微信通话助手自检（只读不点：读微信界面文字，判断微信是否开放真实节点） ——
+    // —— v0.8.0：安心桌面通话助手自检（只读不点：读微信界面文字，判断微信是否开放真实节点） ——
     @Volatile private var probeActive: Boolean = false
     private var probeStartedAt: Long = 0L
     private var probeBestTexts: Int = 0
@@ -1385,7 +1385,7 @@ open class WeChatCallAccessibilityService : AccessibilityService() {
                             applicationContext, "WX",
                             "微信界面读不到任何文字（nodes=${nodes.size}，可能是节点树被微信限制）",
                         )
-                        finish("微信没有向无障碍服务开放界面：请到系统设置 → 无障碍，把「安心桌面 · 微信通话助手」关闭后重新打开一次", isCallFailure = true)
+                        finish("微信没有向无障碍服务开放界面：请到系统设置 → 无障碍，把「安心桌面通话助手」关闭后重新打开一次", isCallFailure = true)
                         return
                     }
                 } else {

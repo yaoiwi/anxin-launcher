@@ -45,13 +45,13 @@ internal fun WxProbeNotReadyDialog(
             modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface).padding(20.dp),
         ) {
-            Text(if (switchAlreadyOn) "微信通话助手正在连接" else "微信通话助手还没开启", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (switchAlreadyOn) "安心桌面通话助手正在连接" else "安心桌面通话助手还没开启", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             Text(
                 if (switchAlreadyOn) {
                     "系统无障碍开关还开着，服务正在自动重连。刚开机或刚更新安装后通常 1~2 分钟内恢复，请先回桌面稍等再来自检；超过 5 分钟仍未连上，再去把开关关一次再打开。"
                 } else {
-                    "请先到系统设置 → 无障碍，把「安心桌面 · 微信通话助手」打开，再回来点「微信通话助手自检」。"
+                    "请先到系统设置 → 无障碍，把「安心桌面通话助手」打开，再回来点「安心桌面通话助手自检」。"
                 },
                 fontSize = 14.sp, lineHeight = 21.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
@@ -72,7 +72,7 @@ internal fun WxProbeConfirmDialog(onDismiss: () -> Unit, onStart: () -> Unit) {
             modifier = Modifier.fillMaxWidth(0.9f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface).padding(20.dp),
         ) {
-            Text("开始微信通话助手自检？", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text("开始安心桌面通话助手自检？", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             Text(
                 "将打开微信并停留最多约 8 秒：只读取界面文字，检查能否看到微信主页和搜索入口。不会输入文字、不会点任何按钮、不会搜人、不会拨出电话；结束后自动回到这里显示结果。",
@@ -100,7 +100,7 @@ internal fun WxProbeResultDialog(
             modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
                 .background(MiuixTheme.colorScheme.surface).padding(20.dp),
         ) {
-            Text("微信通话助手自检结果", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text("安心桌面通话助手自检结果", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             Text(
                 outcome.describe(WeChatCallLauncher.weChatVersion(context)),

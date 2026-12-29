@@ -244,14 +244,16 @@ private fun CallContactAvatar(name: String, photoUri: String, size: Dp) {
 /**
  * v0.15.10：「打电话」内置页（联系人 / 拨号键盘两个大切换，底部统一返回桌面）。
  * - 选联系人全程留在安心桌面；点「拨打」后按一键直拨设置直接呼出或预填到系统拨号盘，双卡沿用默认卡；
- * - 通讯录实时读取、不落库不进备份；拒绝授权时保留系统选人（免 READ_CONTACTS）与系统拨号盘兜底。
+ * - 通讯录实时读取、不落库不进备份；拒绝授权时保留系统选人（免 READ_CONTACTS）与系统拨号盘兜底；
+ * - v1.1.1：联系人页和微信通话一样先选「打语音 / 打视频」再点联系人；选打视频且无障碍已开启时，
+ *   拨出后在系统通话界面自动点一次「视频通话」；打语音（默认）绝不自动点视频。
  */
 @Composable
 internal fun CallHubOverlay(
     initialTab: ElderCallTab,
     fontTier: Int,
     wpTiles: Boolean,
-    onDial: (String) -> Unit,
+    onDial: (String, Boolean) -> Unit,
     onOpenSystemDialer: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -267,6 +269,7 @@ internal fun CallHubOverlay(
     var loadError by remember { mutableStateOf("") }
     var allPeople by remember { mutableStateOf<List<ElderCallPerson>>(emptyList()) }
     var query by remember { mutableStateOf("") }
+    var video by remember { mutableStateOf(false) }
     var pins by remember { mutableStateOf(pinStore.load()) }
     var detailPerson by remember { mutableStateOf<ElderCallPerson?>(null) }
     var familyTick by remember { mutableIntStateOf(0) }
@@ -293,7 +296,7 @@ internal fun CallHubOverlay(
         if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
         val uri = result.data?.data
         val pair = uri?.let { try { readPickedPhoneNumber(context, it) } catch (_: Throwable) { null } }
-        if (pair != null) onDial(pair.second) else Toast.makeText(context, "没选到电话号码，请重试", Toast.LENGTH_SHORT).show()
+        if (pair != null) onDial(pair.second, video) else Toast.makeText(context, "没选到电话号码，请重试", Toast.LENGTH_SHORT).show()
     }
 
     val launchFallbackPicker: () -> Unit = {
@@ -406,7 +409,7 @@ internal fun CallHubOverlay(
         Spacer(Modifier.height(4.dp))
         Text(
             text = if (tab == ElderCallTab.CONTACTS) {
-                "点绿色「拨打」直接打；点名字可置顶或设为家人"
+                "先选打语音还是打视频，再点联系人拨打；点名字可置顶或设为家人"
             } else {
                 "大号数字按键，按一下读一下，核对后点拨打"
             },
@@ -451,6 +454,30 @@ internal fun CallHubOverlay(
         Spacer(Modifier.height(10.dp))
 
         if (tab == ElderCallTab.CONTACTS) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(if (wpTiles) 8.dp else 12.dp),
+            ) {
+                CallModeButton(
+                    label = "打语音",
+                    selected = !video,
+                    fontTier = fontTier,
+                    wpTiles = wpTiles,
+                    modifier = Modifier.weight(1f),
+                    selectedBg = ElderWpTiles.dial,
+                    onClick = { video = false },
+                )
+                CallModeButton(
+                    label = "打视频",
+                    selected = video,
+                    fontTier = fontTier,
+                    wpTiles = wpTiles,
+                    modifier = Modifier.weight(1f),
+                    selectedBg = ElderWpTiles.dial,
+                    onClick = { video = true },
+                )
+            }
+            Spacer(Modifier.height(10.dp))
             if (hasPermission) {
                 val fieldInk = if (wpTiles) elderColors.chromeInk else ElderInk
                 BasicTextField(
@@ -682,11 +709,13 @@ internal fun CallHubOverlay(
                                         modifier = Modifier.width(98.dp).height(58.dp)
                                             .clip(RoundedCornerShape(if (wpTiles) 0.dp else 16.dp))
                                             .background(ElderWpTiles.go)
-                                            .clickable(onClickLabel = "拨打${person.name}") { onDial(person.phone) },
+                                            .clickable(onClickLabel = if (video) "给${person.name}打视频" else "给${person.name}打语音") {
+                                                onDial(person.phone, video)
+                                            },
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
-                                            "拨打",
+                                            if (video) "打视频" else "打语音",
                                             fontSize = tierSp(21, fontTier),
                                             fontWeight = FontWeight.Bold,
                                             color = Color.White,
@@ -712,7 +741,7 @@ internal fun CallHubOverlay(
             DialPadPanel(
                 fontTier = fontTier,
                 wpTiles = wpTiles,
-                onDial = onDial,
+                onDial = { onDial(it, false) },
                 modifier = Modifier.weight(1f),
             )
         }
@@ -753,15 +782,31 @@ internal fun CallHubOverlay(
                 Text(detail.name, fontSize = tierSp(26, fontTier), fontWeight = FontWeight.Bold, color = dialogInk)
                 Text(detail.phone, fontSize = tierSp(20, fontTier), color = dialogInk)
                 HubActionButton(
-                    text = "拨打这个号码",
+                    text = "打语音",
                     fontTier = fontTier,
                     background = ElderWpTiles.go,
                     contentColor = Color.White,
                     corner = corner,
                 ) {
                     detailPerson = null
-                    onDial(detail.phone)
+                    onDial(detail.phone, false)
                 }
+                HubActionButton(
+                    text = "打视频（高清视频通话）",
+                    fontTier = fontTier,
+                    background = ElderWpTiles.dial,
+                    contentColor = Color.White,
+                    corner = corner,
+                ) {
+                    detailPerson = null
+                    onDial(detail.phone, true)
+                }
+                Text(
+                    "打视频：拨出后由无障碍在系统通话界面点一次「视频通话」（需开启「安心桌面通话助手」；对方也要支持运营商视频通话，点不到就按普通语音通话）",
+                    fontSize = tierSp(14, 0),
+                    lineHeight = tierSp(20, 0),
+                    color = dialogInk.copy(alpha = 0.8f),
+                )
                 HubActionButton(
                     text = if (isPinned) "取消置顶常用" else "置顶到最前面（常用）",
                     fontTier = fontTier,

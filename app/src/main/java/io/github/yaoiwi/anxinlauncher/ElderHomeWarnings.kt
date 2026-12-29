@@ -45,7 +45,7 @@ object ElderHomeWarnings {
         if (issues.isEmpty()) ""
         else "还有 ${issues.size} 项没设置好（${issues.joinToString("、")}），点这里处理 ›"
 
-    /** 桌面卡片里有没有依赖「微信通话助手」无障碍的入口（微信通话 / 专属卡 / 微信扫码收款码） */
+    /** 桌面卡片里有没有依赖「安心桌面通话助手」无障碍的入口（微信通话 / 专属卡 / 微信扫码收款码） */
     fun needsWeChatHelper(tiles: List<String>): Boolean = tiles.any {
         ElderGuard.isWeChatKey(it) || it == ElderGuard.ACTION_WX_SCAN ||
             it == ElderGuard.ACTION_WX_RECEIVE_QR || it == ElderGuard.ACTION_WX_PAY
@@ -72,7 +72,7 @@ object ElderHomeWarnings {
             add(
                 ServiceWarning(
                     TARGET_ACCESSIBILITY,
-                    "微信通话助手暂未连上（系统开关仍开着），点这里查看 ›",
+                    "安心桌面通话助手暂未连上（系统开关仍开着），点这里查看 ›",
                 )
             )
         }

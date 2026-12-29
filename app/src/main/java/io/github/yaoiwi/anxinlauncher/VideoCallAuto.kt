@@ -1,21 +1,17 @@
 package io.github.yaoiwi.anxinlauncher
 
-import android.content.Context
-
 /**
- * v1.1.0：从安心桌面拨出电话后，按子女设置决定是否启动「系统通话界面自动点视频通话」。
+ * v1.1.1：老人在「家人」或「打电话 → 联系人」里明确选了「打视频」时，拨出电话后启动
+ * 「系统通话界面自动点视频通话」。
  *
- * 仅当：
- *  - 子女在设置里开启「高清视频通话（实验）」（默认关闭）；
- *  - 无障碍服务「安心桌面 · 微信通话助手」当前已连接。
- * 两个条件任一不满足就什么都不做，照常走普通语音电话。
+ * 不再有全局自动开关：默认「打语音」绝不会触发；只有无障碍服务「安心桌面通话助手」当前已连接
+ * 才会开始等待，未连接时返回 false，调用方照常拨打语音并给出提示。
  */
 object VideoCallAuto {
-    /** 在 dialPhone 成功拉起拨号后调用；返回 true 表示已开始等待视频通话按钮 */
-    fun onDialStarted(context: Context): Boolean {
-        val prefs = try { ElderPrefs(context) } catch (_: Throwable) { return false }
-        if (!prefs.videoCallAuto) return false
-        val service = WeChatCallAccessibilityService.instance ?: return false
-        return try { service.startVideoCallWatch() } catch (_: Throwable) { false }
+    /** 拨出后调用；返回 true 表示已开始等待视频通话按钮 */
+    fun onDialStarted(videoRequested: Boolean): Boolean {
+        val service = WeChatCallAccessibilityService.instance
+        if (!VideoCallAutoLogic.shouldWatch(videoRequested, service != null)) return false
+        return try { service!!.startVideoCallWatch() } catch (_: Throwable) { false }
     }
 }

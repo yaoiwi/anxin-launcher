@@ -3,7 +3,7 @@ package com.google.android.accessibility.selecttospeak
 import io.github.yaoiwi.anxinlauncher.WeChatCallAccessibilityService
 
 /**
- * v0.7.5：微信通话助手在系统里实际注册的无障碍服务组件。
+ * v0.7.5：安心桌面通话助手在系统里实际注册的无障碍服务组件。
  *
  * 为什么类名是 `SelectToSpeakService` 而不是本 App 自己的名字：
  *  - 微信 Android 8.0.52 起会对「非系统白名单」的第三方无障碍服务隐藏/混淆界面节点，
@@ -13,7 +13,7 @@ import io.github.yaoiwi.anxinlauncher.WeChatCallAccessibilityService
  *    「类全名」的后半段判断是否放行，系统自带的随选朗读组件名
  *    `com.google.android.accessibility.selecttospeak.SelectToSpeakService` 在白名单内；
  *  - Android 判断组件是否重复用的是「包名 + 类名」，所以在本 App 自己的包下定义同名类
- *    不会与系统组件冲突，界面设置里显示的名字仍是「安心桌面 · 微信通话助手」。
+ *    不会与系统组件冲突，界面设置里显示的名字仍是「安心桌面通话助手」。
  *
  * 说明：这里只借用类名以正常读取界面节点，不修改微信、不 hook、不联网，也不读取/上传聊天内容；
  * 服务逻辑与安全边界全部沿用父类 [WeChatCallAccessibilityService]。

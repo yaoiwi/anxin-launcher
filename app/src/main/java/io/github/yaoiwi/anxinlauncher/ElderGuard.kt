@@ -471,8 +471,8 @@ class ElderPrefs(context: Context) {
 
     /**
      * v1.1.0：高清视频通话（实验）。默认 false；
-     * 开启后从安心桌面拨出电话，无障碍服务会在系统通话界面自动点一次「视频通话」
-     * （需「微信通话助手」无障碍服务已开启，且双方都支持运营商视频通话）。
+     * v1.1.1 起设置页不再提供这个全局开关，改由老人在家人/联系人页明确选「打语音 / 打视频」；
+     * 此字段仅保留用于旧备份兼容解析，拨号逻辑不再读取。
      */
     var videoCallAuto: Boolean
         get() = sp.getBoolean("videoCallAuto", false)
@@ -493,7 +493,7 @@ class ElderPrefs(context: Context) {
 
     /**
      * v0.4.1：微信来电自动接听（默认关闭，参考银杏 OldLauncher，只认「管理家人」里的
-     * 微信备注名/姓名）。开启且微信通话助手（无障碍服务）已连接后，子女打微信语音/视频
+     * 微信备注名/姓名）。开启且安心桌面通话助手（无障碍服务）已连接后，子女打微信语音/视频
      * 过来会自动点「接听」；非家人来电一律不代接，也绝不点「挂断」。
      */
     var wxAutoAnswer: Boolean
@@ -779,7 +779,7 @@ class ElderPrefs(context: Context) {
         set(v) { sp.edit { putLong("wxLastSuccessAtMs", v) } }
 
 
-    /** 微信通话助手自检：请求时间 / 结果时间 / 结果 JSON / 已展示时间 */
+    /** 安心桌面通话助手自检：请求时间 / 结果时间 / 结果 JSON / 已展示时间 */
     var wxProbeRequestedAtMs: Long
         get() = sp.getLong("wxProbeRequestedAtMs", 0L)
         set(v) { sp.edit { putLong("wxProbeRequestedAtMs", v) } }

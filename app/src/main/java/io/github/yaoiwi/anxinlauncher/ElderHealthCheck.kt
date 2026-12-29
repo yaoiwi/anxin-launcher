@@ -3,7 +3,7 @@ package io.github.yaoiwi.anxinlauncher
 /**
  * v0.11.1：一键体检的纯逻辑。
  *
- * 把权限、保活、微信通话助手（无障碍）、微信安装、备份、PIN、首次向导合成一张清单，
+ * 把权限、保活、安心桌面通话助手（无障碍）、微信安装、备份、PIN、首次向导合成一张清单，
  * 子女打开设置页点一下，就能看到哪项没配好、该去哪里处理。
  * 只根据传入快照计算，不访问 Android API，便于 JVM 单测。
  */
@@ -91,14 +91,14 @@ object ElderHealthCheck {
             state = if (keepOk) State.OK else State.WARN,
         )
 
-        // 3. 微信通话助手（无障碍）：开关是否开启看系统设置；已开启但暂未连上不算缺项
+        // 3. 安心桌面通话助手（无障碍）：开关是否开启看系统设置；已开启但暂未连上不算缺项
         items += Item(
             key = "accessibility",
-            title = "微信通话助手",
+            title = "安心桌面通话助手",
             detail = when {
-                !input.accessibilityOn -> "未开启：微信语音/视频、收款码、扫一扫需要它；不常用微信可忽略"
+                !input.accessibilityOn -> "未开启：微信语音/视频、家人/联系人里「打视频」、收款码、扫一扫需要它；不常用可忽略"
                 input.accessibilityConnecting -> "系统开关已开启，服务正在连接/重连（刚开机或更新后稍等片刻会自动恢复）"
-                else -> "已开启：微信语音/视频、收款码、扫一扫可用"
+                else -> "已开启：微信语音/视频、家人/联系人里「打视频」、收款码、扫一扫可用"
             },
             state = if (input.accessibilityOn) State.OK else State.WARN,
         )
@@ -162,7 +162,7 @@ object ElderHealthCheck {
 /**
  * v0.15.0：家属配置清单（参考银杏「家属配置清单」收敛版）。
  * - 必要 2 项：常用联系人、可打电话——凑齐这两项老人就具备最核心的桌面用途，可以先进入首页使用；
- * - 建议项：默认桌面、权限、保活、微信通话助手（仅在装了微信时列出）、备份、PIN、首次向导；
+ * - 建议项：默认桌面、权限、保活、安心桌面通话助手（仅在装了微信时列出）、备份、PIN、首次向导；
  * - UI 默认【只列缺项】，已完成项折叠在「查看已完成」里，避免一长串绿勾干扰家属找缺项。
  */
 data class ChecklistItem(
@@ -240,7 +240,7 @@ fun buildFamilyChecklist(input: ElderHealthCheck.Input, contactCount: Int, canOp
         actionLabel = if (defaultHomeOk) "" else "去设为默认桌面",
     )
     for (key in listOf("permissions", "keepalive", "accessibility", "backup", "pin", "wizard")) {
-        // 未安装微信时不向家属强推「微信通话助手」无障碍
+        // 未安装微信时不向家属强推「安心桌面通话助手」无障碍
         if (key == "accessibility" && !input.wechatInstalled) continue
         val b = baseMap[key] ?: continue
         recommended += ChecklistItem(

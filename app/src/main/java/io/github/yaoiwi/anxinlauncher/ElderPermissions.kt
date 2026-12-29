@@ -90,8 +90,8 @@ object ElderPermissions {
     )
     val ACCESSIBILITY = SpecialItem(
         key = "accessibility",
-        title = "无障碍服务（微信通话助手）",
-        reason = "老人点家人卡片自动打微信视频；开启「高清视频通话」后拨电话会点一次系统「视频通话」；默认关闭，只在开启后工作，不读取聊天内容",
+        title = "无障碍服务（安心桌面通话助手）",
+        reason = "老人点家人卡片自动打微信视频；在家人/联系人里选「打视频」拨电话时点一次系统「视频通话」；默认关闭，只在开启后工作，不读取聊天内容",
     )
     val BATTERY = SpecialItem(
         key = "battery",

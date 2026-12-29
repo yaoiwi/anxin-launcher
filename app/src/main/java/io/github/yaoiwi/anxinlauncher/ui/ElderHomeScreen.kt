@@ -139,7 +139,13 @@ import java.util.Date
 import java.util.Locale
 import androidx.compose.foundation.layout.widthIn
 
-
+/** v1.1.1：等待「读取电话状态」授权后要执行的拨号（video = 老人在联系人/家人页明确选了「打视频」） */
+private data class PendingDial(
+    val number: String,
+    val direct: Boolean,
+    val video: Boolean,
+    val closeAfter: Boolean,
+)
 
 @Composable
 fun ElderHomeScreen(
@@ -278,8 +284,7 @@ fun ElderHomeScreen(
     }
     // v0.7.3：双卡拨号沿用系统默认电话卡。首次在双卡机上拨号时说明并申请一次「读取电话状态」；
     // 无论允许与否都继续拨号（拒绝时回落到系统原有选卡流程），之后不再重复打扰。
-    var pendingDial by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
-    var pendingDialClosesOverlay by remember { mutableStateOf(false) }
+    var pendingDial by remember { mutableStateOf<PendingDial?>(null) }
     val simPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -290,23 +295,21 @@ fun ElderHomeScreen(
             if (!granted) {
                 Toast.makeText(context, "未允许读取电话状态，双卡可能仍会询问用哪张卡", Toast.LENGTH_SHORT).show()
             }
-            if (pending.first.isEmpty()) {
+            if (pending.number.isEmpty()) {
                 launchElderTile(context, ElderGuard.ACTION_DIAL)
             } else {
-                val ok = dialPhone(context, pending.first, pending.second)
-                if (ok && pendingDialClosesOverlay) closeOverlay()
+                val ok = dialPhone(context, pending.number, pending.direct, pending.video)
+                if (ok && pending.closeAfter) closeOverlay()
             }
         }
-        pendingDialClosesOverlay = false
     }
-    val startDial: (String, Boolean, Boolean) -> Unit = { number, direct, closeAfter ->
+    val startDial: (String, Boolean, Boolean, Boolean) -> Unit = { number, direct, closeAfter, video ->
         if (ElderCallSim.mayNeedPermission(context) && !prefs.simPermissionPrompted) {
             prefs.simPermissionPrompted = true
-            pendingDial = number to direct
-            pendingDialClosesOverlay = closeAfter
+            pendingDial = PendingDial(number, direct, video, closeAfter)
             simPermissionLauncher.launch(android.Manifest.permission.READ_PHONE_STATE)
         } else {
-            val ok = dialPhone(context, number, direct)
+            val ok = dialPhone(context, number, direct, video)
             if (ok && closeAfter) closeOverlay()
         }
     }
@@ -314,8 +317,7 @@ fun ElderHomeScreen(
     val openSystemDialer: () -> Unit = {
         if (ElderCallSim.mayNeedPermission(context) && !prefs.simPermissionPrompted) {
             prefs.simPermissionPrompted = true
-            pendingDial = "" to prefs.directDial
-            pendingDialClosesOverlay = false
+            pendingDial = PendingDial("", prefs.directDial, video = false, closeAfter = false)
             simPermissionLauncher.launch(android.Manifest.permission.READ_PHONE_STATE)
         } else {
             launchElderTile(context, ElderGuard.ACTION_DIAL)
@@ -372,7 +374,7 @@ fun ElderHomeScreen(
                         contacts = contacts,
                         fontTier = fontTier,
                         wpTiles = wpTiles,
-                        onDial = { startDial(it, prefs.directDial, false) },
+                        onDial = { number, video -> startDial(number, prefs.directDial, false, video) },
                         onOpenSos = openSos,
                         onBack = closeOverlay,
                     )
@@ -381,7 +383,7 @@ fun ElderHomeScreen(
                         fontTier = fontTier,
                         wpTiles = wpTiles,
                         // 紧急求助页强制走拨号盘确认，不受「一键直拨」开关影响，避免误触直接呼出 120/110/119
-                        onDial = { startDial(it, false, false) },
+                        onDial = { startDial(it, false, false, false) },
                         infoCard = remember { ElderInfoCardStore(context).load() },
                         onOpenInfoCard = { openOverlay(HomeOverlay.INFO_CARD) },
                         smsStatus = sosSmsStatus,
@@ -392,7 +394,7 @@ fun ElderHomeScreen(
                         contacts = contacts,
                         fontTier = fontTier,
                         wpTiles = wpTiles,
-                        onDial = { startDial(it, prefs.directDial, false) },
+                        onDial = { startDial(it, prefs.directDial, false, false) },
                         onBack = closeOverlay,
                     )
                     HomeOverlay.WX_CALL -> {
@@ -409,7 +411,7 @@ fun ElderHomeScreen(
                         calls = missedCalls,
                         fontTier = fontTier,
                         wpTiles = wpTiles,
-                        onDial = { startDial(it, prefs.directDial, false) },
+                        onDial = { startDial(it, prefs.directDial, false, false) },
                         onMarkRead = {
                             missedCalls = emptyList()
                             prefs.missedSeenAtMs = System.currentTimeMillis()
@@ -422,8 +424,8 @@ fun ElderHomeScreen(
                         initialTab = callInitialTab,
                         fontTier = fontTier,
                         wpTiles = wpTiles,
-                        onDial = { number ->
-                            startDial(number, prefs.directDial, true)
+                        onDial = { number, video ->
+                            startDial(number, prefs.directDial, true, video)
                         },
                         onOpenSystemDialer = openSystemDialer,
                         onBack = closeOverlay,
@@ -444,7 +446,7 @@ fun ElderHomeScreen(
                             callInitialTab = targetTab
                             openOverlay(HomeOverlay.CALL)
                         },
-                        onDial = { startDial(it, prefs.directDial, false) },
+                        onDial = { startDial(it, prefs.directDial, false, false) },
                         onOpenQrGuide = { key -> qrGuideKey = key },
                         onStartWxPerson = { c, voice ->
                             startWx(c, if (voice) WeChatCallMode.VOICE else WeChatCallMode.VIDEO)
@@ -530,7 +532,7 @@ fun ElderHomeScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 onClick = {
                                     dismissFail()
-                                    startDial(phone, prefs.directDial, false)
+                                    startDial(phone, prefs.directDial, false, false)
                                 },
                             )
                         }
@@ -553,18 +555,18 @@ fun ElderHomeScreen(
                     Text("给「$target」打微信${mode.label}", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "微信没有对外开放直接拨打电话的接口。开启一次「微信通话助手」（系统无障碍服务）后，点卡片就能自动打开微信、找到对方并拨出。",
+                        "微信没有对外开放直接拨打电话的接口。开启一次「安心桌面通话助手」（系统无障碍服务）后，点卡片就能自动打开微信、找到对方并拨出。",
                         fontSize = 14.sp, lineHeight = 22.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        "开启步骤：\n1. 点下面「去开启微信通话助手」\n2. 在列表找到「安心桌面 · 微信通话助手」，打开开关（从旧版升级后要关一下再重新打开）\n3. 返回安心桌面，再点一次这张卡片即可",
+                        "开启步骤：\n1. 点下面「去开启安心桌面通话助手」\n2. 在列表找到「安心桌面通话助手」，打开开关（从旧版升级后要关一下再重新打开）\n3. 返回安心桌面，再点一次这张卡片即可",
                         fontSize = 14.sp, lineHeight = 22.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                     Spacer(Modifier.height(14.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         AppButton(
-                            text = "去开启微信通话助手",
+                            text = "去开启安心桌面通话助手",
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
                                 wxGuide = null
@@ -594,9 +596,9 @@ fun ElderHomeScreen(
             ElderHelperGuideDialog(
                 title = "开启「${appName}快捷助手」",
                 body = if (needTapReceive) {
-                    "微信收款码会先用启动参数直达「收付款」页，再需要自动点一下「二维码收款」。\n\n打开「微信通话助手」（系统无障碍服务）后，点「微信收款码」磁贴就能自己点这一下；只点「二维码收款」这一个正向入口，绝不碰付款码、支付确认或转账按钮。未看到收款码页会提示并停手，不会把付款码页当作收款码。"
+                    "微信收款码会先用启动参数直达「收付款」页，再需要自动点一下「二维码收款」。\n\n打开「安心桌面通话助手」（系统无障碍服务）后，点「微信收款码」磁贴就能自己点这一下；只点「二维码收款」这一个正向入口，绝不碰付款码、支付确认或转账按钮。未看到收款码页会提示并停手，不会把付款码页当作收款码。"
                 } else {
-                    "打开「微信通话助手」（系统无障碍服务）后，点「${ElderGuard.tileLabel(guideKey) { it }}」磁贴就能自动找到对应入口，不用在菜单里翻。\n\n只点「我 / 服务 / 收付款 / 二维码收款 / 扫一扫」这类正向入口，绝不碰支付确认、转账或挂断按钮；30 秒内没找到会自动停手。"
+                    "打开「安心桌面通话助手」（系统无障碍服务）后，点「${ElderGuard.tileLabel(guideKey) { it }}」磁贴就能自动找到对应入口，不用在菜单里翻。\n\n只点「我 / 服务 / 收付款 / 二维码收款 / 扫一扫」这类正向入口，绝不碰支付确认、转账或挂断按钮；30 秒内没找到会自动停手。"
                 },
                 onOpenSettings = {
                     qrGuideKey = null

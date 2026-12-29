@@ -81,7 +81,7 @@ class ElderV1533LogicTest {
 
     @Test
     fun payCode_tileHelperAndWarnings() {
-        // 微信付款码纳入「微信通话助手」依赖提示（到达监看与提示需要无障碍）
+        // 微信付款码纳入「安心桌面通话助手」依赖提示（到达监看与提示需要无障碍）
         assertTrue(ElderHomeWarnings.needsWeChatHelper(listOf(ElderGuard.ACTION_WX_PAY)))
         assertFalse(ElderHomeWarnings.needsWeChatHelper(listOf(ElderGuard.ACTION_ALIPAY_PAY)))
     }
