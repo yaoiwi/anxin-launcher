@@ -71,6 +71,7 @@ object ElderSettingsKeywords {
     const val VOICE_ENGINE = "语音播报引擎 语音 引擎 文字转语音 播报 音色 提醒 来电"
     const val LOG = "运行日志 日志 排查 导出 微信版本 问题反馈 崩溃 异常"
     const val DIRECT_DIAL = "一键直拨 一键直拨电话 直拨 直接拨打 拨号 确认"
+    const val VIDEO_CALL = "高清视频通话 视频通话 运营商 高清通话 视频 自动点 无障碍"
     const val SIM = "默认电话卡 电话卡 双卡 卡1 卡2 sim 卡槽"
     const val ANNOUNCE_CALLER = "家人来电语音播报 家人来电 来电 播报 语音 姓名 来电播报"
     const val WARN_STRANGER = "陌生来电语音提醒 陌生来电 陌生号码 防诈骗 诈骗 小心 提醒"

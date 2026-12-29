@@ -469,6 +469,15 @@ class ElderPrefs(context: Context) {
         get() = sp.getBoolean("directDial", false)
         set(v) { sp.edit { putBoolean("directDial", v) } }
 
+    /**
+     * v1.1.0：高清视频通话（实验）。默认 false；
+     * 开启后从安心桌面拨出电话，无障碍服务会在系统通话界面自动点一次「视频通话」
+     * （需「微信通话助手」无障碍服务已开启，且双方都支持运营商视频通话）。
+     */
+    var videoCallAuto: Boolean
+        get() = sp.getBoolean("videoCallAuto", false)
+        set(v) { sp.edit { putBoolean("videoCallAuto", v) } }
+
     /** v0.7.3：首次拨号时是否已自动问过「读取电话状态」（用于沿用系统默认电话卡） */
     var simPermissionPrompted: Boolean
         get() = sp.getBoolean("simPermissionPrompted", false)

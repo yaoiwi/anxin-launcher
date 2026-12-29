@@ -115,6 +115,8 @@ fun ElderSettingsScreen(
     var tileLabels by remember { mutableStateOf(initialSnap.labels) }
     var tileColors by remember { mutableStateOf(initialSnap.colors) }
     var directDial by remember { mutableStateOf(prefs.directDial) }
+    // v1.1.0：高清视频通话（实验）——拨出后在系统通话界面自动点「视频通话」
+    var videoCallAuto by remember { mutableStateOf(prefs.videoCallAuto) }
     // v0.15.1：wxHelperOn 表示「系统无障碍开关是否开着」；wxHelperConnected 表示「服务当前是否已连上」
     var wxHelperOn by remember { mutableStateOf(WeChatCallLauncher.isAccessibilityEnabledInSettings(context)) }
     var wxHelperConnected by remember { mutableStateOf(WeChatCallLauncher.isAccessibilityConnected(context)) }
@@ -1140,6 +1142,41 @@ fun ElderSettingsScreen(
                         }
                             shown = true
                         }
+                        if (search.rowVisible(K.VIDEO_CALL, allCall)) {
+                            if (shown) SectionDivider()
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("高清视频通话（实验）", fontSize = 19.sp, fontWeight = FontWeight.SemiBold, color = SettingsInk)
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    if (videoCallAuto) "已开启：从桌面拨出电话后，自动在系统通话界面点「视频通话」（需开启下方「微信通话助手」无障碍；对方也要支持运营商视频通话）"
+                                    else "未开启（默认）：只打普通语音电话",
+                                    fontSize = 13.sp, lineHeight = 19.sp, color = SettingsSubInk,
+                                )
+                            }
+                            Spacer(Modifier.padding(start = 8.dp))
+                            AppButton(text = if (videoCallAuto) "关闭" else "开启", onClick = {
+                                if (videoCallAuto) {
+                                    prefs.videoCallAuto = false
+                                    videoCallAuto = false
+                                    elderToast(context, "已关闭高清视频通话自动点")
+                                } else {
+                                    prefs.videoCallAuto = true
+                                    videoCallAuto = true
+                                    val connected = try { WeChatCallLauncher.isAccessibilityConnected(context) } catch (_: Throwable) { false }
+                                    elderToast(
+                                        context,
+                                        if (connected) "已开启：拨出电话后会自动点「视频通话」"
+                                        else "已开启；需先到系统无障碍开启「安心桌面 · 微信通话助手」才生效",
+                                    )
+                                }
+                            })
+                        }
+                            shown = true
+                        }
                         if (search.rowVisible(K.SIM, allCall)) {
                             if (shown) SectionDivider()
                         ActionRow(
@@ -2134,6 +2171,8 @@ fun ElderSettingsScreen(
                             ) == android.content.pm.PackageManager.PERMISSION_GRANTED
                             prefs.directDial = restoredDirect
                             directDial = restoredDirect
+                            prefs.videoCallAuto = data.prefs.videoCallAuto
+                            videoCallAuto = data.prefs.videoCallAuto
                             prefs.speakReminders = data.prefs.speakReminders
                             speakReminders = data.prefs.speakReminders
                             prefs.quietHours = data.prefs.quietHours

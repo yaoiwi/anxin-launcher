@@ -531,6 +531,7 @@ open class WeChatCallAccessibilityService : AccessibilityService() {
         ElderLog.log(applicationContext, "WX", "无障碍服务已断开（onDestroy）")
         if (instance === this) instance = null
         stopInternal()
+        stopVideoCallWatch(log = false)
         // 服务被系统回收时同步停掉来电观察；下次连接 onServiceConnected 会按设置重开
         autoAnswerEnabled = false
         handler.removeCallbacks(watcher)
@@ -549,6 +550,7 @@ open class WeChatCallAccessibilityService : AccessibilityService() {
     override fun onUnbind(intent: android.content.Intent?): Boolean {
         ElderLog.log(applicationContext, "WX", "无障碍服务已解绑（onUnbind）")
         if (instance === this) instance = null
+        stopVideoCallWatch(log = false)
         handler.removeCallbacks(wxReturnWatcher)
         wxReturnTracker.reset()
         dualPick = null
@@ -581,6 +583,7 @@ open class WeChatCallAccessibilityService : AccessibilityService() {
 
     fun startCall(name: String, mode: WeChatCallMode, fallbackName: String? = null, fallbackPhone: String? = null) {
         stopInternal()
+        stopVideoCallWatch(log = false)
         val now = SystemClock.uptimeMillis()
         val primary = name.trim()
         val alt = fallbackName?.trim()?.takeIf { it.isNotEmpty() && it != primary }
@@ -599,11 +602,147 @@ open class WeChatCallAccessibilityService : AccessibilityService() {
     /** v0.5.0：启动微信/支付宝收款码或扫一扫的自动点按（由 ElderQrLauncher 先拉起应用或 URI） */
     fun startQr(key: String) {
         stopInternal()
+        stopVideoCallWatch(log = false)
         val pkg = ElderQrUiLogic.packageOf(key) ?: return
         val now = SystemClock.uptimeMillis()
         qrTask = QrTask(key = key, pkg = pkg, startedAt = now)
         ElderLog.log(applicationContext, "QR", "开始扫码/付款码任务 key=$key 包名=$pkg")
         handler.postDelayed(qrTicker, FIRST_DELAY_MS)
+    }
+
+    // —— v1.1.0：运营商高清视频通话自动点（拨出电话后在系统通话界面点一次「视频通话」） ——
+    // 背景：HyperOS / MIUI 通话界面提供「视频通话」按钮（运营商 ViLTE/VoNR），没有公开 API，
+    // 只能由无障碍在通话界面找到按钮点一次；点不到/超时就继续普通语音通话，绝不打挂断或别的按钮。
+    private var videoWatchActive = false
+    private var videoWatchStartedAt = 0L
+    private var videoWatchLastAttemptAt = 0L
+    private var videoWatchLastDiagAt = 0L
+    private var videoWatchDiagCount = 0
+
+    private val videoWatchTicker = object : Runnable {
+        override fun run() {
+            if (!videoWatchActive) return
+            try { tickVideoCall() } catch (_: Throwable) {}
+            if (videoWatchActive) handler.postDelayed(this, VideoCallAutoLogic.WATCH_TICK_MS)
+        }
+    }
+
+    /** 由 [VideoCallAuto.onDialStarted] 调用：最多等 60 秒寻找「视频通话」按钮并点一次 */
+    fun startVideoCallWatch(): Boolean {
+        if (instance !== this) return false
+        stopVideoCallWatch(log = false)
+        videoWatchActive = true
+        videoWatchStartedAt = SystemClock.uptimeMillis()
+        videoWatchLastAttemptAt = 0L
+        videoWatchLastDiagAt = 0L
+        videoWatchDiagCount = 0
+        ElderLog.log(
+            applicationContext, "VIDEO",
+            "开始等待「视频通话」按钮：最多 ${VideoCallAutoLogic.WATCH_TIMEOUT_MS / 1000} 秒，" +
+                ElderLog.deviceSnapshot(applicationContext),
+        )
+        handler.postDelayed(videoWatchTicker, 500L)
+        return true
+    }
+
+    private fun stopVideoCallWatch(log: Boolean) {
+        if (log && videoWatchActive) ElderLog.log(applicationContext, "VIDEO", "停止等待视频通话按钮")
+        videoWatchActive = false
+        handler.removeCallbacks(videoWatchTicker)
+    }
+
+    private fun tickVideoCall() {
+        val now = SystemClock.uptimeMillis()
+        if (now - videoWatchStartedAt > VideoCallAutoLogic.WATCH_TIMEOUT_MS) {
+            if (videoWatchDiagCount < 20) {
+                ElderLog.log(
+                    applicationContext, "VIDEO",
+                    "超时：${VideoCallAutoLogic.WATCH_TIMEOUT_MS / 1000} 秒内没点到「视频通话」，继续普通语音通话",
+                )
+            }
+            stopVideoCallWatch(log = false)
+            return
+        }
+        val ws = try { windows } catch (_: Throwable) { null } ?: return
+        var foundNode: AccessibilityNodeInfo? = null
+        var foundLabel: String? = null
+        var foundPkg: String? = null
+        val phonePkgs = LinkedHashSet<String>()
+        val videoTexts = LinkedHashSet<String>()
+        val collected = ArrayList<AccessibilityNodeInfo>()
+        try {
+            for (w in ws) {
+                val root = try { w.root } catch (_: Throwable) { null } ?: continue
+                val pkg = try { root.packageName?.toString() } catch (_: Throwable) { null }
+                if (!VideoCallAutoLogic.isPhoneUiPackage(pkg)) {
+                    recycleQuietly(root)
+                    continue
+                }
+                phonePkgs.add(pkg.orEmpty())
+                val nodes = ArrayList<AccessibilityNodeInfo>()
+                collectNodes(root, nodes, 0)
+                collected.addAll(nodes)
+                for (n in nodes) {
+                    val text = try { n.text?.toString() } catch (_: Throwable) { null }
+                    val desc = try { n.contentDescription?.toString() } catch (_: Throwable) { null }
+                    val label = when {
+                        VideoCallAutoLogic.isVideoCallLabel(text) -> text
+                        VideoCallAutoLogic.isVideoCallLabel(desc) -> desc
+                        else -> null
+                    }
+                    if (label != null) {
+                        if (foundNode == null && isVideoCallNodeUsable(n)) {
+                            foundNode = n
+                            foundLabel = label
+                            foundPkg = pkg
+                        }
+                    } else if (videoTexts.size < 8) {
+                        if (VideoCallAutoLogic.looksVideoRelated(text)) videoTexts.add("text=$text")
+                        if (VideoCallAutoLogic.looksVideoRelated(desc)) videoTexts.add("desc=$desc")
+                    }
+                }
+            }
+            if (foundNode != null) {
+                // 同一按钮 1.8 秒内不重复尝试，避免连点两次把视频通话又切回去
+                if (now - videoWatchLastAttemptAt >= 1_800L) {
+                    videoWatchLastAttemptAt = now
+                    val rect = boundsOf(foundNode)
+                    val ok = clickNodeOrParent(foundNode)
+                    ElderLog.log(
+                        applicationContext, "VIDEO",
+                        "点「${foundLabel.orEmpty()}」${if (ok) "成功" else "失败"} " +
+                            "pkg=${foundPkg.orEmpty()} rect=${rect.toShortString()}",
+                    )
+                    if (ok) {
+                        stopVideoCallWatch(log = false)
+                        return
+                    }
+                }
+            } else if (phonePkgs.isNotEmpty() && videoWatchDiagCount < 20 &&
+                now - videoWatchStartedAt > 3_000L && now - videoWatchLastDiagAt >= 3_000L
+            ) {
+                // 每 3 秒记一次现场（最多 20 条）：窗口包名 + 含「视频」的短文本，便于真机排查按钮实际叫什么
+                videoWatchLastDiagAt = now
+                videoWatchDiagCount++
+                ElderLog.log(
+                    applicationContext, "VIDEO",
+                    "等待中：电话窗口=$phonePkgs 视频相关文本=$videoTexts",
+                )
+            }
+        } finally {
+            collected.forEach { recycleQuietly(it) }
+        }
+    }
+
+    private fun isVideoCallNodeUsable(n: AccessibilityNodeInfo): Boolean {
+        val visible = try { n.isVisibleToUser } catch (_: Throwable) { true }
+        if (!visible) return false
+        val r = boundsOf(n)
+        if (r.width() <= 0 || r.height() <= 0) return false
+        // 排除整屏容器：避免把带「视频通话」文字的整块布局当按钮点中心
+        val dm = resources.displayMetrics
+        if (r.width() >= dm.widthPixels * 0.95f && r.height() >= dm.heightPixels * 0.5f) return false
+        return hasClickableSelfOrParent(n)
     }
 
     // —— v0.8.0：微信通话助手自检（只读不点：读微信界面文字，判断微信是否开放真实节点） ——

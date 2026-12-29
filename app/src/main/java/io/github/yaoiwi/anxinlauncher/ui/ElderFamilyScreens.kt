@@ -74,6 +74,8 @@ internal fun dialPhone(context: Context, rawPhone: String, direct: Boolean = Eld
             // v0.7.3：沿用系统默认电话卡，避免双卡每次弹窗选卡
             io.github.yaoiwi.anxinlauncher.ElderCallSim.applyDefaultSim(context, callIntent)
             context.startActivity(callIntent)
+            // v1.1.0：开启「高清视频通话」时，拨出后由无障碍在系统通话界面自动点「视频通话」
+            io.github.yaoiwi.anxinlauncher.VideoCallAuto.onDialStarted(context)
             return true
         } catch (_: Throwable) { /* 回落拨号盘 */ }
     }
@@ -83,6 +85,8 @@ internal fun dialPhone(context: Context, rawPhone: String, direct: Boolean = Eld
     io.github.yaoiwi.anxinlauncher.ElderCallSim.applyDefaultSim(context, intent)
     return try {
         context.startActivity(intent)
+        // 走系统拨号盘时同样启动等待：老人按下绿色拨号键、通话界面出现后自动点「视频通话」
+        io.github.yaoiwi.anxinlauncher.VideoCallAuto.onDialStarted(context)
         true
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, "没有找到拨号应用，请手动拨打 $phone", Toast.LENGTH_LONG).show()
