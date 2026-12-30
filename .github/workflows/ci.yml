@@ -87,12 +87,29 @@ jobs:
         with:
           name: anxin-launcher-release
           path: dist
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          NOTES_FILE="$RUNNER_TEMP/release-notes.md"
+          awk -v ver="$VERSION" '
+            /^## v/ {
+              if (in_section) exit
+              if (index($0, "## v" ver " (") == 1) { in_section=1; next }
+            }
+            in_section { print }
+          ' CHANGELOG.md > "$NOTES_FILE"
+          if [ ! -s "$NOTES_FILE" ]; then
+            echo "::error::CHANGELOG.md 缺少 v$VERSION 条目，请先补简洁更新日志再打 tag"
+            exit 1
+          fi
+          echo "NOTES_FILE=$NOTES_FILE" >> "$GITHUB_ENV"
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" dist/*.apk --clobber
+            gh release edit "$GITHUB_REF_NAME" --notes-file "$NOTES_FILE"
           else
-            gh release create "$GITHUB_REF_NAME" dist/*.apk --title "$GITHUB_REF_NAME" --generate-notes
+            gh release create "$GITHUB_REF_NAME" dist/*.apk --title "$GITHUB_REF_NAME" --notes-file "$NOTES_FILE"
           fi
