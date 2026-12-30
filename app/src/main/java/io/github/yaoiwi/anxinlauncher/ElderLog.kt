@@ -140,9 +140,19 @@ object ElderLog {
 
     fun logFile(context: Context): File = File(File(context.applicationContext.filesDir, DIR_NAME), FILE_NAME)
 
+    /** 导出兜底：遮住日志中可能残留的姓名、搜索词与微信节点原文，仍保留动作、次数与 rect 便于排障 */
+    fun maskSensitiveFields(raw: String): String {
+        if (raw.isEmpty()) return raw
+        val quotedValueRe = Regex("((?:目标|当前|文本)=')[^']*(')")
+        val nameContextRe = Regex("((?:联系人|名字|搜索|找|打开|点不开|目标).{0,2}「)[^」]{1,40}(」)")
+        return raw.lineSequence().joinToString("\n") { line ->
+            nameContextRe.replace(quotedValueRe.replace(line, "$1***$2"), "$1**$2")
+        }
+    }
+
     /**
-     * v1.1.4：导出/复制前默认脱敏。保留厂商/机型/Android 版本/应用与微信版本便于排障，
-     * 隐藏硬件标识、系统构建号、电话卡账户、号码尾号、完整手机号与 scheme query 参数。
+     * v1.1.4 / v1.1.6：导出/复制前默认脱敏。保留厂商/机型/Android 版本/应用与微信版本便于排障，
+     * 隐藏硬件标识、系统构建号、电话卡账户、号码尾号、完整手机号、姓名/节点原文与 scheme query 参数。
      * 纯 JVM 函数，便于单测覆盖。
      */
     fun sanitizeForExport(raw: String, hideDevice: Boolean = true): String {
@@ -154,7 +164,7 @@ object ElderLog {
         val tailRe = Regex("号码尾号\\s*\\d+")
         val mobileRe = Regex("(?<!\\d)1[3-9]\\d{9}(?!\\d)")
         val schemeRe = Regex("([a-zA-Z][a-zA-Z0-9+.-]*://[^\\s)\"']+)\\?[^\\s)\"']+")
-        return raw.lineSequence().joinToString("\n") { line ->
+        return maskSensitiveFields(raw).lineSequence().joinToString("\n") { line ->
             var s = deviceRe.replace(line, ",device=***")
             s = hardwareRe.replace(s, ",hardware=***")
             s = buildRe.replace(s, "构建=***")

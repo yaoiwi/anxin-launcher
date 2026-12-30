@@ -52,6 +52,26 @@ class ElderLogSanitizeTest {
     }
 
     @Test
+    fun masksWeChatContactNamesAndNodeTexts() {
+        val raw =
+            "12-30 [WX] 搜索框写入第1次: 当前='王秀兰' 目标='王秀兰' focused=true 结果=true rect=[0,0][100,50]\n" +
+                "12-30 [WX] 命中联系人「王秀兰」第1次 点击成功 rect=[1,2][3,4] 文本字数=3\n" +
+                "12-30 [WX] 任务结束(用时 900ms): 微信里没找到「王秀兰」，请子女在「管理家人」里填对微信备注名\n" +
+                "12-30 [WX] 命中联系人「李建国」第2次 点击成功 rect=[1,2][3,4] 文本='李建国(妈妈)'"
+        val out = ElderLog.sanitizeForExport(raw)
+        assertFalse(out.contains("王秀兰"))
+        assertFalse(out.contains("李建国"))
+        assertFalse(out.contains("妈妈"))
+        assertTrue(out.contains("当前='***'"))
+        assertTrue(out.contains("rect=[0,0][100,50]"))
+        assertTrue(out.contains("文本字数=3"))
+        assertTrue(out.contains("管理家人"))
+        // 源头未脱敏的旧日志也能在导出时兜住
+        assertEquals(raw, ElderLog.sanitizeForExport(raw, hideDevice = false))
+        assertFalse(ElderLog.maskSensitiveFields(raw).contains("王秀兰"))
+    }
+
+    @Test
     fun optOutReturnsOriginalText() {
         assertEquals(header, ElderLog.sanitizeForExport(header, hideDevice = false))
         assertEquals("", ElderLog.sanitizeForExport(""))

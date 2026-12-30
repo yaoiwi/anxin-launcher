@@ -199,7 +199,9 @@ internal fun WxCallTaskRunner.tickFindContact(
                 ElderLog.log(
                     service.applicationContext,
                     "WX",
-                    "搜索框写入第${t.inputAttempts}次: 当前='$current' 目标='$name' focused=$focused 结果=$ok " +
+                    "搜索框写入第${t.inputAttempts}次: " +
+                        "当前='${if (current.isEmpty()) "" else ElderLog.maskName(current)}' " +
+                        "目标='${ElderLog.maskName(name)}' focused=$focused 结果=$ok " +
                         "rect=${service.boundsOf(searchEditable).toShortString()}",
                 )
                 if (ok) {
@@ -325,11 +327,13 @@ internal fun WxCallTaskRunner.tickFindContact(
             return
         }
         val ok = service.clickNodeOrParent(candidate)
+        // 日志可能导出给子女/开发者排障：只记姓名脱敏与节点文本长度，不写完整备注或聊天界面原文
+        val nodeText = (candidate.text ?: candidate.contentDescription)?.toString().orEmpty()
         ElderLog.log(
             service.applicationContext,
             "WX",
-            "命中联系人「$name」第${t.sameClickCount}次 点击${if (ok) "成功" else "失败"} rect=$sig " +
-                "文本='${(candidate.text ?: candidate.contentDescription)}'",
+            "命中联系人「${ElderLog.maskName(name)}」第${t.sameClickCount}次 " +
+                "点击${if (ok) "成功" else "失败"} rect=$sig 文本字数=${nodeText.length}",
         )
         if (ok) {
             t.lastClickAt = now

@@ -145,10 +145,14 @@ internal class WxCallTaskRunner(
     ) {
         val t = task
         val elapsed = t?.let { SystemClock.uptimeMillis() - it.startedAt }
+        // hint 给老人看需要完整姓名；日志会导出分享，先把任务里的姓名脱敏再落盘
+        val logMessage = listOfNotNull(t?.primaryName, t?.altName).fold(message) { acc, raw ->
+            if (raw.length >= 2) acc.replace(raw, ElderLog.maskName(raw)) else acc
+        }
         ElderLog.log(
             service.applicationContext,
             "WX",
-            "任务结束(用时 ${elapsed ?: -1}ms): $message" + if (isCallFailure) " [自动拨号失败]" else "",
+            "任务结束(用时 ${elapsed ?: -1}ms): $logMessage" + if (isCallFailure) " [自动拨号失败]" else "",
         )
         service.stopInternal()
         hint(message, if (longToast) 6_000L else 3_000L)
