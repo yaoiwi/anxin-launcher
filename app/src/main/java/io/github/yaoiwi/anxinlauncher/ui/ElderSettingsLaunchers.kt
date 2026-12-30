@@ -72,6 +72,7 @@ internal fun rememberElderSettingsState(
                     }
                 state.sosAutoSms = prefs.sosAutoSms
                 state.sosAutoCall = prefs.sosAutoCall
+                state.elderCareChecklistDone = prefs.elderCareChecklistDone
                 state.sosRecipientIds = prefs.sosRecipientIds
                 state.sosRecipientsTick++
                 state.callLogGranted =

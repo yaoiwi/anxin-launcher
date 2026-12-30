@@ -87,6 +87,7 @@ object ElderSettingsKeywords {
     const val PIN = "pin 密码 保护 子女设置 设置密码 修改密码 开启密码 关闭密码"
     const val EXPORT_BACKUP = "导出备份 备份 导出 加密 口令 文件"
     const val IMPORT_BACKUP = "导入恢复 导入 恢复 备份 口令 文件"
+    const val CARE_CHECKLIST = "适老化系统设置清单 长辈关怀 简易模式 触控时长 音量 防误装 关怀模式"
     const val CREDITS = "开源致谢 开源 致谢 关于 许可 协议 版权"
 
     val COMMON_ROWS = listOf(HEALTH, PERMISSIONS, KEEP_ALIVE, TILES)
@@ -96,7 +97,7 @@ object ElderSettingsKeywords {
     val INFO_ROWS = listOf(INFO_CARD)
     val MEDS_ROWS = listOf(MEDS)
     val AUX_ROWS = listOf(
-        PERMISSIONS, KEEP_ALIVE, MISSED, SOS_SMS, REMINDERS,
+        PERMISSIONS, CARE_CHECKLIST, KEEP_ALIVE, MISSED, SOS_SMS, REMINDERS,
         REPEAT_RING, SPEAK_REMINDERS, QUIET_HOURS, VOICE_ENGINE, LOG,
     )
     val CALL_ROWS = listOf(

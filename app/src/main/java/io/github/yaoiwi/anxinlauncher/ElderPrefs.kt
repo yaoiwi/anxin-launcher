@@ -102,6 +102,13 @@ class ElderPrefs(context: Context) {
             sp.edit { putBoolean("sosAutoSms", v) }
         }
 
+    /** v1.1.5：适老化系统设置清单的已完成项 id（逗号分隔），只存本机 */
+    var elderCareChecklistDone: String
+        get() = sp.getString("elderCareChecklistDone", "") ?: ""
+        set(v) {
+            sp.edit { putString("elderCareChecklistDone", v) }
+        }
+
     /** v1.1.5：紧急求助 5 秒倒计时后自动免提拨打首选家人（默认开，倒计时内可取消） */
     var sosAutoCall: Boolean
         get() = sp.getBoolean("sosAutoCall", true)

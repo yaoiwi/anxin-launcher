@@ -133,6 +133,16 @@ internal fun ElderSettingsDialogs(state: ElderSettingsState, onDarkModeChange: (
             onDismiss = { state.showReminders = false },
         )
     }
+    if (state.showCareChecklist) {
+        ElderCareChecklistDialog(
+            doneRaw = state.elderCareChecklistDone,
+            onDoneChange = { raw ->
+                state.prefs.elderCareChecklistDone = raw
+                state.elderCareChecklistDone = raw
+            },
+            onDismiss = { state.showCareChecklist = false },
+        )
+    }
     if (state.showSosRecipients) {
         ElderSosRecipientsDialog(
             contacts =

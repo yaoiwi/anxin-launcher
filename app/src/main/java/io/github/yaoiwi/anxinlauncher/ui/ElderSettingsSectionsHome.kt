@@ -292,6 +292,18 @@ internal fun ElderSettingsAuxSection(state: ElderSettingsState) {
                 )
                 shown = true
             }
+            if (search.rowVisible(K.CARE_CHECKLIST, state.allAux)) {
+                if (shown) SectionDivider()
+                ActionRow(
+                    title = "适老化系统设置清单",
+                    summary =
+                        io.github.yaoiwi.anxinlauncher.ElderCareChecklist.summary(
+                            state.elderCareChecklistDone,
+                        ) + "：触控时长、字体音量、防误装与微信关怀模式，逐项跳转并勾选",
+                    onClick = { state.showCareChecklist = true },
+                )
+                shown = true
+            }
             if (search.rowVisible(K.KEEP_ALIVE, state.allAux)) {
                 if (shown) SectionDivider()
                 ActionRow(
