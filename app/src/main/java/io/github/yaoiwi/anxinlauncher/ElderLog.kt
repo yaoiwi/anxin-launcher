@@ -1,6 +1,5 @@
 package io.github.yaoiwi.anxinlauncher
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -17,11 +16,13 @@ import java.util.concurrent.TimeUnit
  * v0.7.2：本地运行日志（只写到应用私有目录 `files/logs/anxin-log.txt`，不联网、不上传）。
  *
  * 记录内容：
- *  - 日志开头：手机厂商 / 机型 / 品牌 / Android 版本 / ROM 标识 / 屏幕 / 本应用版本 / **微信版本** / 电话卡与默认卡；
+ *  - 日志开头：手机厂商 / 机型 / 品牌 / Android 版本 / 构建号 / 屏幕 / 本应用版本 / **微信版本** / 电话卡与默认卡；
  *  - 无障碍「安心桌面通话助手」在点微信语音 / 视频磁贴后的每一步：根节点、窗口包名、节点数量、
  *    识别到的底部入口与按钮、搜索输入、点击结果、返回、失败原因与异常。
  *
  * 文件超过约 320 KB 时自动只保留末尾约 160 KB，避免长期运行占空间。
+ * v1.1.4：本地日志保留完整信息便于排障；导出/复制时默认脱敏设备标识与号码尾号，
+ * 且不再反射 android.os.SystemProperties（Android 11+ 隐藏 API 受限，构建号已含 ROM 线索）。
  */
 object ElderLog {
     private const val DIR_NAME = "logs"
@@ -102,8 +103,6 @@ object ElderLog {
             .append(",device=").append(Build.DEVICE)
             .append(",hardware=").append(Build.HARDWARE).append(')')
         sb.append(" | Android=").append(Build.VERSION.RELEASE).append("(SDK ").append(Build.VERSION.SDK_INT).append(')')
-        val rom = romTag()
-        if (rom.isNotEmpty()) sb.append(" | ROM=").append(rom)
         sb.append(" | 构建=").append(Build.DISPLAY).append('/').append(Build.VERSION.INCREMENTAL)
         val app = context?.applicationContext
         if (app != null) {
@@ -141,15 +140,40 @@ object ElderLog {
 
     fun logFile(context: Context): File = File(File(context.applicationContext.filesDir, DIR_NAME), FILE_NAME)
 
-    /** 读取最近日志（默认最多 24000 字，够看完整一次拨号过程与版本抬头） */
-    fun readAll(context: Context, maxChars: Int = 24_000): String {
+    /**
+     * v1.1.4：导出/复制前默认脱敏。保留厂商/机型/Android 版本/应用与微信版本便于排障，
+     * 隐藏硬件标识、系统构建号、电话卡账户、号码尾号、完整手机号与 scheme query 参数。
+     * 纯 JVM 函数，便于单测覆盖。
+     */
+    fun sanitizeForExport(raw: String, hideDevice: Boolean = true): String {
+        if (!hideDevice || raw.isEmpty()) return raw
+        val deviceRe = Regex(",device=[^,)]*")
+        val hardwareRe = Regex(",hardware=[^,)]*")
+        val buildRe = Regex("构建=[^|]*")
+        val simRe = Regex("电话卡=.*")
+        val tailRe = Regex("号码尾号\\s*\\d+")
+        val mobileRe = Regex("(?<!\\d)1[3-9]\\d{9}(?!\\d)")
+        val schemeRe = Regex("([a-zA-Z][a-zA-Z0-9+.-]*://[^\\s)\"']+)\\?[^\\s)\"']+")
+        return raw.lineSequence().joinToString("\n") { line ->
+            var s = deviceRe.replace(line, ",device=***")
+            s = hardwareRe.replace(s, ",hardware=***")
+            s = buildRe.replace(s, "构建=***")
+            s = simRe.replace(s, "电话卡=***")
+            s = tailRe.replace(s, "号码尾号 ****")
+            s = mobileRe.replace(s, "1**********")
+            schemeRe.replace(s, "$1?<已隐藏>")
+        }
+    }
+
+    /** 读取最近日志（默认最多 24000 字，够看完整一次拨号过程与版本抬头）；默认脱敏后再输出 */
+    fun readAll(context: Context, maxChars: Int = 24_000, hideDevice: Boolean = true): String {
         flushBlocking()
         return try {
             val f = logFile(context)
             if (!f.exists()) {
                 "暂无日志。\n可点一次家人的「微信语音 / 微信视频」磁贴，或在子女设置里点「发一条测试提醒」，再回来查看；会自动记录手机型号、微信版本、闹钟排程与每一步。"
             } else {
-                val s = f.readText(Charsets.UTF_8)
+                val s = sanitizeForExport(f.readText(Charsets.UTF_8), hideDevice)
                 if (s.isBlank()) {
                     "暂无日志。\n可点一次家人的「微信语音 / 微信视频」磁贴，或在子女设置里点「发一条测试提醒」，再回来查看。"
                 } else if (s.length > maxChars) {
@@ -165,15 +189,19 @@ object ElderLog {
 
     /**
      * v0.9.0：把当前日志写成文本文件，放在应用缓存目录 `cache/exports/`，供「导出/分享日志」发给家属或开发者。
-     * 只写本机临时目录，不联网；失败返回 null。
+     * 只写本机临时目录，不联网；默认脱敏；失败返回 null。
      */
-    fun writeExport(context: Context, nowMs: Long = System.currentTimeMillis()): File? {
+    fun writeExport(
+        context: Context,
+        nowMs: Long = System.currentTimeMillis(),
+        hideDevice: Boolean = true,
+    ): File? {
         return try {
             val app = context.applicationContext
             val dir = File(app.cacheDir, "exports").apply { mkdirs() }
             val name = "anxin-log-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(nowMs))}.txt"
             val f = File(dir, name)
-            f.writeText(readAll(app, 400_000), Charsets.UTF_8)
+            f.writeText(readAll(app, 400_000, hideDevice), Charsets.UTF_8)
             f
         } catch (_: Throwable) { null }
     }
@@ -214,27 +242,5 @@ object ElderLog {
             if (nl >= 0 && nl < tail.size - 1) tail = tail.copyOfRange(nl + 1, tail.size)
             f.writeBytes(tail)
         } catch (_: Throwable) {}
-    }
-
-    /** 通过系统属性补充 MIUI / HyperOS / 鸿蒙 / ColorOS 等 ROM 标识，读不到就跳过 */
-    @SuppressLint("PrivateApi")
-    private fun romTag(): String {
-        val keys = listOf(
-            "ro.mi.os.version.name", "ro.mi.os.version.incremental", "ro.miui.ui.version.name",
-            "ro.build.version.emui", "ro.build.version.magic",
-            "ro.build.version.oplusrom", "ro.build.version.realmeui",
-            "ro.vivo.os.version", "ro.oxygen.version", "ro.build.version.originos",
-            "ro.build.version.oneui", "ro.build.version.harmony",
-        )
-        val found = ArrayList<String>(2)
-        try {
-            val cls = Class.forName("android.os.SystemProperties")
-            val get = cls.getMethod("get", String::class.java, String::class.java)
-            for (k in keys) {
-                val v = (get.invoke(null, k, "") as? String).orEmpty().trim()
-                if (v.isNotEmpty()) found.add("$k=$v")
-            }
-        } catch (_: Throwable) {}
-        return found.joinToString(",")
     }
 }

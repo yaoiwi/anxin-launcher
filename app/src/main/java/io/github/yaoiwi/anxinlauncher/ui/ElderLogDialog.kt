@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -45,7 +46,8 @@ import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 @Composable
 internal fun ElderLogDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
-    var content by remember { mutableStateOf(ElderLog.readAll(context, 24_000)) }
+    var hideDevice by remember { mutableStateOf(true) }
+    var content by remember { mutableStateOf(ElderLog.readAll(context, 24_000, hideDevice)) }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
@@ -59,10 +61,30 @@ internal fun ElderLogDialog(onDismiss: () -> Unit) {
             Text("运行日志", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = SettingsInk)
             Spacer(Modifier.height(4.dp))
             Text(
-                "自动记录手机型号、系统 / ROM 与微信版本，以及点微信语音 / 视频磁贴后的每一步；" +
+                "自动记录手机型号、系统与微信版本，以及点微信语音 / 视频磁贴后的每一步；" +
                     "只保存在本机（files/logs/anxin-log.txt），不上传。",
                 fontSize = 12.sp, lineHeight = 17.sp, color = SettingsSubInk,
             )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (hideDevice) "分享时隐藏设备标识与号码尾号（建议）"
+                    else "分享时包含完整设备与号码信息",
+                    fontSize = 13.sp, lineHeight = 18.sp, color = SettingsSubInk,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                AppButton(
+                    text = if (hideDevice) "已隐藏" else "显示完整",
+                    onClick = {
+                        hideDevice = !hideDevice
+                        content = ElderLog.readAll(context, 24_000, hideDevice)
+                    },
+                )
+            }
             Spacer(Modifier.height(10.dp))
             Box(
                 modifier = Modifier
@@ -81,7 +103,7 @@ internal fun ElderLogDialog(onDismiss: () -> Unit) {
                 text = "导出 / 分享日志文件",
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
-                    val file = ElderLog.writeExport(context)
+                    val file = ElderLog.writeExport(context, hideDevice = hideDevice)
                     if (file == null) {
                         Toast.makeText(context, "导出日志失败，请重试", Toast.LENGTH_SHORT).show()
                     } else {
@@ -109,12 +131,12 @@ internal fun ElderLogDialog(onDismiss: () -> Unit) {
             ) {
                 AppButton(text = "清空", onClick = {
                     ElderLog.clear(context)
-                    content = ElderLog.readAll(context, 24_000)
+                    content = ElderLog.readAll(context, 24_000, hideDevice)
                     Toast.makeText(context, "日志已清空，下次点微信磁贴会重新记录", Toast.LENGTH_SHORT).show()
                 })
                 Spacer(Modifier.width(8.dp))
                 AppButton(text = "复制日志", onClick = {
-                    val full = ElderLog.readAll(context, 160_000)
+                    val full = ElderLog.readAll(context, 160_000, hideDevice)
                     try {
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         cm.setPrimaryClip(ClipData.newPlainText("安心桌面运行日志", full))
