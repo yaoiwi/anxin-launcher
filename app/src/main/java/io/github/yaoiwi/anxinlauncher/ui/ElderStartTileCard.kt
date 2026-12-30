@@ -37,6 +37,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import io.github.yaoiwi.anxinlauncher.ElderAppTileIcons
 import io.github.yaoiwi.anxinlauncher.ElderGuard
 import io.github.yaoiwi.anxinlauncher.ElderWeatherLogic
+import io.github.yaoiwi.anxinlauncher.ElderReadAloud
 import io.github.yaoiwi.anxinlauncher.ElderStartScreenLogic
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.Text
@@ -119,7 +122,8 @@ internal fun StartTileCard(
                 interactionSource = interaction,
                 onClick = onClick,
                 onLongClick = onLongClick,
-            ),
+            )
+            .semantics { contentDescription = ElderReadAloud.tileDescription(label, badgeCount) },
     ) {
         Column(modifier = Modifier.fillMaxSize().padding(horizontal = hPad)) {
             // —— 上半区：图标正面 / 动态信息面（底部名称不在这里面，永不被覆盖） ——
@@ -245,24 +249,8 @@ internal fun StartTileCard(
             Spacer(Modifier.height(labelBottomPad))
         }
 
-        // 右上角数字角标（只在上半区右上角，不挡底部名称）
-        if (badgeCount > 0) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .background(Color(0xFFD83B01))
-                    .padding(horizontal = 7.dp, vertical = 3.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = ElderStartScreenLogic.badgeText(badgeCount),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    maxLines = 1,
-                )
-            }
-        }
+        // 右上角呼吸闪红角标（只在上半区右上角，不挡底部名称）
+        ElderPulseBadge(count = badgeCount, modifier = Modifier.align(Alignment.TopEnd))
     }
 }
 

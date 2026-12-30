@@ -277,7 +277,7 @@ private fun MedThumb(photoFile: String) {
     if (bitmap != null) {
         Image(
             bitmap = bitmap,
-            contentDescription = null,
+            contentDescription = "药物照片",
             modifier = Modifier.size(44.dp).clip(CircleShape),
             contentScale = ContentScale.Crop,
         )

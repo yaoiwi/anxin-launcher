@@ -37,6 +37,8 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yaoiwi.anxinlauncher.ElderBigTileLogic
 import io.github.yaoiwi.anxinlauncher.ElderLunar
+import io.github.yaoiwi.anxinlauncher.ElderReadAloud
 import io.github.yaoiwi.anxinlauncher.ElderStartScreenLogic
 import io.github.yaoiwi.anxinlauncher.ElderWeatherLogic
 import io.github.yaoiwi.anxinlauncher.FamilyContact
@@ -263,7 +266,8 @@ internal fun BigIconTile(
                 interactionSource = interaction,
                 onClick = onClick,
                 onLongClick = onLongClick,
-            ),
+            )
+            .semantics { contentDescription = ElderReadAloud.tileDescription(label, badgeCount) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
@@ -307,27 +311,15 @@ internal fun BigIconTile(
                     size = tileSize * 0.60f,
                 )
             }
-            if (badgeCount > 0) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp)
-                        .height(24.dp)
-                        .widthIn(min = 24.dp)
-                        .clip(CircleShape)
-                        .background(ElderBigIconColors.badgeBg)
-                        .padding(horizontal = 6.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = ElderStartScreenLogic.badgeText(badgeCount),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = ElderBigIconColors.badgeInk,
-                        maxLines = 1,
-                    )
-                }
-            }
+            ElderPulseBadge(
+                count = badgeCount,
+                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).height(24.dp).widthIn(min = 24.dp),
+                background = ElderBigIconColors.badgeBg,
+                contentColor = ElderBigIconColors.badgeInk,
+                shape = CircleShape,
+                padHorizontal = 6.dp,
+                padVertical = 0.dp,
+            )
         }
         Spacer(Modifier.height(ElderBigTileLogic.LABEL_TOP_GAP_DP.dp))
         Text(

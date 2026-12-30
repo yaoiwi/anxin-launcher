@@ -3,6 +3,8 @@ package io.github.yaoiwi.anxinlauncher.ui
 import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yaoiwi.anxinlauncher.ElderGuard
+import io.github.yaoiwi.anxinlauncher.ElderReadAloud
 import io.github.yaoiwi.anxinlauncher.ElderPrefs
 import kotlinx.coroutines.delay
 import androidx.compose.ui.window.Dialog
@@ -162,7 +165,7 @@ fun PinGate(content: @Composable () -> Unit) {
                                     "删除" -> if (input.isNotEmpty()) input = input.dropLast(1)
                                     else -> if (input.length < ElderGuard.PIN_MAX_LEN) input += k
                                 }
-                            },
+                            }                            .semantics { contentDescription = ElderReadAloud.pinKeyDescription(k) },
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(k, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = p.ink)
@@ -179,7 +182,7 @@ fun PinGate(content: @Composable () -> Unit) {
                 .height(64.dp)
                 .clip(RoundedCornerShape(18.dp))
                 .background(if (isLocked) p.muted else p.accentFill)
-                .clickable(enabled = !isLocked) {
+                .clickable(enabled = !isLocked, onClickLabel = "确认密码") {
                     when (val r = prefs.verify(input)) {
                         is ElderPrefs.VerifyResult.Unlocked -> unlocked = true
                         is ElderPrefs.VerifyResult.LockedOut -> {
@@ -335,7 +338,7 @@ internal fun ElderPinVerifyDialog(
                                         "删除" -> if (input.isNotEmpty()) input = input.dropLast(1)
                                         else -> if (input.length < ElderGuard.PIN_MAX_LEN) input += k
                                     }
-                                },
+                                }                                .semantics { contentDescription = ElderReadAloud.pinKeyDescription(k) },
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(k, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = p.ink)

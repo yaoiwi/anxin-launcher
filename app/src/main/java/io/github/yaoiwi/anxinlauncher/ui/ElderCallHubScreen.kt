@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -76,6 +77,8 @@ import io.github.yaoiwi.anxinlauncher.ElderFamilyStore
 import io.github.yaoiwi.anxinlauncher.ElderPermissions
 import io.github.yaoiwi.anxinlauncher.ElderPhotoDecode
 import io.github.yaoiwi.anxinlauncher.ElderPrefs
+import io.github.yaoiwi.anxinlauncher.ElderReadAloud
+import io.github.yaoiwi.anxinlauncher.ElderSpeech
 import io.github.yaoiwi.anxinlauncher.FamilyAvatars
 import io.github.yaoiwi.anxinlauncher.FamilyContact
 import io.github.yaoiwi.anxinlauncher.readPickedPhoneNumber
@@ -205,7 +208,7 @@ private fun CallContactAvatar(name: String, photoUri: String, size: Dp) {
         if (bmp != null) {
             androidx.compose.foundation.Image(
                 bitmap = bmp,
-                contentDescription = null,
+                contentDescription = ElderReadAloud.avatarDescription(name),
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
             )
@@ -656,7 +659,17 @@ internal fun CallHubOverlay(
                                     modifier = Modifier.fillMaxWidth()
                                         .clip(RoundedCornerShape(corner))
                                         .background(cardBg)
-                                        .clickable(onClickLabel = "${person.name}，更多操作") { detailPerson = person }
+                                        .combinedClickable(
+                                            onClickLabel = "${person.name}，更多操作",
+                                            onLongClickLabel = "朗读联系人姓名",
+                                            onClick = { detailPerson = person },
+                                            onLongClick = {
+                                                ElderSpeech.speak(
+                                                    context,
+                                                    ElderReadAloud.spokenPerson(person.name, person.phone),
+                                                )
+                                            },
+                                        )
                                         .padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {

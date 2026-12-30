@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import io.github.yaoiwi.anxinlauncher.ElderDialSpeech
 import io.github.yaoiwi.anxinlauncher.ElderFamily
 import io.github.yaoiwi.anxinlauncher.ElderFamilyStore
+import io.github.yaoiwi.anxinlauncher.ElderReadAloud
 import io.github.yaoiwi.anxinlauncher.ElderSpeech
 import io.github.yaoiwi.anxinlauncher.MissedCall
 import top.yukonga.miuix.kmp.basic.Text
@@ -82,7 +84,14 @@ internal fun MissedCallsOverlay(
                         modifier = Modifier.fillMaxWidth().padding(vertical = if (wpTiles) 4.dp else 5.dp)
                             .clip(RoundedCornerShape(if (wpTiles) 0.dp else 20.dp))
                             .background(if (wpTiles) ElderWpTiles.danger else ElderCard)
-                            .clickable { onDial(c.number) }
+                            .combinedClickable(
+                                onClickLabel = "回拨$name",
+                                onLongClickLabel = "朗读未接来电",
+                                onClick = { onDial(c.number) },
+                                onLongClick = {
+                                    ElderSpeech.speak(context, ElderReadAloud.spokenPerson(name, c.number))
+                                },
+                            )
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
