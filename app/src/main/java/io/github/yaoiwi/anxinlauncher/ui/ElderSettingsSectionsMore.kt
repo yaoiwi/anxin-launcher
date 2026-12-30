@@ -375,7 +375,7 @@ internal fun ElderSettingsPinSection(state: ElderSettingsState) {
                         Spacer(Modifier.height(3.dp))
                         Text(
                             if (state.pinEnabled) "进入本设置页需先输入密码；5 分钟内免重复输"
-                            else "设置 4~8 位数字密码，开启后进入本设置页需先验证",
+                            else "设置 6~8 位数字密码，开启后进入本设置页需先验证",
                             fontSize = 13.sp,
                             lineHeight = 19.sp,
                             color = SettingsSubInk,
@@ -413,7 +413,7 @@ internal fun ElderSettingsPinSection(state: ElderSettingsState) {
                 ActionRow(
                     title = "设置 / 修改 PIN 密码",
                     summary =
-                        (if (state.prefs.hasPin) "已设置（4~8 位数字）" else "未设置密码（4~8 位数字）") +
+                        (if (state.prefs.hasPin) "已设置（6~8 位数字，旧 4~5 位仍可用）" else "未设置密码（6~8 位数字）") +
                             " · 密码提示：" +
                             (if (state.pinHintSaved.isNotBlank()) state.pinHintSaved
                             else "未设置（可顺手填一条帮自己回忆）"),

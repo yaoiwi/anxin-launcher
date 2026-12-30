@@ -366,7 +366,7 @@ internal fun ElderPinVerifyDialog(
                 Spacer(Modifier.width(8.dp))
                 AppButton(
                     text = "确认",
-                    enabled = !isLocked && input.length >= ElderGuard.PIN_MIN_LEN,
+                    enabled = !isLocked && input.length >= ElderGuard.PIN_INPUT_MIN_LEN,
                     onClick = {
                         when (val r = prefs.verify(input)) {
                             is ElderPrefs.VerifyResult.Unlocked -> onVerified()

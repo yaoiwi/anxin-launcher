@@ -153,7 +153,7 @@ fun ElderSettingsScreen(
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "设置一个 4~8 位数字密码，进入设置页时需先验证。",
+                                "设置一个 6~8 位数字密码，进入设置页时需先验证（旧 4~5 位密码仍可使用）。",
                                 fontSize = 13.sp,
                                 lineHeight = 19.sp,
                                 color = SettingsSubInk,

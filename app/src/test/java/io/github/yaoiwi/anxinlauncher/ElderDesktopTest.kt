@@ -11,13 +11,15 @@ import org.junit.Test
 class ElderDesktopTest {
 
     @Test
-    fun `PIN格式校验_4到8位纯数字`() {
-        assertTrue(ElderGuard.isValidPin("1234"))
+    fun `PIN格式校验_6到8位纯数字`() {
+        assertTrue(ElderGuard.isValidPin("123456"))
         assertTrue(ElderGuard.isValidPin("12345678"))
+        assertFalse(ElderGuard.isValidPin("1234"))
+        assertFalse(ElderGuard.isValidPin("12345"))
         assertFalse(ElderGuard.isValidPin("123"))
         assertFalse(ElderGuard.isValidPin("123456789"))
         assertFalse(ElderGuard.isValidPin("abcd"))
-        assertFalse(ElderGuard.isValidPin("12a4"))
+        assertFalse(ElderGuard.isValidPin("12a456"))
         assertFalse(ElderGuard.isValidPin(""))
     }
 

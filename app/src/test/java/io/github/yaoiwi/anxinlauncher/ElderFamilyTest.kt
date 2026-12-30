@@ -79,7 +79,7 @@ class ElderFamilyTest {
         assertFalse(ElderGuard.verifyPinPbkdf2("1235", "00ff", h, iterations = 1_000))
         assertFalse(ElderGuard.verifyPinPbkdf2("1234", "00fe", h, iterations = 1_000))
         assertFalse(ElderGuard.verifyPinPbkdf2("1234", "00ff", "", iterations = 1_000))
-        // 默认 10 万轮：同 PIN 同盐结果稳定，换盐不同
+        // 默认 31 万轮：同 PIN 同盐结果稳定，换盐不同
         val slow = ElderGuard.hashPinPbkdf2("6688", "a1b2")
         assertEquals(slow, ElderGuard.hashPinPbkdf2("6688", "a1b2"))
         assertTrue(slow != ElderGuard.hashPin("6688", "a1b2"))

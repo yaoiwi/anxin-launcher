@@ -371,6 +371,7 @@ class ElderPrefs(context: Context) {
             putString("pinSalt", salt)
             putString("pinHash", ElderGuard.hashPinPbkdf2(pin, salt))
             putString("pinAlgo", ElderGuard.PIN_ALGO_PBKDF2)
+            putInt("pinIterations", ElderGuard.PIN_PBKDF2_ITERATIONS)
             putInt("failCount", 0)
             putLong("lockUntilMs", 0L)
         }
@@ -381,6 +382,7 @@ class ElderPrefs(context: Context) {
             remove("pinSalt")
             remove("pinHash")
             remove("pinAlgo")
+            remove("pinIterations")
             putInt("failCount", 0)
             putLong("lockUntilMs", 0L)
         }
@@ -408,9 +410,16 @@ class ElderPrefs(context: Context) {
         val salt = sp.getString("pinSalt", "").orEmpty()
         val hash = sp.getString("pinHash", "").orEmpty()
         val algo = sp.getString("pinAlgo", ElderGuard.PIN_ALGO_LEGACY).orEmpty()
+        val storedIterations = sp.getInt("pinIterations", -1)
         val ok =
             if (algo == ElderGuard.PIN_ALGO_PBKDF2) {
-                ElderGuard.verifyPinPbkdf2(pin, salt, hash)
+                // 未记录 iterations 的旧 PBKDF2 哈希按 100k 轮校验，验证通过后升级到 310k
+                ElderGuard.verifyPinPbkdf2(
+                    pin,
+                    salt,
+                    hash,
+                    ElderGuard.safePinIterations(storedIterations),
+                )
             } else {
                 ElderGuard.verifyPin(pin, salt, hash)
             }
@@ -418,12 +427,16 @@ class ElderPrefs(context: Context) {
             sp.edit {
                 putInt("failCount", 0)
                 putLong("lockUntilMs", 0L)
-                // 老版本的单次 SHA-256 哈希在验证通过时静默升级为 PBKDF2，用户无感
-                if (algo != ElderGuard.PIN_ALGO_PBKDF2) {
+                // 老版本单次 SHA-256 或旧轮数 PBKDF2 在验证通过时静默升级，用户无感
+                if (
+                    algo != ElderGuard.PIN_ALGO_PBKDF2 ||
+                        storedIterations != ElderGuard.PIN_PBKDF2_ITERATIONS
+                ) {
                     val newSalt = ElderGuard.randomSaltHex()
                     putString("pinSalt", newSalt)
                     putString("pinHash", ElderGuard.hashPinPbkdf2(pin, newSalt))
                     putString("pinAlgo", ElderGuard.PIN_ALGO_PBKDF2)
+                    putInt("pinIterations", ElderGuard.PIN_PBKDF2_ITERATIONS)
                 }
             }
             sessionUnlockedUntilMs = nowMs + ElderGuard.SESSION_UNLOCK_MS

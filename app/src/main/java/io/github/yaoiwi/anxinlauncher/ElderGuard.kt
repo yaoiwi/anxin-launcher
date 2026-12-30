@@ -284,7 +284,10 @@ object ElderGuard {
 
     // —— PIN 纯函数（JVM 单测可直接跑）——
 
-    const val PIN_MIN_LEN = 4
+    /** v1.1.4：新设 PIN 最短 6 位；旧 4~5 位 PIN 仍可正常输入与校验 */
+    const val PIN_MIN_LEN = 6
+    /** 输入校验下限保持 4 位，兼容老用户已设的 4~5 位 PIN */
+    const val PIN_INPUT_MIN_LEN = 4
     const val PIN_MAX_LEN = 8
     const val PIN_HINT_MAX = 20
     const val PIN_MAX_FAILURES = 5
@@ -292,13 +295,21 @@ object ElderGuard {
     /** 验证通过后 5 分钟内重进子女设置免重复输 PIN（子女连续调几项设置不用反复输） */
     const val SESSION_UNLOCK_MS = 5 * 60_000L
 
-    /** v0.2.0 起新 PIN 用 PBKDF2-HMAC-SHA256 存；老哈希（单次加盐 SHA-256）仍可校验，验证通过后自动升级 */
+    /** v0.2.0 起新 PIN 用 PBKDF2-HMAC-SHA256 存；老哈希仍可校验，验证通过后自动升级 */
     const val PIN_ALGO_PBKDF2 = "pbkdf2-sha256"
     const val PIN_ALGO_LEGACY = "sha256"
-    const val PIN_PBKDF2_ITERATIONS = 100_000
+    /** v1.1.3 及以前未记录 iterations 的 PBKDF2 PIN 使用此轮数 */
+    const val PIN_LEGACY_PBKDF2_ITERATIONS = 100_000
+    /** v1.1.4：与备份口令对齐，提升至 310,000 轮 */
+    const val PIN_PBKDF2_ITERATIONS = 310_000
+    private const val MIN_PIN_ITERATIONS = 10_000
+    private const val MAX_PIN_ITERATIONS = 600_000
 
     fun isValidPin(pin: String): Boolean =
         pin.length in PIN_MIN_LEN..PIN_MAX_LEN && pin.all { it in '0'..'9' }
+
+    fun safePinIterations(stored: Int): Int =
+        if (stored in MIN_PIN_ITERATIONS..MAX_PIN_ITERATIONS) stored else PIN_LEGACY_PBKDF2_ITERATIONS
 
     fun hashPin(pin: String, saltHex: String): String {
         val md = MessageDigest.getInstance("SHA-256")
@@ -306,13 +317,17 @@ object ElderGuard {
         return digest.joinToString("") { b -> "%02x".format(b.toInt() and 0xFF) }
     }
 
-    fun verifyPin(pin: String, saltHex: String, expectedHash: String): Boolean =
-        expectedHash.isNotEmpty() && hashPin(pin, saltHex) == expectedHash
+    fun verifyPin(pin: String, saltHex: String, expectedHash: String): Boolean {
+        if (expectedHash.isEmpty()) return false
+        return MessageDigest.isEqual(
+            hashPin(pin, saltHex).toByteArray(Charsets.UTF_8),
+            expectedHash.toByteArray(Charsets.UTF_8),
+        )
+    }
 
     /**
      * PBKDF2-HMAC-SHA256（纯 JVM 可测，Android API 26+ 自带）。
-     * 4~8 位纯数字 PIN 熵很低，单次 SHA-256 在本地被拖库后几乎瞬间可爆破；
-     * 加盐慢哈希把每次尝试成本抬高约 5 个数量级（100,000 轮）。
+     * 6~8 位纯数字 PIN 熵仍有限，加盐慢哈希抬高离线爆破成本；轮数随信封/偏好记录，旧 PIN 可无损升级。
      */
     fun hashPinPbkdf2(pin: String, saltHex: String, iterations: Int = PIN_PBKDF2_ITERATIONS): String {
         val spec = PBEKeySpec(pin.toCharArray(), saltHex.toByteArray(Charsets.UTF_8), iterations, 256)

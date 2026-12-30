@@ -42,7 +42,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.layout.widthIn
 import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 
-/** 设置 / 修改 PIN（输入两次确认，纯数字 4~8 位） */
+/** 设置 / 修改 PIN（输入两次确认，纯数字 6~8 位） */
 @Composable
 fun ElderPinEditDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -60,11 +60,11 @@ fun ElderPinEditDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
             Text("设置子女密码（PIN）", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             Text(
-                "4~8 位数字。设置后进入「安心桌面」子女设置需输此密码；长辈桌面本身不受影响，老人正常使用不需要输入。需要切回系统桌面时，可在「子女设置 → 桌面 → 返回系统桌面」操作。",
+                "6~8 位数字。设置后进入「安心桌面」子女设置需输此密码；长辈桌面本身不受影响，老人正常使用不需要输入。需要切回系统桌面时，可在「子女设置 → 桌面 → 返回系统桌面」操作。",
                 fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
             Spacer(Modifier.height(12.dp))
-            TextField(value = p1, onValueChange = { p1 = it.filter { c -> c.isDigit() }.take(8) }, label = "输入 4~8 位数字密码", modifier = Modifier.fillMaxWidth())
+            TextField(value = p1, onValueChange = { p1 = it.filter { c -> c.isDigit() }.take(ElderGuard.PIN_MAX_LEN) }, label = "输入 6~8 位数字密码", modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(8.dp))
             TextField(value = p2, onValueChange = { p2 = it.filter { c -> c.isDigit() }.take(8) }, label = "再输入一次确认", modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(8.dp))
@@ -89,7 +89,7 @@ fun ElderPinEditDialog(onSaved: () -> Unit, onDismiss: () -> Unit) {
                 Spacer(Modifier.width(8.dp))
                 AppButton(text = "保存并开启", onClick = {
                     when {
-                        !ElderGuard.isValidPin(p1) -> err = "密码需为 4~8 位纯数字"
+                        !ElderGuard.isValidPin(p1) -> err = "密码需为 6~8 位纯数字"
                         p1 != p2 -> err = "两次输入不一致，请重新确认"
                         else -> {
                             val prefs = ElderPrefs(context)
