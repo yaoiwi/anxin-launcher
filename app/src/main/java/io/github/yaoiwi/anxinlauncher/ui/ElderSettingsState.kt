@@ -142,6 +142,7 @@ internal class ElderSettingsState(val context: Context, requestedPanel: String?)
     // v0.5.0：未接来电 / SOS 自动短信 / 通用提醒 / 首次向导
     var remindersCount by mutableIntStateOf(remindersStore.load().size)
     var sosAutoSms by mutableStateOf(prefs.sosAutoSms)
+    var sosAutoCall by mutableStateOf(prefs.sosAutoCall)
     var sosRecipientIds by mutableStateOf(prefs.sosRecipientIds)
     var showSosRecipients by mutableStateOf(false)
     var sosRecipientsTick by mutableIntStateOf(0)

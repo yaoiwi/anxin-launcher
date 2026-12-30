@@ -71,6 +71,7 @@ internal fun rememberElderSettingsState(
                         state.remindersCount
                     }
                 state.sosAutoSms = prefs.sosAutoSms
+                state.sosAutoCall = prefs.sosAutoCall
                 state.sosRecipientIds = prefs.sosRecipientIds
                 state.sosRecipientsTick++
                 state.callLogGranted =

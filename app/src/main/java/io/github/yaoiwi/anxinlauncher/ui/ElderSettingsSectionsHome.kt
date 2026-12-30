@@ -369,6 +369,41 @@ internal fun ElderSettingsAuxSection(state: ElderSettingsState) {
                         },
                     )
                 }
+                Row(
+                    modifier =
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "紧急求助自动免提拨号",
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = SettingsInk,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            if (state.sosAutoCall)
+                                "已开启：进紧急求助页 5 秒内可取消，之后自动免提拨打首位家人"
+                            else "未开启：仅显示家人拨号列表，由长辈手动拨打",
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            color = SettingsSubInk,
+                        )
+                    }
+                    Spacer(Modifier.padding(start = 8.dp))
+                    AppButton(
+                        text = if (state.sosAutoCall) "关闭" else "开启",
+                        onClick = {
+                            state.prefs.sosAutoCall = !state.sosAutoCall
+                            state.sosAutoCall = !state.sosAutoCall
+                            elderToast(
+                                state.context,
+                                if (state.sosAutoCall) "已开启自动免提拨号" else "已关闭自动免提拨号",
+                            )
+                        },
+                    )
+                }
                 ActionRow(
                     title =
                         if (state.sosAutoSms && !state.smsGranted) "紧急短信接收人（注意：短信权限缺失）"

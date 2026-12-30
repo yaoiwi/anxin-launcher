@@ -113,6 +113,7 @@ import io.github.yaoiwi.anxinlauncher.ElderReminders
 import io.github.yaoiwi.anxinlauncher.ElderRemindersStore
 import io.github.yaoiwi.anxinlauncher.ElderRemoteSms
 import io.github.yaoiwi.anxinlauncher.ElderSettingsActivity
+import io.github.yaoiwi.anxinlauncher.ElderSosDial
 import io.github.yaoiwi.anxinlauncher.ElderSosSms
 import io.github.yaoiwi.anxinlauncher.ElderSpeech
 import io.github.yaoiwi.anxinlauncher.ElderStartScreenLogic
@@ -340,6 +341,11 @@ fun ElderHomeScreen(
         }
         openOverlay(HomeOverlay.SOS)
     }
+    val autoCallRecipient: io.github.yaoiwi.anxinlauncher.FamilyContact? =
+        if (prefs.sosAutoCall) {
+            ElderSosSms.recipientContacts(contacts, prefs.sosRecipientIds)
+                .firstOrNull { it.phone.filter { c -> c.isDigit() }.length >= 3 }
+        } else null
 
     // v0.7.1：优先用微信备注名搜；没填或与姓名不一致时，搜不到会自动改用家人姓名再搜一次
     val startWx: (FamilyContact, WeChatCallMode) -> Unit = { c, mode ->
@@ -387,6 +393,10 @@ fun ElderHomeScreen(
                         infoCard = remember { ElderInfoCardStore(context).load() },
                         onOpenInfoCard = { openOverlay(HomeOverlay.INFO_CARD) },
                         smsStatus = sosSmsStatus,
+                        autoCallRecipient = autoCallRecipient,
+                        onAutoDial = { number ->
+                            ElderSosDial.callSpeaker(context, number)
+                        },
                         onBack = closeOverlay,
                     )
                     HomeOverlay.INFO_CARD -> InfoCardOverlay(

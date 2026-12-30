@@ -9,6 +9,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +29,10 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -48,6 +52,9 @@ import androidx.compose.ui.unit.dp
 import io.github.yaoiwi.anxinlauncher.ElderFamily
 import io.github.yaoiwi.anxinlauncher.ElderPhotoDecode
 import io.github.yaoiwi.anxinlauncher.ElderPrefs
+import io.github.yaoiwi.anxinlauncher.ElderReadAloud
+import io.github.yaoiwi.anxinlauncher.ElderSosAutoCall
+import io.github.yaoiwi.anxinlauncher.ElderSpeech
 import io.github.yaoiwi.anxinlauncher.FamilyAvatars
 import io.github.yaoiwi.anxinlauncher.FamilyContact
 import kotlinx.coroutines.Dispatchers
@@ -157,7 +164,7 @@ internal fun FamilyAvatar(
         if (bmp != null) {
             Image(
                 bitmap = bmp,
-                contentDescription = null,
+                contentDescription = ElderReadAloud.avatarDescription(contact.name),
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
             )
@@ -342,6 +349,7 @@ private fun FamilyContactCard(
         else -> 182.dp
     }
     // v0.7.0：Windows 磁贴主题下，家人卡片改为纯平色块（家人口板色 + 白字），与首页磁贴一致
+    val context = LocalContext.current
     val bg = if (wpTiles) ElderWpTiles.familyColor(contact.name) else ElderCard
     val ink = if (wpTiles) ElderWpTiles.onTile else ElderInk
     val subInk = if (wpTiles) ElderWpTiles.onTileMuted else ElderSubInk
@@ -352,7 +360,14 @@ private fun FamilyContactCard(
             .height(cardHeight)
             .clip(RoundedCornerShape(if (wpTiles) 0.dp else 24.dp))
             .background(bg)
-            .clickable(onClickLabel = if (video) "给${contact.name}打视频" else "给${contact.name}打语音", onClick = onClick)
+            .combinedClickable(
+                onClickLabel = if (video) "给${contact.name}打视频" else "给${contact.name}打语音",
+                onLongClickLabel = "朗读家人姓名",
+                onClick = onClick,
+                onLongClick = {
+                    ElderSpeech.speak(context, ElderReadAloud.spokenPerson(contact.name, contact.phone))
+                },
+            )
             .padding(horizontal = 8.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -387,7 +402,8 @@ private fun FamilyContactCard(
 
 /**
  * 紧急求助页：120 / 110 / 119 三个大按钮 + 家人快速拨号 + 明显退出按钮。
- * 防误触：入口（家人页底部）需要长按约 2 秒；进来后还要再点一次号码才会打开拨号盘，不会自动拨出。
+ * 防误触：入口（家人页底部）需要长按约 2 秒；开启自动免提拨号时还有 5 秒可取消倒计时，
+ * 倒计时内点一下提示条即可取消，其余号码仍需手动点按才会打开拨号盘。
  */
 @Composable
 internal fun SosOverlay(
@@ -398,8 +414,42 @@ internal fun SosOverlay(
     infoCard: io.github.yaoiwi.anxinlauncher.ElderInfoCard = io.github.yaoiwi.anxinlauncher.ElderInfoCard(),
     onOpenInfoCard: (() -> Unit)? = null,
     smsStatus: io.github.yaoiwi.anxinlauncher.ElderSosSms.SosSmsStatus? = null,
+    autoCallRecipient: FamilyContact? = null,
+    onAutoDial: ((String) -> Unit)? = null,
     onBack: () -> Unit,
 ) {
+    val context = LocalContext.current
+    var autoCallCancelled by remember(autoCallRecipient) { mutableStateOf(false) }
+    var autoCallStartedAt by remember(autoCallRecipient) { mutableLongStateOf(System.currentTimeMillis()) }
+    var autoCallNow by remember(autoCallRecipient) { mutableLongStateOf(autoCallStartedAt) }
+    val remainingMs = ElderSosAutoCall.remainingMs(autoCallStartedAt, autoCallNow)
+
+    // 求助页保持亮屏，方便长辈看清号码与取消按钮
+    DisposableEffect(Unit) {
+        var ctx: android.content.Context? = context
+        var activity: android.app.Activity? = null
+        while (ctx != null) {
+            if (ctx is android.app.Activity) { activity = ctx; break }
+            ctx = (ctx as? android.content.ContextWrapper)?.baseContext
+        }
+        val window = activity?.window
+        window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose { window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    }
+    LaunchedEffect(autoCallRecipient, autoCallStartedAt, autoCallCancelled) {
+        if (autoCallCancelled || autoCallRecipient == null || onAutoDial == null) return@LaunchedEffect
+        while (true) {
+            val now = System.currentTimeMillis()
+            autoCallNow = now
+            val left = ElderSosAutoCall.remainingMs(autoCallStartedAt, now)
+            if (ElderSosAutoCall.shouldAutoDial(left, false, true)) {
+                autoCallNow = autoCallStartedAt + ElderSosAutoCall.CANCEL_WINDOW_MS
+                onAutoDial(autoCallRecipient.phone)
+                break
+            }
+            kotlinx.coroutines.delay(200L)
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -430,6 +480,35 @@ internal fun SosOverlay(
                     lineHeight = tierSp(21, fontTier),
                     fontWeight = FontWeight.SemiBold,
                     color = if (smsStatus.isError) ElderDanger else ElderInk,
+                )
+            }
+        }
+        if (autoCallRecipient != null && onAutoDial != null) {
+            Spacer(Modifier.height(8.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(if (wpTiles) 0.dp else 14.dp))
+                    .background(ElderDanger.copy(alpha = 0.14f))
+                    .clickable(
+                        onClickLabel = if (remainingMs > 0L && !autoCallCancelled) "取消自动拨号" else "重新倒计时",
+                    ) {
+                        if (remainingMs > 0L) {
+                            autoCallCancelled = true
+                        } else {
+                            autoCallCancelled = false
+                            autoCallStartedAt = System.currentTimeMillis()
+                            autoCallNow = autoCallStartedAt
+                        }
+                    }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            ) {
+                Text(
+                    ElderSosAutoCall.statusText(autoCallRecipient, remainingMs, autoCallCancelled),
+                    fontSize = tierSp(16, fontTier),
+                    lineHeight = tierSp(22, fontTier),
+                    fontWeight = FontWeight.SemiBold,
+                    color = ElderDanger,
                 )
             }
         }
@@ -550,6 +629,7 @@ private fun EmergencyNumberCard(
 
 @Composable
 private fun SosContactRow(contact: FamilyContact, fontTier: Int, wpTiles: Boolean, onClick: () -> Unit) {
+    val context = LocalContext.current
     val rowHeight = when (fontTier) {
         ElderFontTier.XLARGE -> 104.dp
         ElderFontTier.LARGE -> 98.dp
@@ -569,7 +649,14 @@ private fun SosContactRow(contact: FamilyContact, fontTier: Int, wpTiles: Boolea
             .height(rowHeight)
             .clip(RoundedCornerShape(if (wpTiles) 0.dp else 22.dp))
             .background(bg)
-            .clickable(onClickLabel = "给${contact.name}拨号", onClick = onClick)
+            .combinedClickable(
+                onClickLabel = "给${contact.name}拨号",
+                onLongClickLabel = "朗读联系人姓名",
+                onClick = onClick,
+                onLongClick = {
+                    ElderSpeech.speak(context, ElderReadAloud.spokenPerson(contact.name, contact.phone))
+                },
+            )
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

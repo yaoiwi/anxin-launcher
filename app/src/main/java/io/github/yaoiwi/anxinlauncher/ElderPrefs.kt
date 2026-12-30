@@ -102,6 +102,13 @@ class ElderPrefs(context: Context) {
             sp.edit { putBoolean("sosAutoSms", v) }
         }
 
+    /** v1.1.5：紧急求助 5 秒倒计时后自动免提拨打首选家人（默认开，倒计时内可取消） */
+    var sosAutoCall: Boolean
+        get() = sp.getBoolean("sosAutoCall", true)
+        set(v) {
+            sp.edit { putBoolean("sosAutoCall", v) }
+        }
+
     /** v0.15.3：紧急短信指定接收人 id（逗号分隔，最多 3 位；空串 = 默认按排序前 3 位） */
     var sosRecipientIds: String
         get() = sp.getString("sosRecipientIds", "") ?: ""
