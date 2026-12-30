@@ -7,7 +7,7 @@ package io.github.yaoiwi.anxinlauncher
 object ElderSosAutoCall {
     const val CANCEL_WINDOW_MS = 5_000L
     /** 部分 ROM 忽略 CALL Intent 的免提 extra，通话建立后补一次免提的延迟 */
-    const val SPEAKER_ON_DELAY_MS = 1_500L
+    const val SPEAKER_ON_DELAY_MS = ElderSosSpeaker.DIAL_SETTLE_DELAY_MS
 
     fun remainingMs(startedAtMs: Long, nowMs: Long): Long =
         (startedAtMs + CANCEL_WINDOW_MS - nowMs).coerceAtLeast(0L)
