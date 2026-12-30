@@ -660,163 +660,48 @@ internal fun HomeContent(
                 )
             }
             }
-            // v0.12.0 低电量提醒：电量不足时在桌面顶部显示红条（平时不出现）
-            if (batteryTier > 0) {
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(if (wpStyle) 0.dp else 14.dp))
-                        .background(ElderDanger.copy(alpha = 0.14f))
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        ElderBattery.bannerText(batteryLevel, batteryCharging),
-                        fontSize = tierSp(15, fontTier),
-                        fontWeight = FontWeight.Bold,
-                        color = ElderDanger,
-                    )
-                }
-            }
-            // v0.12.0 异常才出现的问题提示条：保活有项没做好时才显示，点一下直达保活检查
-            if (setupIssues.isNotEmpty() && dismissedSetupIssuesKey != setupIssuesKey) {
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(if (wpStyle) 0.dp else 14.dp))
-                        .background(ElderDanger.copy(alpha = 0.10f))
-                        .clickable(onClickLabel = "去处理没设置好的项") {
-                            openSettingsPanel(context, ElderGuard.PANEL_KEEPALIVE)
-                        }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        ElderHomeWarnings.banner(setupIssues),
-                        fontSize = tierSp(15, fontTier),
-                        fontWeight = FontWeight.SemiBold,
-                        color = ElderDanger,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        "×",
-                        fontSize = tierSp(20, fontTier),
-                        fontWeight = FontWeight.Bold,
-                        color = ElderDanger,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(onClickLabel = "暂时关闭这条提示") {
-                                dismissedSetupIssuesKey = setupIssuesKey
-                            }
-                            .padding(horizontal = 10.dp, vertical = 2.dp),
-                    )
-                }
-            }
-            // v0.13.0：上次异常退出提示（只显示一次，点开查看本机运行日志）
-            if (!crashNotice.isNullOrBlank()) {
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(if (wpStyle) 0.dp else 14.dp))
-                        .background(ElderDanger.copy(alpha = 0.10f))
-                        .clickable(onClickLabel = "查看运行日志") { onOpenCrashLog() }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        crashNotice,
-                        fontSize = tierSp(15, fontTier),
-                        fontWeight = FontWeight.SemiBold,
-                        color = ElderDanger,
-                    )
-                }
-            }
-            // v0.13.0：助手掉线提示（无障碍 / 短信看护通知使用权被系统收回时），点一下去系统设置重新开启
-            for (warning in serviceWarnings) {
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(if (wpStyle) 0.dp else 14.dp))
-                        .background(ElderDanger.copy(alpha = 0.12f))
-                        .clickable(onClickLabel = "去重新开启") {
-                            when (warning.target) {
-                                ElderHomeWarnings.TARGET_ACCESSIBILITY ->
-                                    WeChatCallLauncher.openAccessibilitySettings(context)
-                                ElderHomeWarnings.TARGET_SMS_PERMISSION ->
-                                    try {
-                                        smsPermissionLauncher.launch(android.Manifest.permission.SEND_SMS)
-                                    } catch (_: Throwable) {
-                                        elderToast(context, "打不开权限申请弹窗，请到系统应用设置里允许「发送短信」")
-                                    }
-                                ElderHomeWarnings.TARGET_NOTIFICATION_ACCESS ->
-                                    if (!ElderRemoteSms.openNotificationAccessSettings(context)) {
-                                        Toast.makeText(
-                                            context,
-                                            "打不开通知使用权页面，请到系统设置 → 通知 → 通知使用权里开启",
-                                            Toast.LENGTH_LONG,
-                                        ).show()
-                                    }
-                            }
-                        }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        warning.text,
-                        fontSize = tierSp(15, fontTier),
-                        fontWeight = FontWeight.SemiBold,
-                        color = ElderDanger,
-                    )
-                }
-            }
-            // v0.8.0：今天有到点超过 1 小时还没确认的吃药 / 日程提醒，提示一次，点开可确认
-            if (showMissedBanner) {
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(if (wpStyle) 0.dp else 14.dp))
-                        .background(ElderAccent.copy(alpha = 0.14f))
-                        .clickable(onClickLabel = "查看今天还没确认的提醒") { showMissedDialog = true }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "今天有 ${missedItems.size} 项还没确认，点这里查看 ›",
-                        fontSize = tierSp(15, fontTier),
-                        fontWeight = FontWeight.SemiBold,
-                        color = ElderAccent,
-                    )
-                }
-            }
-            // v0.9.0：备份超期提示（只提示、不挡操作），点一下进子女设置导出备份
-            if (backupOverdue) {
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(if (wpStyle) 0.dp else 14.dp))
-                        .background(ElderSubInk.copy(alpha = 0.10f))
-                        .clickable(onClickLabel = "去子女设置导出备份") {
-                            onRefreshTiles()
-                            context.startActivity(Intent(context, ElderSettingsActivity::class.java))
-                        }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        ElderBackupHint.bannerText(prefs.lastBackupAtMs, now),
-                        fontSize = tierSp(15, fontTier),
-                        fontWeight = FontWeight.SemiBold,
-                        color = ElderSubInk,
-                    )
-                }
-            }
+            HomeStatusBanners(
+                wpStyle = wpStyle,
+                fontTier = fontTier,
+                batteryTier = batteryTier,
+                batteryLevel = batteryLevel,
+                batteryCharging = batteryCharging,
+                setupIssues = setupIssues,
+                dismissedSetupIssuesKey = dismissedSetupIssuesKey,
+                setupIssuesKey = setupIssuesKey,
+                crashNotice = crashNotice,
+                serviceWarnings = serviceWarnings,
+                showMissedBanner = showMissedBanner,
+                missedCount = missedItems.size,
+                backupOverdue = backupOverdue,
+                lastBackupAtMs = prefs.lastBackupAtMs,
+                now = now,
+                onOpenKeepAlive = { openSettingsPanel(context, ElderGuard.PANEL_KEEPALIVE) },
+                onDismissSetupIssues = { dismissedSetupIssuesKey = setupIssuesKey },
+                onOpenCrashLog = onOpenCrashLog,
+                onOpenAccessibility = { WeChatCallLauncher.openAccessibilitySettings(context) },
+                onRequestSms = {
+                    try {
+                        smsPermissionLauncher.launch(android.Manifest.permission.SEND_SMS)
+                    } catch (_: Throwable) {
+                        elderToast(context, "打不开权限申请弹窗，请到系统应用设置里允许「发送短信」")
+                    }
+                },
+                onOpenNotificationAccess = {
+                    if (!ElderRemoteSms.openNotificationAccessSettings(context)) {
+                        Toast.makeText(
+                            context,
+                            "打不开通知使用权页面，请到系统设置 → 通知 → 通知使用权里开启",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                },
+                onOpenMissed = { showMissedDialog = true },
+                onOpenBackup = {
+                    onRefreshTiles()
+                    context.startActivity(Intent(context, ElderSettingsActivity::class.java))
+                },
+            )
         }
 
         Spacer(Modifier.height(12.dp))

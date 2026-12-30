@@ -516,86 +516,36 @@ fun ElderHomeScreen(
 
         // v0.15.3：微信自动拨号最终失败后回到桌面展示的大字常驻说明（不自动消失，可一键改打普通电话）
         if (wxFailNoticeAt > 0L) {
-            val msg = prefs.wxDialFailureMsg
-            val phone = prefs.wxDialFailurePhone
-            val contactName = prefs.wxDialFailureContact.ifBlank { "家人" }
-            val dismissFail: () -> Unit = {
-                prefs.dismissWxDialFailure()
-                wxFailNoticeAt = 0L
-            }
-            Dialog(onDismissRequest = dismissFail, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
-                        .background(MiuixTheme.colorScheme.surface).padding(22.dp),
-                ) {
-                    Text("微信电话没打通", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = ElderDanger)
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        "$msg\n\n可以点下面按钮直接打普通电话给「$contactName」，或点「知道了」。",
-                        fontSize = 19.sp, lineHeight = 28.sp, color = MiuixTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.height(18.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (ElderFamily.isValidPhone(phone)) {
-                            AppButton(
-                                text = "打普通电话给$contactName",
-                                modifier = Modifier.fillMaxWidth(),
-                                onClick = {
-                                    dismissFail()
-                                    startDial(phone, prefs.directDial, false, false)
-                                },
-                            )
-                        }
-                        AppButton(text = "知道了", modifier = Modifier.fillMaxWidth(), onClick = dismissFail)
-                    }
-                }
-            }
+            WxDialFailureDialog(
+                msg = prefs.wxDialFailureMsg,
+                phone = prefs.wxDialFailurePhone,
+                contactName = prefs.wxDialFailureContact.ifBlank { "家人" },
+                directDial = prefs.directDial,
+                onDismiss = {
+                    prefs.dismissWxDialFailure()
+                    wxFailNoticeAt = 0L
+                },
+                onCallPhone = { p, d -> startDial(p, d, false, false) },
+            )
         }
 
         // 微信无障碍引导弹窗：只有未开启无障碍时出现；也允许「先只打开微信」的降级路径
         val guide = wxGuide
         if (guide != null) {
-            val target = guide.first
-            val mode = guide.second
-            Dialog(onDismissRequest = { wxGuide = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
-                        .background(MiuixTheme.colorScheme.surface).padding(20.dp),
-                ) {
-                    Text("给「$target」打微信${mode.label}", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "微信没有对外开放直接拨打电话的接口。开启一次「安心桌面通话助手」（系统无障碍服务）后，点卡片就能自动打开微信、找到对方并拨出。",
-                        fontSize = 14.sp, lineHeight = 22.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        "开启步骤：\n1. 点下面「去开启安心桌面通话助手」\n2. 在列表找到「安心桌面通话助手」，打开开关（从旧版升级后要关一下再重新打开）\n3. 返回安心桌面，再点一次这张卡片即可",
-                        fontSize = 14.sp, lineHeight = 22.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AppButton(
-                            text = "去开启安心桌面通话助手",
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                wxGuide = null
-                                WeChatCallLauncher.openAccessibilitySettings(context)
-                            },
-                        )
-                        AppButton(
-                            text = "先只打开微信（手动找人）",
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                wxGuide = null
-                                closeOverlay()
-                                WeChatCallLauncher.openWeChatHome(context)
-                            },
-                        )
-                        AppButton(text = "取消", modifier = Modifier.fillMaxWidth(), onClick = { wxGuide = null })
-                    }
-                }
-            }
+            WxAccessibilityGuideDialog(
+                target = guide.first,
+                mode = guide.second,
+                onOpenSettings = {
+                    wxGuide = null
+                    WeChatCallLauncher.openAccessibilitySettings(context)
+                },
+                onOpenWeChatHome = {
+                    wxGuide = null
+                    closeOverlay()
+                    WeChatCallLauncher.openWeChatHome(context)
+                },
+                onDismiss = { wxGuide = null },
+            )
         }
 
         // v0.5.0 收款码/扫一扫无障碍引导弹窗
