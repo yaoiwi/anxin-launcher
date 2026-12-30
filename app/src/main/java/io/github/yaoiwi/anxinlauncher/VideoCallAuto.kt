@@ -12,7 +12,7 @@ object VideoCallAuto {
     fun onDialStarted(videoRequested: Boolean): Boolean {
         val service = WeChatCallAccessibilityService.instance
         if (!VideoCallAutoLogic.shouldWatch(videoRequested, service != null)) return false
-        return try { service!!.startVideoCallWatch() } catch (_: Throwable) { false }
+        return try { service?.startVideoCallWatch() ?: false } catch (_: Throwable) { false }
     }
 
     /**

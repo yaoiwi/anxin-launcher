@@ -6,7 +6,6 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.BitmapFactory
 import android.provider.ContactsContract
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -51,7 +50,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -76,6 +74,7 @@ import io.github.yaoiwi.anxinlauncher.ElderCallTab
 import io.github.yaoiwi.anxinlauncher.ElderFamily
 import io.github.yaoiwi.anxinlauncher.ElderFamilyStore
 import io.github.yaoiwi.anxinlauncher.ElderPermissions
+import io.github.yaoiwi.anxinlauncher.ElderPhotoDecode
 import io.github.yaoiwi.anxinlauncher.ElderPrefs
 import io.github.yaoiwi.anxinlauncher.FamilyAvatars
 import io.github.yaoiwi.anxinlauncher.FamilyContact
@@ -151,27 +150,7 @@ internal object ElderDeviceContacts {
     /** 解码通讯录头像 URI，先算边界再采样，避免超大原图撑爆内存 */
     fun loadPhoto(context: Context, photoUri: String, maxPx: Int = 192): ImageBitmap? {
         if (photoUri.isBlank()) return null
-        return try {
-            val uri = photoUri.toUri()
-            val cr = context.contentResolver
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            val boundsStream = cr.openInputStream(uri) ?: return null
-            try {
-                BitmapFactory.decodeStream(boundsStream, null, bounds)
-            } finally {
-                boundsStream.close()
-            }
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-            var sample = 1
-            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxPx) sample *= 2
-            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-            val bitmapStream = cr.openInputStream(uri) ?: return null
-            return try {
-                BitmapFactory.decodeStream(bitmapStream, null, opts)?.asImageBitmap()
-            } finally {
-                bitmapStream.close()
-            }
-        } catch (_: Throwable) { null }
+        return ElderPhotoDecode.decodeUri(context, photoUri.toUri(), maxPx)
     }
 }
 

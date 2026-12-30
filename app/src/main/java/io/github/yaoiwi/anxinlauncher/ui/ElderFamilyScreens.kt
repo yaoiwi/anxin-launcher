@@ -3,7 +3,6 @@ package io.github.yaoiwi.anxinlauncher.ui
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.Image
@@ -39,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +46,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import io.github.yaoiwi.anxinlauncher.ElderFamily
+import io.github.yaoiwi.anxinlauncher.ElderPhotoDecode
 import io.github.yaoiwi.anxinlauncher.ElderPrefs
 import io.github.yaoiwi.anxinlauncher.FamilyAvatars
 import io.github.yaoiwi.anxinlauncher.FamilyContact
@@ -138,7 +137,7 @@ internal fun FamilyAvatar(
     val file = remember(contact.avatarFile) { FamilyAvatars.file(context, contact.avatarFile) }
     val bitmap by produceState<ImageBitmap?>(initialValue = null, key1 = contact.avatarFile) {
         value = if (file == null) null else withContext(Dispatchers.IO) {
-            try { BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap() } catch (_: Throwable) { null }
+            ElderPhotoDecode.decodeFile(file.absolutePath)
         }
     }
     val bmp = bitmap

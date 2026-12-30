@@ -474,9 +474,7 @@ internal fun tileSubInfo(
     key == ElderGuard.ACTION_WX_SCAN || key == ElderGuard.ACTION_ALIPAY_SCAN -> "扫对方二维码"
     key == ElderGuard.ACTION_WX_PAY || key == ElderGuard.ACTION_ALIPAY_PAY -> "向商家出示付款码"
     ElderGuard.callPersonPhone(key) != null -> "快捷拨号"
-    ElderGuard.wxPersonTarget(key) != null ->
-        if (ElderGuard.wxPersonTarget(key)!!.first) "语音通话" else "视频通话"
-    else -> null
+    else -> ElderGuard.wxPersonTarget(key)?.let { if (it.first) "语音通话" else "视频通话" }
 }
 
 /** 绑定了具体家人的微信磁贴直接显示头像（动态磁贴的一部分） */

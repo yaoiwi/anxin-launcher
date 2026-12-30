@@ -479,20 +479,25 @@ internal fun HomeContent(
             ElderGuard.isQrAction(key) -> {
                 if (!ElderQrLauncher.start(context, key)) onOpenQrGuide(key)
             }
-            ElderGuard.callPersonPhone(key) != null -> onDial(ElderGuard.callPersonPhone(key)!!)
-            ElderGuard.wxPersonTarget(key) != null -> {
-                val wx = ElderGuard.wxPersonTarget(key)!!
-                val c = try {
-                    ElderFamilyStore(context).load().firstOrNull { it.id == wx.second }
-                } catch (_: Throwable) { null }
-                if (c != null) {
-                    onStartWxPerson(c, wx.first)
-                } else {
-                    Toast.makeText(context, "这位家人已被移除，请选其他家人", Toast.LENGTH_SHORT).show()
-                    onOpenWx()
+            else -> {
+                val phone = ElderGuard.callPersonPhone(key)
+                val wx = if (phone == null) ElderGuard.wxPersonTarget(key) else null
+                when {
+                    phone != null -> onDial(phone)
+                    wx != null -> {
+                        val c = try {
+                            ElderFamilyStore(context).load().firstOrNull { it.id == wx.second }
+                        } catch (_: Throwable) { null }
+                        if (c != null) {
+                            onStartWxPerson(c, wx.first)
+                        } else {
+                            Toast.makeText(context, "这位家人已被移除，请选其他家人", Toast.LENGTH_SHORT).show()
+                            onOpenWx()
+                        }
+                    }
+                    else -> openPackageApp(key)
                 }
             }
-            else -> openPackageApp(key)
         }
     }
 

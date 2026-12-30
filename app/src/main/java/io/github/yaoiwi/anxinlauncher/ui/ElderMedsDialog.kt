@@ -27,12 +27,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -45,7 +46,10 @@ import io.github.yaoiwi.anxinlauncher.ElderMedAlarm
 import io.github.yaoiwi.anxinlauncher.ElderMedPhotos
 import io.github.yaoiwi.anxinlauncher.ElderMeds
 import io.github.yaoiwi.anxinlauncher.ElderMedsStore
+import io.github.yaoiwi.anxinlauncher.ElderPhotoDecode
 import io.github.yaoiwi.anxinlauncher.ElderTestReminder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -264,15 +268,15 @@ internal fun ElderMedsDialog(
 @Composable
 private fun MedThumb(photoFile: String) {
     val context = LocalContext.current
-    val bmp = remember(photoFile) {
-        if (photoFile.isBlank()) null
-        else ElderMedPhotos.file(context, photoFile)?.let {
-            try { android.graphics.BitmapFactory.decodeFile(it.absolutePath) } catch (_: Throwable) { null }
+    val bmp by produceState<ImageBitmap?>(initialValue = null, key1 = photoFile) {
+        value = if (photoFile.isBlank()) null else withContext(Dispatchers.IO) {
+            ElderPhotoDecode.decodeFile(ElderMedPhotos.file(context, photoFile)?.absolutePath, maxPx = 96)
         }
     }
-    if (bmp != null) {
+    val bitmap = bmp
+    if (bitmap != null) {
         Image(
-            bitmap = bmp.asImageBitmap(),
+            bitmap = bitmap,
             contentDescription = null,
             modifier = Modifier.size(44.dp).clip(CircleShape),
             contentScale = ContentScale.Crop,
