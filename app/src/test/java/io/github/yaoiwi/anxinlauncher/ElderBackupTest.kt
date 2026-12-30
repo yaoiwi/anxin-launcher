@@ -108,6 +108,33 @@ class ElderBackupTest {
     }
 
     @Test
+    fun `备份_v116新增偏好往返且兼容v12旧备份`() {
+        val data = ElderBackup.BackupData(
+            tiles = ElderGuard.DEFAULT_TILES,
+            labels = emptyMap(),
+            infoCard = ElderInfoCard(),
+            family = emptyList(),
+            prefs = ElderBackup.PrefsSnapshot(
+                sosAutoCall = false,
+                elderCareChecklistDone = "touch,font,unknown_id",
+            ),
+        )
+        val json = JSONObject(ElderBackup.build(data, "2026-12-30").toString())
+        assertEquals(13, json.getInt("version"))
+        val parsed = ElderBackup.parse(json.toString())
+        assertFalse(parsed!!.prefs.sosAutoCall)
+        assertEquals("touch,font", parsed.prefs.elderCareChecklistDone)
+        // 旧 v12 备份没有这两个字段：SOS 自动免提回落默认开，清单进度为空
+        json.put("version", 12)
+        val legacyPrefs = json.getJSONObject("prefs")
+        legacyPrefs.remove("sosAutoCall")
+        legacyPrefs.remove("elderCareChecklistDone")
+        val legacy = ElderBackup.parse(json.toString())
+        assertTrue(legacy!!.prefs.sosAutoCall)
+        assertEquals("", legacy.prefs.elderCareChecklistDone)
+    }
+
+    @Test
     fun `信息卡存储的配置字段随Config往返`() {
         val cfg = Config().apply {
             elderInfoCard = ElderInfoCard(name = "王秀兰", address = "北京市朝阳区幸福小区")

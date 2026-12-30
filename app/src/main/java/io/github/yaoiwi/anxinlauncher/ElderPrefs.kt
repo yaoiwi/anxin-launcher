@@ -123,7 +123,7 @@ class ElderPrefs(context: Context) {
             sp.edit { putString("sosRecipientIds", v) }
         }
 
-    /** v0.15.9：双开应用按包名记住的默认启动目标（编码串由 ElderDualAppLogic 解析，不存备份） */
+    /** v0.15.9：双开应用按包名记住的默认启动目标（编码串由 ElderDualAppLogic 解析，v0.15.50 起随备份恢复） */
     var dualAppChoicesRaw: String
         get() = sp.getString("dualAppChoicesV1", "") ?: ""
         set(v) {

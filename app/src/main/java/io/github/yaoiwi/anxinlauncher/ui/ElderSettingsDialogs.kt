@@ -450,6 +450,11 @@ internal fun ElderSettingsDialogs(state: ElderSettingsState, onDarkModeChange: (
                     state.remoteSms = state.prefs.remoteSms
                     state.prefs.dualAppChoicesRaw =
                         ElderBackup.sanitizeDualAppChoices(data.prefs.dualAppChoicesRaw)
+                    // v1.1.6：恢复 SOS 自动免提与适老化清单完成进度，并同步设置页状态
+                    state.prefs.sosAutoCall = data.prefs.sosAutoCall
+                    state.sosAutoCall = state.prefs.sosAutoCall
+                    state.prefs.elderCareChecklistDone = data.prefs.elderCareChecklistDone
+                    state.elderCareChecklistDone = state.prefs.elderCareChecklistDone
                     state.prefs.lockHomeLayout = data.prefs.lockHomeLayout
                     state.lockLayout = state.prefs.lockHomeLayout
                     state.prefs.tileSizeMode = data.prefs.tileSizeMode

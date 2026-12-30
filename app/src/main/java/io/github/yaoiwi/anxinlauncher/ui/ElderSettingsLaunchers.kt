@@ -300,6 +300,9 @@ internal fun rememberElderSettingsState(
                                 remoteSms = prefs.remoteSms,
                                 // v0.15.50：补齐双开应用记忆，换机恢复后不用再逐次点选
                                 dualAppChoicesRaw = prefs.dualAppChoicesRaw,
+                                // v1.1.6：补齐 SOS 自动免提与适老化清单进度
+                                sosAutoCall = prefs.sosAutoCall,
+                                elderCareChecklistDone = prefs.elderCareChecklistDone,
                             ),
                     )
                 val now = System.currentTimeMillis()

@@ -24,10 +24,11 @@ import javax.crypto.spec.SecretKeySpec
 object ElderBackup {
     const val BACKUP_TYPE = "anxin-elder-backup"
     /**
+     * v13（v1.1.6）补齐 SOS 自动免提拨号与适老化清单完成项（旧 v12 备份缺字段回落默认）；
      * v12（v1.1.2）去掉已废弃的 videoCallAuto 字段（旧 v11 备份里的该字段仍可正常解析、直接忽略）；
      * v11（v0.15.50）补齐双开应用记忆；v10（v0.15.35）补齐默认卡/来电播报/陌生提醒/重复响铃/短信看护；旧备份缺字段回落默认值
      */
-    const val BACKUP_VERSION = 12
+    const val BACKUP_VERSION = 13
     /** 单张头像 base64 上限（与 FamilyAvatars.MAX_B64_CHARS 对齐，纯逻辑层防坏备份） */
     const val MAX_AVATAR_B64_CHARS = 940_000
 
@@ -68,6 +69,10 @@ object ElderBackup {
         val remoteSms: Boolean = false,
         /** v0.15.50：MIUI / HyperOS 双开应用「选一次记住」的目标映射；不含 PIN 与隐私内容 */
         val dualAppChoicesRaw: String = "",
+        /** v1.1.5 / v1.1.6：紧急求助 5 秒后自动免提拨号（默认开），换机后保持一致 */
+        val sosAutoCall: Boolean = true,
+        /** v1.1.5 / v1.1.6：适老化系统设置清单已完成项（逗号分隔），换机后保留勾选进度 */
+        val elderCareChecklistDone: String = "",
     )
 
     data class BackupData(
@@ -133,7 +138,12 @@ object ElderBackup {
                     .put("warnStranger", data.prefs.warnStranger)
                     .put("repeatUnconfirmed", data.prefs.repeatUnconfirmed)
                     .put("remoteSms", data.prefs.remoteSms)
-                    .put("dualAppChoicesRaw", sanitizeDualAppChoices(data.prefs.dualAppChoicesRaw)),
+                    .put("dualAppChoicesRaw", sanitizeDualAppChoices(data.prefs.dualAppChoicesRaw))
+                    .put("sosAutoCall", data.prefs.sosAutoCall)
+                    .put(
+                        "elderCareChecklistDone",
+                        ElderCareChecklist.formatDone(ElderCareChecklist.parseDone(data.prefs.elderCareChecklistDone)),
+                    ),
             )
             .put("tiles", JSONArray(sanitizeTiles(data.tiles)))
             .put("tileLabels", labelsObj)
@@ -199,6 +209,10 @@ object ElderBackup {
                 repeatUnconfirmed = prefsObj.optBoolean("repeatUnconfirmed", true),
                 remoteSms = prefsObj.optBoolean("remoteSms", false),
                 dualAppChoicesRaw = sanitizeDualAppChoices(prefsObj.optString("dualAppChoicesRaw", "")),
+                sosAutoCall = prefsObj.optBoolean("sosAutoCall", true),
+                elderCareChecklistDone = ElderCareChecklist.formatDone(
+                    ElderCareChecklist.parseDone(prefsObj.optString("elderCareChecklistDone", "")),
+                ),
             )
             val tiles = sanitizeTiles(
                 (0 until o.optJSONArray("tiles")?.length().let { len -> len ?: 0 })
