@@ -100,7 +100,7 @@
 
 ## 📄 许可证
 
-本项目代码基于 [GPL-3.0](LICENSE) 开源，欢迎提交 Issue 与 Pull Request。内嵌图标、天气数据与第三方依赖的许可证、署名与商标说明见 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)。
+本项目代码基于 [GPL-3.0](LICENSE) 开源，欢迎提交 Issue 与 Pull Request。内嵌图标、天气数据与第三方依赖的许可证、署名与商标说明见 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)；权限用途、数据流向与商店审核问答见 [COMPLIANCE.md](COMPLIANCE.md)。
 
 <p align="center">Made with ❤️ for the elders</p>
 
