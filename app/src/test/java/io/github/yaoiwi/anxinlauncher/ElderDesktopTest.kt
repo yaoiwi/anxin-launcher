@@ -111,4 +111,20 @@ class ElderDesktopTest {
         val custom = Config().apply { elderTiles = mutableListOf("com.tencent.mm", ElderGuard.ACTION_DIAL) }
         assertEquals(custom.elderTiles, Config.fromJson(custom.toJson().toString()).elderTiles)
     }
+
+    @Test
+    fun `配置迁移_旧防护版备份未知字段被安全忽略`() {
+        val old = JSONObject().apply {
+            put("v", 12)
+            put("installBlock", true)
+            put("chainBlock", false)
+            put("hostsEnabled", true)
+            put("managedApps", JSONObject().apply { put("com.tencent.mm", true) })
+            put("elderTiles", org.json.JSONArray(listOf("com.tencent.mm")))
+        }
+        val cfg = Config.fromJson(old)
+        assertEquals(listOf("com.tencent.mm"), cfg.elderTiles)
+        val round = Config.fromJson(cfg.toJson().toString())
+        assertEquals(cfg.elderTiles, round.elderTiles)
+    }
 }
