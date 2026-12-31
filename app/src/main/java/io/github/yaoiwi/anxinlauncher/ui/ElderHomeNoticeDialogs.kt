@@ -192,7 +192,11 @@ internal fun WxAccessibilityGuideDialog(
                     modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
                         .background(MiuixTheme.colorScheme.surface).padding(20.dp),
                 ) {
-                    Text("给「$target」打微信${mode.label}", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (mode == WeChatCallMode.MESSAGE) "给「$target」发微信留言"
+                        else "给「$target」打微信${mode.label}",
+                        fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
+                    )
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "微信没有对外开放直接拨打电话的接口。开启一次「安心桌面通话助手」（系统无障碍服务）后，点卡片就能自动打开微信、找到对方并拨出。",

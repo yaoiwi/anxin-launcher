@@ -120,9 +120,12 @@ internal fun WxChooserOverlay(
     fontTier: Int,
     wpTiles: Boolean,
     onPick: (FamilyContact, WeChatCallMode) -> Unit,
+    onPickMessage: (FamilyContact, String) -> Unit,
     onBack: () -> Unit,
 ) {
     var mode by remember { mutableStateOf(WeChatCallMode.VIDEO) }
+    // v1.2.0：选「发留言」后先点家人、再选一句话术
+    var messageTarget by remember { mutableStateOf<FamilyContact?>(null) }
     Column(
         modifier = Modifier.fillMaxSize().background(ElderBg).padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
@@ -130,13 +133,14 @@ internal fun WxChooserOverlay(
         Spacer(Modifier.height(4.dp))
         Text(
             if (contacts.isEmpty()) "还没有添加家人"
-            else "先选打视频还是打语音，再点家人",
+            else "先选打视频还是打语音还是发留言，再点家人",
             fontSize = tierSp(16, fontTier),
             color = ElderSubInk,
         )
         Spacer(Modifier.height(10.dp))
 
         // v0.10.1：视频在左且默认选中；要用语音时点一下右边「打语音」再选人，不靠小图标或颜色单独传意
+        // v1.2.0：第三个「发留言」打开微信聊天框并预填话术，长辈自己点发送
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(if (wpTiles) 8.dp else 12.dp),
@@ -156,6 +160,14 @@ internal fun WxChooserOverlay(
                 wpTiles = wpTiles,
                 modifier = Modifier.weight(1f),
                 onClick = { mode = WeChatCallMode.VOICE },
+            )
+            CallModeButton(
+                label = "发留言",
+                selected = mode == WeChatCallMode.MESSAGE,
+                fontTier = fontTier,
+                wpTiles = wpTiles,
+                modifier = Modifier.weight(1f),
+                onClick = { mode = WeChatCallMode.MESSAGE },
             )
         }
         Spacer(Modifier.height(12.dp))
@@ -201,7 +213,9 @@ internal fun WxChooserOverlay(
                             .height(cardHeight)
                             .clip(RoundedCornerShape(if (wpTiles) 0.dp else 24.dp))
                             .background(if (wpTiles) ElderWpTiles.wx else ElderCard)
-                            .clickable(onClickLabel = "微信${mode.label}给${c.name}") { onPick(c, mode) }
+                            .clickable(onClickLabel = "微信${mode.label}给${c.name}") {
+                                if (mode == WeChatCallMode.MESSAGE) messageTarget = c else onPick(c, mode)
+                            }
                             .padding(horizontal = 8.dp, vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
@@ -221,7 +235,11 @@ internal fun WxChooserOverlay(
                             maxLines = 1,
                         )
                         Text(
-                            if (mode.isVoice) "微信语音" else "微信视频",
+                            when (mode) {
+                                WeChatCallMode.MESSAGE -> "微信留言"
+                                WeChatCallMode.VOICE -> "微信语音"
+                                WeChatCallMode.VIDEO -> "微信视频"
+                            },
                             fontSize = tierSp(15, fontTier),
                             fontWeight = FontWeight.SemiBold,
                             color = if (wpTiles) ElderWpTiles.onTileMuted else ElderAccent,
@@ -239,6 +257,20 @@ internal fun WxChooserOverlay(
             contentColor = if (wpTiles) elderColors.chromeInk else ElderOnAccent,
             corner = if (wpTiles) 0.dp else 20.dp,
             onClick = onBack,
+        )
+    }
+
+    // v1.2.0：留言话术选择弹窗
+    val target = messageTarget
+    if (target != null) {
+        WxMessagePhraseDialog(
+            contactName = target.name,
+            fontTier = fontTier,
+            onPick = { phrase ->
+                messageTarget = null
+                onPickMessage(target, phrase)
+            },
+            onDismiss = { messageTarget = null },
         )
     }
 }

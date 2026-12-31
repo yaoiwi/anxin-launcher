@@ -19,6 +19,8 @@ internal class WxCallTaskRunner(
         val startedAt: Long,
         /** v0.15.3：失败兜底时给老人「一键改打普通电话」的号码（未提供则空） */
         val fallbackPhone: String = "",
+        /** v1.2.0：留言模式要预填进微信聊天输入框的话术（其他模式为空） */
+        val message: String = "",
     ) {
         /** v0.7.1：备注名搜不到时自动改用家人姓名重搜 */
         var usingAlt: Boolean = false
@@ -98,6 +100,7 @@ internal class WxCallTaskRunner(
         mode: WeChatCallMode,
         fallbackName: String? = null,
         fallbackPhone: String? = null,
+        message: String = "",
     ) {
         service.stopInternal()
         service.stopVideoCallWatch(log = false)
@@ -111,6 +114,7 @@ internal class WxCallTaskRunner(
                 mode = mode,
                 startedAt = now,
                 fallbackPhone = fallbackPhone?.trim().orEmpty(),
+                message = ElderWxMessagePhrases.sanitize(message).orEmpty(),
             )
         hint("正在打开微信找「$primary」…", 4_000L)
         val opened = WeChatCallLauncher.openWeChatHome(service.applicationContext)

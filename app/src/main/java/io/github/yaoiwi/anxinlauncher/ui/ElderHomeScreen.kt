@@ -358,6 +358,20 @@ fun ElderHomeScreen(
         }
     }
 
+    // v1.2.0：微信快捷亲情留言——打开家人聊天框并预填话术，长辈自己点「发送」
+    val startWxWithMessage: (FamilyContact, WeChatCallMode, String) -> Unit = { c, mode, phrase ->
+        val primary = ElderFamily.wechatSearchName(c)
+        val alt = c.name.trim().takeIf { it.isNotEmpty() && it != primary }
+        if (WeChatCallLauncher.startCall(context, primary, mode, alt, fallbackPhone = c.phone, message = phrase)) {
+            closeOverlay()
+        } else {
+            wxGuide = primary to mode
+        }
+    }
+    val startWxMessage: (FamilyContact, String) -> Unit = { c, phrase ->
+        startWxWithMessage(c, WeChatCallMode.MESSAGE, phrase)
+    }
+
     // 长辈页打开时，系统返回键先回到桌面，不直接把桌面退到后台
     BackHandler(enabled = overlay != HomeOverlay.NONE) { closeOverlay() }
     // v0.12.0：已经在桌面时按返回键只提示，不退出（参考银杏 OldLauncher）
@@ -381,6 +395,7 @@ fun ElderHomeScreen(
                         fontTier = fontTier,
                         wpTiles = wpTiles,
                         onDial = { number, video -> startDial(number, prefs.directDial, false, video) },
+                        onSendWxMessage = startWxMessage,
                         onOpenSos = openSos,
                         onBack = closeOverlay,
                     )
@@ -413,6 +428,7 @@ fun ElderHomeScreen(
                             fontTier = fontTier,
                             wpTiles = wpTiles,
                             onPick = { c, mode -> startWx(c, mode) },
+                            onPickMessage = startWxMessage,
                             onBack = closeOverlay,
                         )
                     }

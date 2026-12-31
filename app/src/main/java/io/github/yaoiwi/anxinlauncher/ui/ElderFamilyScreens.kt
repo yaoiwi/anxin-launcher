@@ -220,11 +220,15 @@ internal fun FamilyOverlay(
     fontTier: Int,
     wpTiles: Boolean,
     onDial: (String, Boolean) -> Unit,
+    onSendWxMessage: (FamilyContact, String) -> Unit,
     onOpenSos: () -> Unit,
     onBack: () -> Unit,
 ) {
     // v1.1.1：和微信通话一样先选语音/视频，再点家人；默认语音，选「打视频」才在拨出后自动点高清视频通话
+    // v1.2.0：第三种模式「发留言」：点家人后选一句话术，自动打开微信聊天框并预填
     var video by remember { mutableStateOf(false) }
+    var wxMessage by remember { mutableStateOf(false) }
+    var messageTarget by remember { mutableStateOf<FamilyContact?>(null) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -234,7 +238,9 @@ internal fun FamilyOverlay(
         Text("家人", fontSize = tierSp(32, fontTier), fontWeight = FontWeight.Bold, color = ElderInk)
         Spacer(Modifier.height(4.dp))
         Text(
-            if (contacts.isEmpty()) "还没有添加家人" else "先选打语音还是打视频（这是电话视频通话，不是微信视频），再点家人",
+            if (contacts.isEmpty()) "还没有添加家人"
+            else if (wxMessage) "已选「发留言」：点家人头像，选一句话发微信"
+            else "先选打语音还是打视频（这是电话视频通话，不是微信视频），再点家人",
             fontSize = tierSp(16, fontTier),
             color = ElderSubInk,
         )
@@ -246,24 +252,33 @@ internal fun FamilyOverlay(
             ) {
                 CallModeButton(
                     label = "打语音",
-                    selected = !video,
+                    selected = !video && !wxMessage,
                     fontTier = fontTier,
                     wpTiles = wpTiles,
                     modifier = Modifier.weight(1f),
                     selectedBg = ElderWpTiles.dial,
-                    onClick = { video = false },
+                    onClick = { video = false; wxMessage = false },
                 )
                 CallModeButton(
                     label = "打视频",
-                    selected = video,
+                    selected = video && !wxMessage,
                     fontTier = fontTier,
                     wpTiles = wpTiles,
                     modifier = Modifier.weight(1f),
                     selectedBg = ElderWpTiles.dial,
-                    onClick = { video = true },
+                    onClick = { video = true; wxMessage = false },
+                )
+                CallModeButton(
+                    label = "发留言",
+                    selected = wxMessage,
+                    fontTier = fontTier,
+                    wpTiles = wpTiles,
+                    modifier = Modifier.weight(1f),
+                    selectedBg = ElderWpTiles.wx,
+                    onClick = { wxMessage = true },
                 )
             }
-            VideoCallAssistHint(video, fontTier)
+            VideoCallAssistHint(video && !wxMessage, fontTier)
             Spacer(Modifier.height(12.dp))
         } else {
             Spacer(Modifier.height(4.dp))
@@ -305,7 +320,14 @@ internal fun FamilyOverlay(
                 verticalArrangement = Arrangement.spacedBy(if (wpTiles) 8.dp else 12.dp),
             ) {
                 items(contacts, key = { it.id }) { contact ->
-                    FamilyContactCard(contact, fontTier, wpTiles, video) { onDial(contact.phone, video) }
+                    FamilyContactCard(
+                        contact,
+                        fontTier,
+                        wpTiles,
+                        video && !wxMessage,
+                    ) {
+                        if (wxMessage) messageTarget = contact else onDial(contact.phone, video)
+                    }
                 }
             }
         }
@@ -326,6 +348,20 @@ internal fun FamilyOverlay(
             contentColor = if (wpTiles) elderColors.chromeInk else ElderOnAccent,
             corner = if (wpTiles) 0.dp else 20.dp,
             onClick = onBack,
+        )
+    }
+
+    // v1.2.0：留言话术选择弹窗
+    val target = messageTarget
+    if (target != null) {
+        WxMessagePhraseDialog(
+            contactName = target.name,
+            fontTier = fontTier,
+            onPick = { phrase ->
+                messageTarget = null
+                onSendWxMessage(target, phrase)
+            },
+            onDismiss = { messageTarget = null },
         )
     }
 }

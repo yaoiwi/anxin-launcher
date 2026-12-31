@@ -48,6 +48,11 @@ internal fun WxCallTaskRunner.tickFindContact(
     // 1) 已在目标聊天页：点右下角「+」打开通话菜单。
     //    刚点过联系人且页面出现底部输入框时也视为已进入聊天，避免个别版本取不到标题节点时直接放弃。
     if ((titleMatch && chatTools) || (justOpenedChat && bottomEditable && !onMainTabs)) {
+        // v1.2.0：留言模式不点「+」也不点发送，直接把话术预填进聊天输入框，由长辈自己点「发送」
+        if (t.mode == WeChatCallMode.MESSAGE) {
+            tickMessageInChat(t, nodes, h, now)
+            return
+        }
         t.noMainSince = 0L
         t.backCount = 0
         if (now - t.lastClickAt < 800L) return
@@ -95,7 +100,13 @@ internal fun WxCallTaskRunner.tickFindContact(
                     }
             }
         if (profileTitle) {
-            val directLabels = if (t.mode.isVoice) listOf("语音通话") else listOf("视频通话")
+            // v1.2.0：留言模式在资料页点「发消息」进聊天；通话模式照旧点通话入口
+            val directLabels =
+                when (t.mode) {
+                    WeChatCallMode.MESSAGE -> listOf("发消息")
+                    WeChatCallMode.VOICE -> listOf("语音通话")
+                    WeChatCallMode.VIDEO -> listOf("视频通话")
+                }
             val direct =
                 nodes
                     .filter { n ->
@@ -111,19 +122,23 @@ internal fun WxCallTaskRunner.tickFindContact(
                     }
                     .minByOrNull { service.boundsOf(it).top }
             val anyCall =
-                nodes
-                    .filter { n ->
-                        WeChatUiLogic.matchesExact(
-                            n.text?.toString(),
-                            n.contentDescription?.toString(),
-                            listOf("音视频通话"),
-                        ) &&
-                            service.boundsOf(n).let {
-                                it.top > h * 0.25 && it.height() in 1..400 && it.width() > 0
-                            } &&
-                            service.hasClickableSelfOrParent(n)
-                    }
-                    .minByOrNull { service.boundsOf(it).top }
+                if (t.mode == WeChatCallMode.MESSAGE) {
+                    null
+                } else {
+                    nodes
+                        .filter { n ->
+                            WeChatUiLogic.matchesExact(
+                                n.text?.toString(),
+                                n.contentDescription?.toString(),
+                                listOf("音视频通话"),
+                            ) &&
+                                service.boundsOf(n).let {
+                                    it.top > h * 0.25 && it.height() in 1..400 && it.width() > 0
+                                } &&
+                                service.hasClickableSelfOrParent(n)
+                        }
+                        .minByOrNull { service.boundsOf(it).top }
+                }
             val target = direct ?: anyCall
             if (target != null && now - t.lastClickAt >= 900L) {
                 val ok = service.clickNodeOrParent(target)
