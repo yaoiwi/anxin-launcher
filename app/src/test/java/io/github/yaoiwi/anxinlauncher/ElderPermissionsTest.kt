@@ -19,13 +19,14 @@ class ElderPermissionsTest {
     @Test
     fun `一次请求_汇总全部支持权限且不重复`() {
         val p26 = ElderPermissions.allPermissions(26)
-        assertEquals(5, p26.size)
-        assertEquals(5, p26.toSet().size)
+        assertEquals(6, p26.size) // 定位项同时申请粗定位与精确定位
+        assertEquals(6, p26.toSet().size)
         assertFalse(android.Manifest.permission.POST_NOTIFICATIONS in p26)
+        assertTrue(android.Manifest.permission.ACCESS_FINE_LOCATION in p26)
 
         val p33 = ElderPermissions.allPermissions(33)
-        assertEquals(6, p33.size)
-        assertEquals(6, p33.toSet().size)
+        assertEquals(7, p33.size)
+        assertEquals(7, p33.toSet().size)
         assertTrue(android.Manifest.permission.POST_NOTIFICATIONS in p33)
     }
 
@@ -37,6 +38,21 @@ class ElderPermissionsTest {
         assertTrue(outcome.sosAutoSms)
         assertEquals(6, outcome.grantedCount)
         assertEquals(6, outcome.totalCount)
+    }
+
+    @Test
+    fun `精确定位补开_粗定位已允许但精定位缺失时提示升级`() {
+        val loc = ElderPermissions.LOCATION
+        val coarse = loc.permission
+        val fine = android.Manifest.permission.ACCESS_FINE_LOCATION
+        // v1.4.5：只允许了粗定位 → 提供补开精确定位入口
+        assertTrue(ElderPermissions.needsUpgrade(loc, mapOf(coarse to true)))
+        // 两项都允许 → 无需升级
+        assertFalse(ElderPermissions.needsUpgrade(loc, mapOf(coarse to true, fine to true)))
+        // 主权限还没给 → 走正常「允许」流程，不算升级
+        assertFalse(ElderPermissions.needsUpgrade(loc, mapOf(coarse to false)))
+        // 无附加权限的项永远不升级
+        assertFalse(ElderPermissions.needsUpgrade(ElderPermissions.CALL, mapOf(ElderPermissions.CALL.permission to true)))
     }
 
     @Test

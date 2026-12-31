@@ -45,6 +45,7 @@ internal fun ElderPermissionRow(
     item: ElderPermissions.Item,
     granted: Boolean,
     onGrant: () -> Unit,
+    upgradeAvailable: Boolean = false,
 ) {
     Row(
         modifier = Modifier
@@ -70,8 +71,13 @@ internal fun ElderPermissionRow(
         }
         Spacer(Modifier.width(8.dp))
         AppButton(
-            text = if (granted) "已允许" else "允许",
-            enabled = !granted,
+            text = when {
+                !granted -> "允许"
+                // v1.4.5：粗定位已允许但精确定位还没给时，提供补开入口
+                upgradeAvailable -> "补开精确定位"
+                else -> "已允许"
+            },
+            enabled = !granted || upgradeAvailable,
             onClick = onGrant,
         )
     }
@@ -110,6 +116,7 @@ internal fun ElderPermissionGuideDialog(
                         item = item,
                         granted = ElderPermissions.isGranted(item, status),
                         onGrant = { onGrantItem(item) },
+                        upgradeAvailable = ElderPermissions.needsUpgrade(item, status),
                     )
                 }
                 item { Spacer(Modifier.height(4.dp)) }

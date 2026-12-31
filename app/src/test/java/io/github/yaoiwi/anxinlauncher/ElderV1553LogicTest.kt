@@ -25,7 +25,10 @@ class ElderV1553LogicTest {
     fun locationPermissionCopy_mentionsActiveCurrentLocation() {
         val reason = ElderPermissions.LOCATION.reason
         assertTrue(reason.contains("当前位置"))
-        assertTrue(reason.contains("5 秒"))
+        assertTrue(reason.contains("8 秒"))
+        assertTrue(reason.contains("GPS 精确定位"))
         assertTrue(reason.contains("最后已知位置"))
+        // v1.4.5：定位项一次性附带精确定位权限申请
+        assertTrue(ElderPermissions.LOCATION.extraPermissions.contains(android.Manifest.permission.ACCESS_FINE_LOCATION))
     }
 }

@@ -33,6 +33,29 @@ class ElderV1500LogicTest {
     }
 
     @Test
+    fun locationFixChoice_prefersHigherAccuracy() {
+        // v1.4.5：窗口期内挑精度最高的 fix，不再「第一个就用」被先到的网络定位占住
+        // 800 米的网络定位 vs 25 米的 GPS：选 GPS
+        assertTrue(ElderSosSms.isBetterFix(25f, 2_000L, curAccuracyM = 800f, curTimeMs = 1_000L))
+        // 反过来：已有 25 米的好结果，晚到的 300 米网络定位不该顶掉它
+        assertFalse(ElderSosSms.isBetterFix(300f, 3_000L, curAccuracyM = 25f, curTimeMs = 2_000L))
+        // 精度相同取更新的
+        assertTrue(ElderSosSms.isBetterFix(40f, 5_000L, curAccuracyM = 40f, curTimeMs = 4_000L))
+        // 精度未知（<=0）排在任何有精度值的 fix 之后
+        assertFalse(ElderSosSms.isBetterFix(0f, 6_000L, curAccuracyM = 60f, curTimeMs = 5_000L))
+        assertTrue(ElderSosSms.isBetterFix(60f, 6_000L, curAccuracyM = 0f, curTimeMs = 5_000L))
+        // 无任何已记录 fix 时接受第一个
+        assertTrue(ElderSosSms.isBetterFix(500f, 1_000L, curAccuracyM = null, curTimeMs = 0L))
+    }
+
+    @Test
+    fun locationGoodAccuracyThreshold_isSane() {
+        // 精度阈值应在「比网络定位典型误差小、比室内 GPS 噪声大」的合理区间
+        assertTrue(ElderSosSms.GOOD_ACCURACY_M in 20f..100f)
+        assertTrue(ElderSosSms.SOS_LOCATION_TIMEOUT_MS >= 8_000L) // 给 GPS 冷启动留出时间
+    }
+
+    @Test
     fun firstRunPermissionsDone_wizardOnlyShowsUngrantedItems() {
         val items = ElderPermissions.itemsFor(34) // Android 14：含通知与全屏提醒
         val special = ElderPermissions.specialItemsFor(34)

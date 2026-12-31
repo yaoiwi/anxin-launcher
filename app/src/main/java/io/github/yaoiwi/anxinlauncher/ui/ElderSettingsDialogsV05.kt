@@ -289,6 +289,7 @@ internal fun ElderSetupWizardDialog(
                                 item = item,
                                 granted = io.github.yaoiwi.anxinlauncher.ElderPermissions.isGranted(item, permissionStatus),
                                 onGrant = { onGrantPermissionItem(item) },
+                                upgradeAvailable = io.github.yaoiwi.anxinlauncher.ElderPermissions.needsUpgrade(item, permissionStatus),
                             )
                         }
                         if (pendingSpecial.isNotEmpty()) {

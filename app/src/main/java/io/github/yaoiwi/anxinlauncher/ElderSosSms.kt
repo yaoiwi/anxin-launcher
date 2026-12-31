@@ -16,8 +16,9 @@ import java.util.concurrent.atomic.AtomicLong
  * 紧急求助自动短信（v0.5.0 起，默认关闭，需子女显式开启并授予 SEND_SMS / 定位权限）：
  *  - 老人长按 2 秒进紧急求助页时，自动给「管理家人」里最多 3 位有手机号的家人发同一条求助短信；
  *    v0.15.3 起支持子女在「紧急短信接收人」里勾选指定最多 3 位，未指定时沿用「排序最前 3 位」默认规则；
- *  - v0.15.50：紧急求助与报平安一致，也先主动取一次「现在的定位」（最多 5 秒），
- *    拿不到再回落系统「最后已知位置」（ACCESS_COARSE_LOCATION，不持续定位、不上传），
+ *  - v0.15.50：紧急求助与报平安一致，也先主动取一次「现在的定位」（最多 8 秒），
+ *    v1.4.5 起定位精度优先：窗口期内同时收 GPS 与网络定位、挑精度最高的一次 fix（精度 ≤50 米提前收尾），
+ *    拿不到再回落系统「最后已知位置」（不持续定位、不上传），
  *    仍没有时回落到紧急信息卡里的家庭住址；
  *  - v0.15.3：发送时带 sentIntent 结果回执，求助页能区分「已提交发送 / 发送失败（无信号、飞行模式等）」，
  *    不再把「调用了发送接口」当成一定发出去了；短信正文与状态文案均为纯函数，JVM 单测可覆盖。
@@ -37,10 +38,25 @@ object ElderSosSms {
     const val LOCATION_STALE_MS = 30 * 60_000L
 
     /** 主动取一次当前位置的等待上限；超时回落到系统最后已知位置（仍附更新时间提示） */
-    const val LOCATION_REQUEST_TIMEOUT_MS = 8_000L
+    const val LOCATION_REQUEST_TIMEOUT_MS = 10_000L
 
-    /** 紧急求助主动定位的等待上限：比报平安更短，避免耽误紧急拨号 */
-    const val SOS_LOCATION_TIMEOUT_MS = 5_000L
+    /** 紧急求助主动定位的等待上限：比报平安更短，避免耽误紧急拨号；v1.4.5 起放宽到 8 秒给 GPS 一次机会 */
+    const val SOS_LOCATION_TIMEOUT_MS = 8_000L
+
+    /** 精度好于等于该值（米）即提前采用，不再等更准的 fix（网络定位在市区常可到这个量级） */
+    const val GOOD_ACCURACY_M = 50f
+
+    /**
+     * 纯函数：候选 fix 是否比当前已记录的更优（精度优先，精度相同取更新的）。
+     * accuracy 为系统上报的定位半径（米，越小越准）；<= 0 视为未知，排在任何有精度值的 fix 之后。
+     */
+    fun isBetterFix(newAccuracyM: Float, newTimeMs: Long, curAccuracyM: Float?, curTimeMs: Long): Boolean {
+        if (curAccuracyM == null) return true
+        val newAcc = if (newAccuracyM > 0f) newAccuracyM else Float.MAX_VALUE
+        val curAcc = if (curAccuracyM > 0f) curAccuracyM else Float.MAX_VALUE
+        if (newAcc != curAcc) return newAcc < curAcc
+        return newTimeMs >= curTimeMs
+    }
 
     data class SosSmsStatus(val text: String, val isError: Boolean)
 
@@ -213,9 +229,11 @@ object ElderSosSms {
     }
 
     /**
-     * 主动取一次「现在的定位」（v0.15.48，供短信报平安使用）：
-     *  - 只请求一次 single update，不持续定位、不后台跟踪、不上传；
-     *  - 网络定位与 GPS 同时尝试，拿到第一个有效 fix 即回调，避免为等 GPS 拖慢回复；
+     * 主动取一次「现在的定位」（v0.15.48，供短信报平安使用；v1.4.5 起改为精度优先）：
+     *  - 只在这一小段时间内收位置，不持续定位、不后台跟踪、不上传；
+     *  - 网络定位与 GPS 同时监听；旧的「第一个 fix 就用」会几乎总被先到的网络定位（几百米到几公里误差）占住，
+     *    GPS 再准也轮不上——现在改为**在窗口期内挑精度最高的一次 fix**；
+     *  - 拿到精度 ≤ [GOOD_ACCURACY_M] 的 fix 提前收尾，不白等；
      *  - 超时或全部失败时回落系统最后已知位置（带更新时间提示），再拿不到则回调 null；
      *  - 回调最多执行一次，且始终在主线程。
      */
@@ -235,7 +253,7 @@ object ElderSosSms {
             onResult(null)
             return
         }
-        val providers = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+        val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
             .filter { try { lm.isProviderEnabled(it) } catch (_: Throwable) { false } }
         if (providers.isEmpty()) {
             onResult(lastKnownLocationText(app))
@@ -265,10 +283,16 @@ object ElderSosSms {
         for (provider in providers) {
             val listener = object : android.location.LocationListener {
                 override fun onLocationChanged(location: Location) {
-                    val curBest = best
-                    if (curBest == null || location.time >= curBest.time) best = location
-                    if (location.latitude in -90.0..90.0 && location.longitude in -180.0..180.0) {
-                        finish(location)
+                    val cur = best
+                    if (cur == null ||
+                        isBetterFix(location.accuracy, location.time, cur.accuracy, cur.time)
+                    ) {
+                        best = location
+                    }
+                    // 足够准了提前收尾；否则继续等窗口期内更准的 fix（如 GPS 冷启动后续 fix）
+                    val picked = best ?: location
+                    if (picked.accuracy in 0.1f..GOOD_ACCURACY_M) {
+                        finish(picked)
                     }
                 }
 
@@ -281,7 +305,8 @@ object ElderSosSms {
             }
             listeners.add(listener)
             try {
-                lm.requestSingleUpdate(provider, listener, Looper.getMainLooper())
+                // 持续收一小段窗口内的多次 fix（GPS 首个 fix 往往偏差大，后续会收敛），收尾时统一注销
+                lm.requestLocationUpdates(provider, 1_000L, 0f, listener, Looper.getMainLooper())
                 registered++
             } catch (_: Throwable) { /* 单个 provider 不可用不影响其他 provider */ }
         }
@@ -426,7 +451,7 @@ object ElderSosSms {
      * v0.15.50：紧急求助也先主动取一次「现在的定位」，再发求助短信。
      *  - 前置校验（开关 / 短信权限 / 家人号码 / 30 秒冷却）失败时立即返回原状态，不白等定位；
      *  - 等待定位期间给求助页推送「正在获取当前位置…」，并防止连点重复发起；
-     *  - 定位最多等 [timeoutMs]（默认 5 秒），超时或失败由 [send] 自动回落最后已知位置 → 家庭住址。
+     *  - 定位最多等 [timeoutMs]（默认 8 秒），期间挑精度最高的 fix；超时或失败由 [send] 自动回落最后已知位置 → 家庭住址。
      */
     fun sendWithCurrentLocation(
         context: Context,

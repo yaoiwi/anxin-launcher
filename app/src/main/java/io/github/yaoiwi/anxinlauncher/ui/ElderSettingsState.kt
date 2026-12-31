@@ -62,7 +62,7 @@ internal class ElderSettingsState(val context: Context, requestedPanel: String?)
     lateinit var sosPermRepairLauncher: ActivityResultLauncher<String>
     lateinit var permissionLauncher: ActivityResultLauncher<Array<String>>
     lateinit var remoteSmsPermissionLauncher: ActivityResultLauncher<String>
-    lateinit var remoteSmsLocationLauncher: ActivityResultLauncher<String>
+    lateinit var remoteSmsLocationLauncher: ActivityResultLauncher<Array<String>>
     lateinit var roleLauncher: ActivityResultLauncher<Intent>
     lateinit var exportLauncher: ActivityResultLauncher<String>
     lateinit var importLauncher: ActivityResultLauncher<Array<String>>

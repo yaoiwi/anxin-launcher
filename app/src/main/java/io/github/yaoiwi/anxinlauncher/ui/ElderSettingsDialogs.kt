@@ -306,7 +306,7 @@ internal fun ElderSettingsDialogs(state: ElderSettingsState, onDarkModeChange: (
                     ElderPermissions.allPermissions(Build.VERSION.SDK_INT)
                 )
             },
-            onGrantPermissionItem = { state.permissionLauncher.launch(arrayOf(it.permission)) },
+            onGrantPermissionItem = { state.permissionLauncher.launch((arrayOf(it.permission) + it.extraPermissions.toTypedArray())) },
             onOpenDefaultHome = { openDefaultHomeSettings(state.context, state.roleLauncher) },
             onIgnoreBattery = {
                 if (!ElderKeepAlive.requestIgnoreBatteryOptimization(state.context)) {
@@ -356,7 +356,10 @@ internal fun ElderSettingsDialogs(state: ElderSettingsState, onDarkModeChange: (
             },
             onRequestLocation = {
                 state.remoteSmsLocationLauncher.launch(
-                    android.Manifest.permission.ACCESS_COARSE_LOCATION
+                    arrayOf(
+                        android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                        android.Manifest.permission.ACCESS_FINE_LOCATION,
+                    )
                 )
             },
             onEnable = {

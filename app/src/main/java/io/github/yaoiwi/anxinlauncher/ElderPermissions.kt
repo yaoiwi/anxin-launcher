@@ -23,6 +23,8 @@ object ElderPermissions {
         val reason: String,
         val permission: String,
         val minSdk: Int = Build.VERSION_CODES.O,
+        /** 同一用途需要一并申请的附加权限（如定位项附精确定位，拿到 GPS 级坐标） */
+        val extraPermissions: List<String> = emptyList(),
     )
 
     val CALL = Item(
@@ -60,8 +62,9 @@ object ElderPermissions {
     val LOCATION = Item(
         key = "location",
         title = "求助与报平安附当前位置",
-        reason = "求助短信先取当前位置（最多 5 秒），报平安取一次当前位置；不给则不附位置（求助短信回落最后已知位置或家庭住址，报平安如实提示未获取到）",
+        reason = "求助短信先取当前位置（最多 8 秒，含 GPS 精确定位），报平安取一次当前位置；不给则不附位置（求助短信回落最后已知位置或家庭住址，报平安如实提示未获取到）",
         permission = Manifest.permission.ACCESS_COARSE_LOCATION,
+        extraPermissions = listOf(Manifest.permission.ACCESS_FINE_LOCATION),
     )
 
     val ALL: List<Item> = listOf(CALL, DEFAULT_SIM, CALL_LOG, NOTIFICATION, SOS_SMS, LOCATION)
@@ -107,12 +110,21 @@ object ElderPermissions {
     /** 当前系统版本需要/支持的特殊授权项（全屏提醒仅 Android 14+ 存在） */
     fun specialItemsFor(sdkInt: Int): List<SpecialItem> = SPECIAL_ITEMS.filter { sdkInt >= it.minSdk }
 
-    /** 一次性请求时使用的全部权限数组 */
+    /** 一次性请求时使用的全部权限数组（含各用途的附加权限，如精确定位） */
     fun allPermissions(sdkInt: Int): Array<String> =
-        itemsFor(sdkInt).map { it.permission }.distinct().toTypedArray()
+        itemsFor(sdkInt).flatMap { listOf(it.permission) + it.extraPermissions }.distinct().toTypedArray()
 
     fun isGranted(item: Item, status: Map<String, Boolean>): Boolean =
         status[item.permission] == true
+
+    /**
+     * v1.4.5：主权限已允许、但该用途的附加权限（如精确定位）还没给时，
+     * 权限行内提供「补开」入口，让老用户不重装也能升级到更准的定位。
+     */
+    fun needsUpgrade(item: Item, status: Map<String, Boolean>): Boolean =
+        item.extraPermissions.isNotEmpty() &&
+            status[item.permission] == true &&
+            item.extraPermissions.any { status[it] != true }
 
     /** v0.15.50：首次集中授权后，向导第 1 步只列尚未授予的运行时权限 */
     fun pendingItems(items: List<Item>, status: Map<String, Boolean>): List<Item> =

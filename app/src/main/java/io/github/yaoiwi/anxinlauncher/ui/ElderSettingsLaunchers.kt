@@ -42,9 +42,16 @@ internal fun rememberElderSettingsState(
             elderToast(context, if (granted) "已允许发送短信，可回复家人「报平安」" else "未允许发送短信，报平安无法回复")
         }
     state.remoteSmsLocationLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            state.locationGranted = granted
-            elderToast(context, if (granted) "已允许定位，报平安将附当前位置" else "未允许定位，报平安会提示未获取到位置")
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+            // FINE 授权后系统会连带授予 COARSE；任一授予即可用（有 FINE 则定位更准）
+            state.locationGranted =
+                result[android.Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
+                    result[android.Manifest.permission.ACCESS_FINE_LOCATION] == true
+            elderToast(
+                context,
+                if (state.locationGranted) "已允许定位，报平安将附当前位置（含 GPS 精确定位）"
+                else "未允许定位，报平安会提示未获取到位置",
+            )
         }
 
     val lifecycleOwner = context as? LifecycleOwner
@@ -186,6 +193,7 @@ internal fun rememberElderSettingsState(
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
             result ->
             state.smsGranted = result[android.Manifest.permission.SEND_SMS] == true
+            // FINE 授权后系统会连带授予 COARSE；只查 COARSE 即可同时覆盖两种授权结果
             val locGranted = result[android.Manifest.permission.ACCESS_COARSE_LOCATION] == true
             prefs.sosAutoSms = state.smsGranted
             state.sosAutoSms = state.smsGranted

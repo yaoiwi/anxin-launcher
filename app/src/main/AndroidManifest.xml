@@ -92,12 +92,14 @@
     <!--
       v0.15.49 起首次进入桌面会集中列出以下运行时权限供子女按用途允许（可逐项拒绝）：
       READ_CALL_LOG：未接来电提醒磁贴；
-      SEND_SMS + ACCESS_COARSE_LOCATION：紧急求助 / 报平安取一次当前位置并发短信。
+      SEND_SMS + ACCESS_COARSE_LOCATION + ACCESS_FINE_LOCATION：紧急求助 / 报平安取一次当前位置并发短信，
+      精确定位仅用于求助短信附更准的地图坐标，仍为单次取位、不持续定位、不上传。
       通讯录权限只在「打电话」内置通讯录页按需申请；v0.7.0 起不再申请麦克风权限。
     -->
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <application
         android:name=".ElderApp"

@@ -105,6 +105,7 @@ internal fun ElderFirstRunPermissionsDialog(
                         item = item,
                         granted = ElderPermissions.isGranted(item, permissionStatus),
                         onGrant = { onGrantItem(item) },
+                        upgradeAvailable = ElderPermissions.needsUpgrade(item, permissionStatus),
                     )
                 }
                 item {
