@@ -77,6 +77,8 @@ internal fun availableElderActions(context: Context): Set<String> {
         ElderGuard.ACTION_MISSED,
         ElderGuard.ACTION_DIALPAD,
         ElderGuard.ACTION_TODAY,
+        ElderGuard.ACTION_TIME_SPEECH,
+        ElderGuard.ACTION_VOLUME_UP,
         if (WeChatCallLauncher.isWeChatInstalled(context)) ElderGuard.ACTION_WX_RECEIVE_QR else null,
         if (WeChatCallLauncher.isWeChatInstalled(context)) ElderGuard.ACTION_WX_SCAN else null,
         if (WeChatCallLauncher.isWeChatInstalled(context)) ElderGuard.ACTION_WX_PAY else null,

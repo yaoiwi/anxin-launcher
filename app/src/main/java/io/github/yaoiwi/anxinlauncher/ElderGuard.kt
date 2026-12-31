@@ -54,6 +54,10 @@ object ElderGuard {
     const val ACTION_ALIPAY_PAY = "@action/alipay_pay"
     /** v0.14.0：「今日提醒」动态磁贴——上半区轮播下次吃药/日程，底部名称常驻 */
     const val ACTION_TODAY = "@action/today_remind"
+    /** v1.1.7：「语音报时」一键朗读当前时间、星期与农历 */
+    const val ACTION_TIME_SPEECH = "@action/time_speech"
+    /** v1.1.7：「调大音量」一键提升铃声与媒体音量 */
+    const val ACTION_VOLUME_UP = "@action/volume_up"
 
     /** 绑定到具体人的卡片 key 前缀（参数化内置动作，键里只存号码或家人 id，姓名放标签覆盖表） */
     private const val PREFIX_CALL_PERSON = "@action/call_person/"
@@ -98,6 +102,8 @@ object ElderGuard {
         ACTION_WX_PAY -> "微信付款码"
         ACTION_ALIPAY_PAY -> "支付宝付款码"
         ACTION_TODAY -> "今日提醒"
+        ACTION_TIME_SPEECH -> "语音报时"
+        ACTION_VOLUME_UP -> "调大音量"
         else -> callPersonPhone(key)
             ?: wxPersonTarget(key)?.let { if (it.first) "微信语音" else "微信视频" }
             ?: labelResolver(key).ifBlank { key }
@@ -124,6 +130,8 @@ object ElderGuard {
         ACTION_WX_PAY -> "付"
         ACTION_ALIPAY_PAY -> "付"
         ACTION_TODAY -> "醒"
+        ACTION_TIME_SPEECH -> "时"
+        ACTION_VOLUME_UP -> "音"
         else -> when {
             callPersonPhone(key) != null -> "拨"
             wxPersonTarget(key) != null -> if (wxPersonTarget(key)?.first == true) "语" else "视"
@@ -152,6 +160,8 @@ object ElderGuard {
         ACTION_WX_PAY,
         ACTION_ALIPAY_PAY,
         ACTION_TODAY,
+        ACTION_TIME_SPEECH,
+        ACTION_VOLUME_UP,
     )
 
     /** v0.5.0：哪些动作属于微信/支付宝收款码、付款码与扫一扫 */

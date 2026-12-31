@@ -245,6 +245,21 @@ private fun DrawScope.drawGlyph(rawKey: String, tint: Color, bg: Color) {
             line(12f, 11f, 12f, 13.2f)
         }
 
+        key == ElderGuard.ACTION_VOLUME_UP -> {
+            drawPath(Path().apply {
+                moveTo(4f, 9f); lineTo(8f, 9f); lineTo(12.5f, 5f)
+                lineTo(12.5f, 19f); lineTo(8f, 15f); lineTo(4f, 15f); close()
+            }, tint, style = stroke)
+            line(16f, 9f, 20f, 12f)
+            line(20f, 12f, 16f, 15f)
+        }
+
+        key == ElderGuard.ACTION_TIME_SPEECH -> {
+            circle(12f, 12f, 9f)
+            line(12f, 6.5f, 12f, 12f)
+            line(12f, 12f, 16f, 14.5f)
+        }
+
         key == ElderGuard.ACTION_BRIGHTNESS -> {
             circle(12f, 12f, 4.1f)
             line(12f, 2f, 12f, 4.5f); line(12f, 19.5f, 12f, 22f)

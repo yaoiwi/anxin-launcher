@@ -258,6 +258,8 @@ internal fun elderTileSkin(key: String, colorOverride: Int? = null): ElderTileSk
     // 支付宝主包：微软蓝
     key == "com.eg.android.AlipayGphone" -> ElderTileSkin(Color(0xFF0074D2), Color.White)
     key == ElderGuard.ACTION_TODAY -> ElderTileSkin(Color(0xFF0074D2), Color.White)
+    key == ElderGuard.ACTION_TIME_SPEECH -> ElderTileSkin(Color(0xFF007E73), Color.White) // 报时：深青
+    key == ElderGuard.ACTION_VOLUME_UP -> ElderTileSkin(Color(0xFF0074D2), Color.White) // 音量：蓝
     key == ElderGuard.ACTION_FAMILY -> ElderTileSkin(Color(0xFFD83B01), Color.White)   // 家人：橙红
     key == ElderGuard.ACTION_TORCH -> ElderTileSkin(Color(0xFFFFB900), Color(0xFF3E2C00)) // 手电筒：琥珀黄
     key == ElderGuard.ACTION_NIGHT -> ElderTileSkin(Color(0xFF5C2D91), Color.White)     // 夜灯：紫
