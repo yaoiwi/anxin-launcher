@@ -53,7 +53,7 @@ class ElderV1500LogicTest {
 
     @Test
     fun backupV11_roundTripsDualAppChoicesAndCleansBadData() {
-        assertEquals(13, ElderBackup.BACKUP_VERSION)
+        assertEquals(14, ElderBackup.BACKUP_VERSION)
         val raw = ElderDualAppLogic.withChoice(
             "", "com.tencent.mm", ElderDualAppLogic.SavedChoice(999, "com.tencent.mm/.ui.LauncherUI")
         )

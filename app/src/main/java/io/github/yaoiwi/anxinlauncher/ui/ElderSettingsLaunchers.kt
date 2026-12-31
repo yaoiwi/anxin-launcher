@@ -303,6 +303,9 @@ internal fun rememberElderSettingsState(
                                 // v1.1.6：补齐 SOS 自动免提与适老化清单进度
                                 sosAutoCall = prefs.sosAutoCall,
                                 elderCareChecklistDone = prefs.elderCareChecklistDone,
+                                // v1.2.0：补齐安心签到与服药日报开关
+                                checkInEnabled = prefs.checkInEnabled,
+                                medReportEnabled = prefs.medReportEnabled,
                             ),
                     )
                 val now = System.currentTimeMillis()

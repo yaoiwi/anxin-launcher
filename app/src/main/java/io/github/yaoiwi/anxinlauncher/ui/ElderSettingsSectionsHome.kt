@@ -435,6 +435,78 @@ internal fun ElderSettingsAuxSection(state: ElderSettingsState) {
                         },
                     onClick = { state.showSosRecipients = true },
                 )
+                // v1.2.0：安心签到失联提醒开关——长辈点桌面「我很好」签到，超一天没点自动给上面这些接收人发提醒
+                Row(
+                    modifier =
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "安心签到失联提醒",
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = SettingsInk,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            if (state.checkInEnabled)
+                                "已开启：桌面每天点一下「我很好」；超过一天没点，自动给紧急短信接收人发提醒短信（一天最多提醒一次）"
+                            else "未开启：桌面不显示签到按钮，也不会发失联提醒",
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            color = SettingsSubInk,
+                        )
+                    }
+                    Spacer(Modifier.padding(start = 8.dp))
+                    AppButton(
+                        text = if (state.checkInEnabled) "关闭" else "开启",
+                        onClick = {
+                            state.prefs.checkInEnabled = !state.checkInEnabled
+                            state.checkInEnabled = !state.checkInEnabled
+                            elderToast(
+                                state.context,
+                                if (state.checkInEnabled) "已开启安心签到" else "已关闭安心签到",
+                            )
+                        },
+                    )
+                }
+                // v1.2.0：服药日报开关——每天 20 点后回桌面时给紧急短信接收人发一条当日服药统计
+                Row(
+                    modifier =
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "服药日报给家人",
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = SettingsInk,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            if (state.medReportEnabled)
+                                "已开启：每天 20 点后回桌面时，给紧急短信接收人发一条「今日服药 N 次已服 M 次」"
+                            else "未开启（默认）：不发服药报告",
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            color = SettingsSubInk,
+                        )
+                    }
+                    Spacer(Modifier.padding(start = 8.dp))
+                    AppButton(
+                        text = if (state.medReportEnabled) "关闭" else "开启",
+                        onClick = {
+                            state.prefs.medReportEnabled = !state.medReportEnabled
+                            state.medReportEnabled = !state.medReportEnabled
+                            elderToast(
+                                state.context,
+                                if (state.medReportEnabled) "已开启服药日报" else "已关闭服药日报",
+                            )
+                        },
+                    )
+                }
                 shown = true
             }
             if (search.rowVisible(K.REMINDERS, state.allAux)) {

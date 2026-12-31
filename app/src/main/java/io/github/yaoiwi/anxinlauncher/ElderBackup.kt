@@ -24,11 +24,12 @@ import javax.crypto.spec.SecretKeySpec
 object ElderBackup {
     const val BACKUP_TYPE = "anxin-elder-backup"
     /**
+     * v14（v1.2.0）补齐安心签到与服药日报开关（旧 v13 备份缺字段回落默认）；
      * v13（v1.1.6）补齐 SOS 自动免提拨号与适老化清单完成项（旧 v12 备份缺字段回落默认）；
      * v12（v1.1.2）去掉已废弃的 videoCallAuto 字段（旧 v11 备份里的该字段仍可正常解析、直接忽略）；
      * v11（v0.15.50）补齐双开应用记忆；v10（v0.15.35）补齐默认卡/来电播报/陌生提醒/重复响铃/短信看护；旧备份缺字段回落默认值
      */
-    const val BACKUP_VERSION = 13
+    const val BACKUP_VERSION = 14
     /** 单张头像 base64 上限（与 FamilyAvatars.MAX_B64_CHARS 对齐，纯逻辑层防坏备份） */
     const val MAX_AVATAR_B64_CHARS = 940_000
 
@@ -71,6 +72,9 @@ object ElderBackup {
         val dualAppChoicesRaw: String = "",
         /** v1.1.5 / v1.1.6：紧急求助 5 秒后自动免提拨号（默认开），换机后保持一致 */
         val sosAutoCall: Boolean = true,
+        /** v1.2.0：安心签到失联提醒开关（默认开）与服药日报开关（默认关） */
+        val checkInEnabled: Boolean = true,
+        val medReportEnabled: Boolean = false,
         /** v1.1.5 / v1.1.6：适老化系统设置清单已完成项（逗号分隔），换机后保留勾选进度 */
         val elderCareChecklistDone: String = "",
     )
@@ -140,6 +144,8 @@ object ElderBackup {
                     .put("remoteSms", data.prefs.remoteSms)
                     .put("dualAppChoicesRaw", sanitizeDualAppChoices(data.prefs.dualAppChoicesRaw))
                     .put("sosAutoCall", data.prefs.sosAutoCall)
+                    .put("checkInEnabled", data.prefs.checkInEnabled)
+                    .put("medReportEnabled", data.prefs.medReportEnabled)
                     .put(
                         "elderCareChecklistDone",
                         ElderCareChecklist.formatDone(ElderCareChecklist.parseDone(data.prefs.elderCareChecklistDone)),
@@ -210,6 +216,8 @@ object ElderBackup {
                 remoteSms = prefsObj.optBoolean("remoteSms", false),
                 dualAppChoicesRaw = sanitizeDualAppChoices(prefsObj.optString("dualAppChoicesRaw", "")),
                 sosAutoCall = prefsObj.optBoolean("sosAutoCall", true),
+                checkInEnabled = prefsObj.optBoolean("checkInEnabled", true),
+                medReportEnabled = prefsObj.optBoolean("medReportEnabled", false),
                 elderCareChecklistDone = ElderCareChecklist.formatDone(
                     ElderCareChecklist.parseDone(prefsObj.optString("elderCareChecklistDone", "")),
                 ),

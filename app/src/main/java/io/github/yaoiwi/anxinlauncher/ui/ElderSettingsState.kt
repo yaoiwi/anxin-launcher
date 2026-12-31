@@ -143,6 +143,10 @@ internal class ElderSettingsState(val context: Context, requestedPanel: String?)
     var remindersCount by mutableIntStateOf(remindersStore.load().size)
     var sosAutoSms by mutableStateOf(prefs.sosAutoSms)
     var sosAutoCall by mutableStateOf(prefs.sosAutoCall)
+
+    /** v1.2.0：安心签到失联提醒与服药日报开关（只存本机，随备份恢复） */
+    var checkInEnabled by mutableStateOf(prefs.checkInEnabled)
+    var medReportEnabled by mutableStateOf(prefs.medReportEnabled)
     var sosRecipientIds by mutableStateOf(prefs.sosRecipientIds)
     var showCareChecklist by mutableStateOf(false)
     var elderCareChecklistDone by mutableStateOf(prefs.elderCareChecklistDone)

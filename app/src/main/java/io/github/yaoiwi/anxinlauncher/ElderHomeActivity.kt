@@ -70,6 +70,8 @@ class ElderHomeActivity : ComponentActivity() {
         super.onResume()
         // v1.1.2：回到桌面说明刚才的拨号已结束或已放弃，取消还没触发的视频自动点，避免串到下一通语音电话
         try { VideoCallAuto.cancel() } catch (_: Throwable) {}
+        // v1.2.0：每日任务——安心签到失联提醒与服药日报（内部各自有开关与节流）
+        try { ElderDailyJobs.run(this) } catch (_: Throwable) {}
         reload()
     }
 

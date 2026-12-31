@@ -453,6 +453,11 @@ internal fun ElderSettingsDialogs(state: ElderSettingsState, onDarkModeChange: (
                     // v1.1.6：恢复 SOS 自动免提与适老化清单完成进度，并同步设置页状态
                     state.prefs.sosAutoCall = data.prefs.sosAutoCall
                     state.sosAutoCall = state.prefs.sosAutoCall
+                    // v1.2.0：恢复安心签到与服药日报开关
+                    state.prefs.checkInEnabled = data.prefs.checkInEnabled
+                    state.checkInEnabled = state.prefs.checkInEnabled
+                    state.prefs.medReportEnabled = data.prefs.medReportEnabled
+                    state.medReportEnabled = state.prefs.medReportEnabled
                     state.prefs.elderCareChecklistDone = data.prefs.elderCareChecklistDone
                     state.elderCareChecklistDone = state.prefs.elderCareChecklistDone
                     state.prefs.lockHomeLayout = data.prefs.lockHomeLayout

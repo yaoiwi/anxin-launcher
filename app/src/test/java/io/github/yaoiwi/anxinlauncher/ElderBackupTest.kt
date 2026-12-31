@@ -120,7 +120,7 @@ class ElderBackupTest {
             ),
         )
         val json = JSONObject(ElderBackup.build(data, "2026-12-30").toString())
-        assertEquals(13, json.getInt("version"))
+        assertEquals(ElderBackup.BACKUP_VERSION, json.getInt("version"))
         val parsed = ElderBackup.parse(json.toString())
         assertFalse(parsed!!.prefs.sosAutoCall)
         assertEquals("touch,font", parsed.prefs.elderCareChecklistDone)

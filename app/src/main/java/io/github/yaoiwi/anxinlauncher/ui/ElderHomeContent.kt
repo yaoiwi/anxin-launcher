@@ -90,6 +90,7 @@ import io.github.yaoiwi.anxinlauncher.ElderBigTileLogic
 import io.github.yaoiwi.anxinlauncher.ElderBatteryWatch
 import io.github.yaoiwi.anxinlauncher.ElderBrightness
 import io.github.yaoiwi.anxinlauncher.ElderCallTab
+import io.github.yaoiwi.anxinlauncher.ElderCheckIn
 import io.github.yaoiwi.anxinlauncher.ElderDualAppLogic
 import io.github.yaoiwi.anxinlauncher.ElderCallSim
 import io.github.yaoiwi.anxinlauncher.ElderFamily
@@ -648,6 +649,33 @@ internal fun HomeContent(
                         color = ElderDanger,
                         maxLines = 1,
                         modifier = Modifier.clickable { onOpenMissed() },
+                    )
+                }
+            }
+            // v1.2.0：每日安心签到——点一下「我很好」记录时间，超一天没点会自动提醒家人；开关关闭时不显示
+            if (prefs.checkInEnabled) {
+                Spacer(Modifier.height(8.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .clip(RoundedCornerShape(if (wpStyle) 0.dp else 16.dp))
+                        .background(if (wpStyle) ElderWpTiles.dial else ElderAccentFill)
+                        .clickable(onClickLabel = "签到我很好") {
+                            prefs.lastCheckInAtMs = System.currentTimeMillis()
+                            val text = ElderCheckIn.confirmText()
+                            elderToast(context, text)
+                            ElderSpeech.speak(context, text)
+                            onRefreshTiles()
+                        }
+                        .padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "我很好 · 点一下报平安",
+                        fontSize = tierSp(18, fontTier),
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (wpStyle) ElderWpTiles.onTile else ElderOnAccent,
                     )
                 }
             }

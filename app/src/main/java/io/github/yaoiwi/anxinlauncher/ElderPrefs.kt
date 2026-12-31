@@ -116,6 +116,41 @@ class ElderPrefs(context: Context) {
             sp.edit { putBoolean("sosAutoCall", v) }
         }
 
+    /** v1.2.0：每日安心签到开关（默认开）；长辈点桌面「我很好」记录时间 */
+    var checkInEnabled: Boolean
+        get() = sp.getBoolean("checkInEnabled", true)
+        set(v) {
+            sp.edit { putBoolean("checkInEnabled", v) }
+        }
+
+    /** v1.2.0：最近一次签到时间；0 = 还没签到过（此时不发失联提醒） */
+    var lastCheckInAtMs: Long
+        get() = sp.getLong("lastCheckInAtMs", 0L)
+        set(v) {
+            sp.edit { putLong("lastCheckInAtMs", v) }
+        }
+
+    /** v1.2.0：最近一次失联提醒短信时间，用于 24 小时冷却 */
+    var lastCheckInAlertAtMs: Long
+        get() = sp.getLong("lastCheckInAlertAtMs", 0L)
+        set(v) {
+            sp.edit { putLong("lastCheckInAlertAtMs", v) }
+        }
+
+    /** v1.2.0：服药日报给家人开关（默认关，需显式授权） */
+    var medReportEnabled: Boolean
+        get() = sp.getBoolean("medReportEnabled", false)
+        set(v) {
+            sp.edit { putBoolean("medReportEnabled", v) }
+        }
+
+    /** v1.2.0：最近一次服药日报的日期 key（yyyy-MM-dd），每天最多发一条 */
+    var medReportLastDate: String
+        get() = sp.getString("medReportLastDate", "") ?: ""
+        set(v) {
+            sp.edit { putString("medReportLastDate", v) }
+        }
+
     /** v0.15.3：紧急短信指定接收人 id（逗号分隔，最多 3 位；空串 = 默认按排序前 3 位） */
     var sosRecipientIds: String
         get() = sp.getString("sosRecipientIds", "") ?: ""
