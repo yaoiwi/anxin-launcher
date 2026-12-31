@@ -273,13 +273,4 @@ object ElderWeatherLogic {
         if (r == null) return false
         return r.fetchedAtMs > 0L && isSameDay(r.fetchedAtMs, nowMs)
     }
-
-    /**
-     * v1.4.6：报平安短信附带的天气提醒（纯函数）。
-     * 优先降温提醒、其次高温提醒（一天内两者都触发时先说保暖）；天气未开启或无明天数据返回 null。
-     */
-    fun smsAdviceText(r: WeatherReading?, nowMs: Long = System.currentTimeMillis()): String? {
-        if (!alertsUsable(r, nowMs)) return null
-        return coolingAlertText(r!!.lowC, r.tomorrowLowC) ?: heatAlertText(r.highC, r.tomorrowHighC)
-    }
 }

@@ -6,7 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** v1.4.6：明天高温提醒（与 v1.4.0 降温提醒对偶）+ 报平安短信附天气提醒 */
+/** v1.4.6：明天高温提醒（与 v1.4.0 降温提醒对偶）；v1.4.11 起报平安不再附天气提醒 */
 class ElderWeatherHeatTest {
 
     private val MISSING = Int.MIN_VALUE
@@ -51,38 +51,14 @@ class ElderWeatherHeatTest {
     }
 
     @Test
-    fun `报平安天气提醒_优先降温其次高温`() {
-        // 都触发：先说降温（保暖优先）。nowMs 与取数同天，视为新鲜
-        val both = ElderWeatherLogic.smsAdviceText(
-            ElderWeatherLogic.WeatherReading("c", "城", 30.0, 120.0, 10, 0, "晴", 30, 5, 1L, tomorrowLowC = 0, tomorrowHighC = 36),
-            nowMs = 1L,
-        )
-        assertTrue(both!!.contains("降温"))
-        // 只高温：说防暑
-        val hot = ElderWeatherLogic.smsAdviceText(
-            ElderWeatherLogic.WeatherReading("c", "城", 30.0, 120.0, 20, 0, "晴", 30, 18, 1L, tomorrowHighC = 36),
-            nowMs = 1L,
-        )
-        assertTrue(hot!!.contains("高温"))
-        // 无明天数据 / reading 为 null：不附
-        assertNull(ElderWeatherLogic.smsAdviceText(
-            ElderWeatherLogic.WeatherReading("c", "城", 20.0, 120.0, 20, 0, "晴", 25, 18, 1L),
-            nowMs = 1L,
-        ))
-        assertNull(ElderWeatherLogic.smsAdviceText(null, nowMs = 1L))
-    }
-
-    @Test
     fun `提醒新鲜度守卫_隔天旧缓存不再提醒`() {
-        // v1.4.7 回归：缓存里的「明天」只在取数当天有效
+        // v1.4.7 回归：缓存里的「明天」只在取数当天有效（守卫桌面横幅与语音提醒）
         val fresh = ElderWeatherLogic.WeatherReading("c", "城", 20.0, 120.0, 20, 0, "晴", 25, 18, 1_000L, tomorrowLowC = 5, tomorrowHighC = 36)
-        // 当天取到 → 可用，报降温
+        // 当天取到 → 可用
         assertTrue(ElderWeatherLogic.alertsUsable(fresh, 1_000L + 60_000L))
-        assertTrue(ElderWeatherLogic.smsAdviceText(fresh, nowMs = 1_000L + 60_000L)!!.contains("降温"))
         // 跨天（哪怕只过了 1 秒到第二天边界场景，用 24h 模拟）→ 不可用，降温/高温都不再提醒
         val nextDay = 1_000L + 24 * 60 * 60_000L
         assertFalse(ElderWeatherLogic.alertsUsable(fresh, nextDay))
-        assertNull(ElderWeatherLogic.smsAdviceText(fresh, nowMs = nextDay))
         // fetchedAtMs 缺失（0）→ 不可用；reading 为 null → 不可用
         val noTime = fresh.copy(fetchedAtMs = 0L)
         assertFalse(ElderWeatherLogic.alertsUsable(noTime, 1_000L))
@@ -90,17 +66,12 @@ class ElderWeatherHeatTest {
     }
 
     @Test
-    fun `报平安正文_天气提醒附在时间之前`() {
+    fun `报平安正文_不含天气提醒`() {
+        // v1.4.11：报平安就是报平安，降温/高温提醒只在长辈桌面横幅与语音里出现，不再发给家人
         val body = ElderRemoteSms.composeStatus(
-            1_700_000_000_000L, 80, false, emptyList(), emptySet(),
-            "当前位置：x", "明天高温36 度，少出门、多喝水，中午别外出",
-        )
-        assertTrue(body.contains("提醒：明天高温"))
-        assertTrue(body.indexOf("提醒：") < body.indexOf("时间："))
-        // 无提醒时正文不含「提醒：」行（与旧版一致）
-        val plain = ElderRemoteSms.composeStatus(
             1_700_000_000_000L, 80, false, emptyList(), emptySet(), "当前位置：x",
         )
-        assertFalse(plain.contains("提醒："))
+        assertFalse(body.contains("提醒："))
+        assertTrue(body.contains("时间："))
     }
 }
