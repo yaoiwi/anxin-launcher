@@ -30,6 +30,34 @@ object ElderRemoteSms {
     private val STATUS_COMMANDS = setOf("报平安", "报个平安", "查状态", "查一下状态", "状态")
     private val FIND_COMMANDS = setOf("找手机", "找一下手机", "帮我找手机", "响铃", "让手机响铃")
 
+    /** v1.4.0：远程留言公告的正文上限（字数）；超长视为聊天内容不触发 */
+    const val MAX_NOTICE_LEN = 50
+
+    /**
+     * 解析远程留言（纯函数）：家人发「留言：内容」或「#公告 内容」可把大字公告贴到长辈桌面。
+     * 前缀后必须有分隔符（冒号 / 逗号 / 空白），「留言给我改天说」这类聊天不会误触发；
+     * 正文保留空格原样（不像 [parseCommand] 那样去空格），跨行内容压成一行。
+     */
+    fun parseNotice(text: String?): String? {
+        val raw = text?.trim().orEmpty()
+        if (raw.isEmpty()) return null
+        val cleaned = raw.trimStart('#', '＃').trim()
+        val m = Regex("^(留言|公告)[：:，,、\\s　]+(.+)$", RegexOption.DOT_MATCHES_ALL).find(cleaned) ?: return null
+        val content = m.groupValues[2]
+            .replace(Regex("[\\r\\n]+"), " ")
+            .replace(Regex("[\\s　]+"), " ")
+            .trim()
+        if (content.isEmpty() || content.length > MAX_NOTICE_LEN) return null
+        return content
+    }
+
+    /** 留言送达回执（纯函数）：带上留言内容前 20 字，家人能核对贴到桌面上的是不是这条 */
+    fun composeNoticeReply(content: String, ok: Boolean): String {
+        if (!ok) return "【安心桌面】您的留言没贴成功（长辈手机缺少短信权限），请稍后再试或直接打电话"
+        val brief = content.take(20)
+        return "【安心桌面】留言已贴到桌面：「$brief」${if (content.length > 20) "…" else ""}，72 小时内有效，长辈点「知道了」立即消失"
+    }
+
     /**
      * 解析指令（纯函数）：只认明确的短指令白名单，普通聊天内容不会误触发。
      * v0.15.7：去掉 startsWith 宽泛匹配——原先把「找手机的时候别挂电话」误判为找手机、

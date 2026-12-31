@@ -173,6 +173,34 @@ class ElderPrefs(context: Context) {
             sp.edit { putString("lastAutoTimeSpeechKey", v) }
         }
 
+    /** v1.4.0：家人远程留言公告正文（空串 = 没有公告或已被「知道了」清掉）；不随备份恢复，避免旧公告复活 */
+    var noticeText: String
+        get() = sp.getString("noticeText", "") ?: ""
+        set(v) {
+            sp.edit { putString("noticeText", v) }
+        }
+
+    /** v1.4.0：公告设置时间，超过 72 小时自动不再显示 */
+    var noticeSetAtMs: Long
+        get() = sp.getLong("noticeSetAtMs", 0L)
+        set(v) {
+            sp.edit { putLong("noticeSetAtMs", v) }
+        }
+
+    /** v1.4.0：最近一次语音提醒过的公告设置时间；0 = 还没播过，避免每次回桌面都念 */
+    var noticeAnnouncedAtMs: Long
+        get() = sp.getLong("noticeAnnouncedAtMs", 0L)
+        set(v) {
+            sp.edit { putLong("noticeAnnouncedAtMs", v) }
+        }
+
+    /** v1.4.0：最近一次降温提醒的日期 key（yyyy-MM-dd），一天最多提醒一次 */
+    var lastCoolingAlertDate: String
+        get() = sp.getString("lastCoolingAlertDate", "") ?: ""
+        set(v) {
+            sp.edit { putString("lastCoolingAlertDate", v) }
+        }
+
     /** v0.15.3：紧急短信指定接收人 id（逗号分隔，最多 3 位；空串 = 默认按排序前 3 位） */
     var sosRecipientIds: String
         get() = sp.getString("sosRecipientIds", "") ?: ""

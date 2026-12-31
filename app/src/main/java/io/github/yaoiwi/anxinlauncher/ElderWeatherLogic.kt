@@ -31,6 +31,8 @@ object ElderWeatherLogic {
         val fetchedAtMs: Long,
         /** true = 当前展示的来自缓存（未重新联网或刚联网失败沿用旧数据） */
         val fromCache: Boolean = false,
+        /** v1.4.0：明天最低温（℃）；接口没给或旧缓存缺字段时为 [Int.MIN_VALUE] */
+        val tomorrowLowC: Int = Int.MIN_VALUE,
     )
 
     fun weatherText(code: Int): String = when (code) {
@@ -94,6 +96,11 @@ object ElderWeatherLogic {
             val high = if (highs != null && highs.length() > 0) highs.optDouble(0, temp) else temp
             val low = if (lows != null && lows.length() > 0) lows.optDouble(0, temp) else temp
             if (high.isNaN() || low.isNaN()) return null
+            // v1.4.0：明天最低温（降温提醒用）；接口只给一天或缺字段时保持 MIN_VALUE
+            val tomorrowLow = if (lows != null && lows.length() > 1) {
+                val v = lows.optDouble(1, Double.NaN)
+                if (v.isNaN()) Int.MIN_VALUE else kotlin.math.round(v).toInt()
+            } else Int.MIN_VALUE
             WeatherReading(
                 cityKey = cityKey,
                 cityName = cityName,
@@ -106,6 +113,7 @@ object ElderWeatherLogic {
                 lowC = kotlin.math.round(low).toInt(),
                 fetchedAtMs = nowMs,
                 fromCache = false,
+                tomorrowLowC = tomorrowLow,
             )
         } catch (_: Throwable) {
             null
@@ -116,7 +124,7 @@ object ElderWeatherLogic {
         Locale.US,
         "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f" +
             "&current=temperature_2m,weather_code" +
-            "&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%%2FShanghai&forecast_days=1",
+            "&daily=temperature_2m_max,temperature_2m_min&timezone=Asia%%2FShanghai&forecast_days=2",
         lat, lon,
     )
 
@@ -130,6 +138,7 @@ object ElderWeatherLogic {
         .put("code", r.code)
         .put("highC", r.highC)
         .put("lowC", r.lowC)
+        .put("tomorrowLowC", r.tomorrowLowC)
         .put("fetchedAtMs", r.fetchedAtMs)
         .toString()
 
@@ -149,6 +158,7 @@ object ElderWeatherLogic {
             lowC = o.optInt("lowC", 0),
             fetchedAtMs = o.optLong("fetchedAtMs", 0L),
             fromCache = true,
+            tomorrowLowC = o.optInt("tomorrowLowC", Int.MIN_VALUE),
         )
     } catch (_: Throwable) {
         null
@@ -199,5 +209,29 @@ object ElderWeatherLogic {
         val cb = java.util.Calendar.getInstance().apply { timeInMillis = b }
         return ca.get(java.util.Calendar.YEAR) == cb.get(java.util.Calendar.YEAR) &&
             ca.get(java.util.Calendar.DAY_OF_YEAR) == cb.get(java.util.Calendar.DAY_OF_YEAR)
+    }
+
+    // —— v1.4.0：明天降温穿衣提醒 ——
+
+    /** 明天最低温比今天低达到该值（℃）才算「明显降温」 */
+    const val COOLING_DROP_C = 5
+
+    /**
+     * 降温提醒文案（纯函数）：明天最低温比今天低 [COOLING_DROP_C] 度及以上才提醒；
+     * 明天数据缺失（旧缓存 / 接口只给一天）返回 null 不提醒。
+     */
+    fun coolingAlertText(todayLowC: Int, tomorrowLowC: Int): String? {
+        if (todayLowC == Int.MIN_VALUE || tomorrowLowC == Int.MIN_VALUE) return null
+        val drop = todayLowC - tomorrowLowC
+        if (drop < COOLING_DROP_C) return null
+        return "明天降温$drop 度，最低 $tomorrowLowC 度，记得多穿衣服"
+    }
+
+    /** 桌面横幅文案（纯函数） */
+    fun coolingBannerText(todayLowC: Int, tomorrowLowC: Int): String? {
+        if (todayLowC == Int.MIN_VALUE || tomorrowLowC == Int.MIN_VALUE) return null
+        val drop = todayLowC - tomorrowLowC
+        if (drop < COOLING_DROP_C) return null
+        return "明天最低 $tomorrowLowC°，比今天低 $drop 度，记得添衣 ›"
     }
 }

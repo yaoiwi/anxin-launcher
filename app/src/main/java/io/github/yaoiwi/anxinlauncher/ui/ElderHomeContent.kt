@@ -102,6 +102,7 @@ import io.github.yaoiwi.anxinlauncher.ElderLog
 import io.github.yaoiwi.anxinlauncher.ElderLunar
 import io.github.yaoiwi.anxinlauncher.ElderMeds
 import io.github.yaoiwi.anxinlauncher.ElderMedsStore
+import io.github.yaoiwi.anxinlauncher.ElderNotice
 import io.github.yaoiwi.anxinlauncher.ElderMissedCalls
 import io.github.yaoiwi.anxinlauncher.ElderMissedReminders
 import io.github.yaoiwi.anxinlauncher.ElderPermissions
@@ -194,6 +195,11 @@ internal fun HomeContent(
         }
     }
 
+    // v1.4.0：明天降温穿衣提醒——横幅在天气到手后随时可能出现；语音部分在 todayKey 就绪后触发（见下方）
+    val coolingAlert = weatherReading?.let {
+        io.github.yaoiwi.anxinlauncher.ElderWeatherLogic.coolingBannerText(it.lowC, it.tomorrowLowC)
+    }
+
     // v0.4.2 动态磁贴信息：家人数量、信息卡姓名、下次吃药时间（全部本地读取，不联网；
     // refreshTick 与时钟 tick 变化时重算，从吃药提醒页回来/改配置后立即更新）
     val familyList = remember(refreshTick) { ElderFamilyStore(context).load() }
@@ -237,9 +243,24 @@ internal fun HomeContent(
     // v1.3.0：铃声静音保护与家人新短信提醒（回桌面 / 刷新时评估一次）
     var ringSilent by remember { mutableStateOf(false) }
     var familySmsUnread by remember { mutableIntStateOf(0) }
+    // v1.4.0：家人远程留言公告（72 小时内显示；新公告回桌面时语音提醒一次）
+    var noticeText by remember { mutableStateOf(prefs.noticeText) }
+    var noticeSetAtMs by remember { mutableLongStateOf(prefs.noticeSetAtMs) }
     LaunchedEffect(refreshTick) {
         ringSilent = prefs.ringSilentGuardEnabled && ElderVolume.isRingSilent(context)
         familySmsUnread = if (prefs.familySmsAlertEnabled) prefs.familySmsUnread else 0
+        noticeText = prefs.noticeText
+        noticeSetAtMs = prefs.noticeSetAtMs
+        // 新到的公告语音提示一次；过了 72 小时自动清掉，不占桌面
+        if (noticeText.isNotBlank()) {
+            if (!ElderNotice.shouldShow(noticeText, noticeSetAtMs, now)) {
+                prefs.noticeText = ""
+                noticeText = ""
+            } else if (prefs.noticeAnnouncedAtMs != noticeSetAtMs) {
+                prefs.noticeAnnouncedAtMs = noticeSetAtMs
+                ElderSpeech.speak(context, "家人给你留了言，点桌面上方的留言可以读给你听")
+            }
+        }
     }
     // v0.12.0：异常才出现的问题提示条（保活没做好时才显示）
     // v0.15.47：点 × 可关闭当前这一组提示；缺项变化（如补开通知/全屏权限）后会自动重新评估
@@ -254,6 +275,17 @@ internal fun HomeContent(
     var showMissedDialog by remember { mutableStateOf(false) }
     var showTodayDialog by remember { mutableStateOf(false) }
     val todayKey = ElderMissedReminders.todayKey(now)
+    // v1.4.0：明天降温穿衣提醒——语音一天最多一次（日期 key 落盘，进程重启后也不重复播）
+    LaunchedEffect(coolingAlert) {
+        if (coolingAlert != null && prefs.lastCoolingAlertDate != todayKey) {
+            prefs.lastCoolingAlertDate = todayKey
+            val r = weatherReading
+            if (r != null) {
+                val speech = io.github.yaoiwi.anxinlauncher.ElderWeatherLogic.coolingAlertText(r.lowC, r.tomorrowLowC)
+                if (speech != null) ElderSpeech.speak(context, speech)
+            }
+        }
+    }
     val lastUpdateAtMs = remember {
         try { context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime } catch (_: Throwable) { 0L }
     }
@@ -693,6 +725,9 @@ internal fun HomeContent(
                 batteryCharging = batteryCharging,
                 ringSilent = ringSilent,
                 familySmsUnread = familySmsUnread,
+                noticeText = noticeText,
+                noticeSetAtMs = noticeSetAtMs,
+                coolingAlert = coolingAlert,
                 setupIssues = setupIssues,
                 dismissedSetupIssuesKey = dismissedSetupIssuesKey,
                 setupIssuesKey = setupIssuesKey,
@@ -739,6 +774,28 @@ internal fun HomeContent(
                     familySmsUnread = 0
                     if (!ElderFamilySmsInbox.openSmsApp(context)) {
                         elderToast(context, "打不开短信应用，请手动打开系统短信")
+                    }
+                },
+                onSpeakNotice = {
+                    val text = noticeText
+                    if (text.isNotBlank()) {
+                        elderToast(context, "家人留言：$text")
+                        ElderSpeech.speak(context, "家人留言：$text")
+                    }
+                },
+                onDismissNotice = {
+                    val text = noticeText
+                    prefs.noticeText = ""
+                    noticeText = ""
+                    val confirm = ElderNotice.dismissConfirmText(text)
+                    elderToast(context, confirm)
+                    ElderSpeech.speak(context, confirm)
+                },
+                onSpeakCooling = {
+                    val r = weatherReading
+                    if (r != null) {
+                        val speech = io.github.yaoiwi.anxinlauncher.ElderWeatherLogic.coolingAlertText(r.lowC, r.tomorrowLowC)
+                        if (speech != null) ElderSpeech.speak(context, speech)
                     }
                 },
                 onOpenMissed = { showMissedDialog = true },

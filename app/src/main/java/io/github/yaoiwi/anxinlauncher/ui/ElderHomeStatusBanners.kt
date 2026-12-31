@@ -102,6 +102,7 @@ import io.github.yaoiwi.anxinlauncher.ElderLog
 import io.github.yaoiwi.anxinlauncher.ElderLunar
 import io.github.yaoiwi.anxinlauncher.ElderMeds
 import io.github.yaoiwi.anxinlauncher.ElderMedsStore
+import io.github.yaoiwi.anxinlauncher.ElderNotice
 import io.github.yaoiwi.anxinlauncher.ElderMissedCalls
 import io.github.yaoiwi.anxinlauncher.ElderMissedReminders
 import io.github.yaoiwi.anxinlauncher.ElderPermissions
@@ -153,6 +154,9 @@ internal fun HomeStatusBanners(
     batteryCharging: Boolean,
     ringSilent: Boolean,
     familySmsUnread: Int,
+    noticeText: String,
+    noticeSetAtMs: Long,
+    coolingAlert: String?,
     setupIssues: List<String>,
     dismissedSetupIssuesKey: String?,
     setupIssuesKey: String,
@@ -171,9 +175,70 @@ internal fun HomeStatusBanners(
     onOpenNotificationAccess: () -> Unit,
     onRestoreRingVolume: () -> Unit,
     onOpenFamilySms: () -> Unit,
+    onSpeakNotice: () -> Unit,
+    onDismissNotice: () -> Unit,
+    onSpeakCooling: () -> Unit,
     onOpenMissed: () -> Unit,
     onOpenBackup: () -> Unit,
 ) {
+            // v1.4.0：家人远程留言公告——大字显示，点正文语音读一遍，点「知道了」立即清掉
+            if (noticeText.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(if (wpStyle) 0.dp else 14.dp))
+                        .background(ElderAccent.copy(alpha = 0.20f))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f).clickable(onClickLabel = "语音读一遍留言") { onSpeakNotice() }) {
+                        Text(
+                            "家人留言：$noticeText",
+                            fontSize = tierSp(16, fontTier),
+                            fontWeight = FontWeight.Bold,
+                            color = ElderAccent,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            "点一下读给你听 · " + ElderNotice.remainText(noticeSetAtMs, now),
+                            fontSize = tierSp(12, fontTier),
+                            color = ElderAccent,
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "知道了",
+                        fontSize = tierSp(15, fontTier),
+                        fontWeight = FontWeight.Bold,
+                        color = ElderAccent,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(onClickLabel = "看完留言点知道了") { onDismissNotice() }
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
+            // v1.4.0：明天明显降温——点一下再读一遍，横幅当天一直显示
+            if (coolingAlert != null) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(if (wpStyle) 0.dp else 14.dp))
+                        .background(ElderAccent.copy(alpha = 0.16f))
+                        .clickable(onClickLabel = "语音读一遍降温提醒") { onSpeakCooling() }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        coolingAlert,
+                        fontSize = tierSp(15, fontTier),
+                        fontWeight = FontWeight.Bold,
+                        color = ElderAccent,
+                    )
+                }
+            }
             // v0.12.0 低电量提醒：电量不足时在桌面顶部显示红条（平时不出现）
             if (batteryTier > 0) {
                 Spacer(Modifier.height(8.dp))

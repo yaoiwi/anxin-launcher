@@ -19,6 +19,7 @@ import java.time.LocalDate
  *  - 只认「管理家人」里的号码 / 姓名，陌生人短信一律忽略；
  *  - 报平安：回复电量、充电状态、今天吃药确认情况、当前位置（不附家庭住址）；
  *  - 找手机：弹全屏提醒并响铃，老人点「找到了」停止；
+ *  - v1.4.0 留言：家人发「留言：内容」把大字公告贴到桌面顶部（72 小时有效），自动回执确认送达；
  *  - v1.3.0 家人新短信提醒（独立默认关开关）：只认家人号码、只累加未读计数，
  *    不保存正文、不朗读、不联网，点桌面横幅跳转系统短信查看。
  */
@@ -55,12 +56,37 @@ class ElderRemoteSmsService : NotificationListenerService() {
             ElderLog.log(app, "SMS", "收到家人${ElderLog.maskName(hit.name)}的新短信，桌面未读=${prefs.familySmsUnread}")
         }
         if (!prefs.remoteSms) return
-        val cmd = ElderRemoteSms.parseCommand(parsed.body) ?: return
+        val cmd = ElderRemoteSms.parseCommand(parsed.body)
+        if (cmd == null) {
+            // v1.4.0：不是短指令时尝试解析「留言：内容」远程公告；两者互不影响
+            val notice = ElderRemoteSms.parseNotice(parsed.body) ?: return
+            handleNotice(app, hit, parsed.sender.ifBlank { title.orEmpty() }, notice)
+            return
+        }
 
         when (cmd) {
             ElderRemoteSms.Command.STATUS -> handleStatus(app, hit, parsed.sender.ifBlank { title.orEmpty() })
             ElderRemoteSms.Command.FIND -> handleFind(app, hit)
         }
+    }
+
+    /**
+     * v1.4.0：远程留言公告——家人发「留言：内容」把大字公告贴到长辈桌面顶部，
+     * 72 小时内有效或长辈点「知道了」消失；自动回执确认送达，让家人不用干等。
+     */
+    private fun handleNotice(app: Context, contact: FamilyContact, senderRaw: String, content: String) {
+        val prefs = ElderPrefs(app)
+        prefs.noticeText = content
+        prefs.noticeSetAtMs = System.currentTimeMillis()
+        prefs.noticeAnnouncedAtMs = 0L // 回桌面时语音提醒一次「家人给你留了言」
+        val granted = app.checkSelfPermission(android.Manifest.permission.SEND_SMS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        val replyPhone = ElderRemoteSms.resolveReplyPhone(senderRaw, contact.phone)
+        val ok = granted && ElderRemoteSms.sendSms(app, replyPhone, ElderRemoteSms.composeNoticeReply(content, true))
+        ElderLog.log(
+            app, "SMS",
+            "收到家人${ElderLog.maskName(contact.name)}的留言（${content.length} 字），${if (ok) "已贴到桌面并回执" else "已贴到桌面，回执未发出"}",
+        )
     }
 
     private fun handleStatus(app: Context, contact: FamilyContact, senderRaw: String) {
