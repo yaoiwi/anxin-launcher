@@ -137,10 +137,10 @@ class ElderV12LogicTest {
         assertTrue(text.contains("当前位置：https://uri.amap.com/marker?position=116.397,39.908"))
         assertFalse(text.contains("家庭住址"))
         assertFalse(text.contains("幸福路"))
-        // 充电中 / 没有药 / 全吃完了；没有定位时如实提示，不回落到家庭住址
+        // 充电中 / 没设置药（v1.4.11：整行不发） / 全吃完了；没有定位时如实提示，不回落到家庭住址
         val charge = ElderRemoteSms.composeStatus(now, 66, true, emptyList(), emptySet(), null)
         assertTrue(charge.contains("正在充电"))
-        assertTrue(charge.contains("今天没有吃药安排"))
+        assertFalse(charge.contains("今天吃药"))
         assertTrue(charge.contains(ElderRemoteSms.LOCATION_UNAVAILABLE_TEXT))
         assertFalse(charge.contains("家庭住址"))
         val allTaken = ElderRemoteSms.composeStatus(now, 50, false, meds, setOf("m1", "m2"), loc)

@@ -145,13 +145,15 @@ object ElderRemoteSms {
         sb.append('\n')
         val taken = meds.filter { it.id in takenIds }
         val pending = meds.filter { it.id !in takenIds }
-        when {
-            meds.isEmpty() -> sb.append("今天没有吃药安排\n")
-            pending.isEmpty() -> sb.append("今天吃药：已全部服用 ✓\n")
-            taken.isEmpty() -> sb.append("今天吃药：还没确认（${pending.joinToString("、") { "${it.name} ${it.time}" }}）\n")
-            else -> sb.append(
-                "今天吃药：已服 ${taken.size} 种；还没确认：${pending.joinToString("、") { "${it.name} ${it.time}" }}\n"
-            )
+        // v1.4.11：没设置吃药时整行不发（不占短信字数、不显摆空信息）
+        if (meds.isNotEmpty()) {
+            when {
+                pending.isEmpty() -> sb.append("今天吃药：已全部服用 ✓\n")
+                taken.isEmpty() -> sb.append("今天吃药：还没确认（${pending.joinToString("、") { "${it.name} ${it.time}" }}）\n")
+                else -> sb.append(
+                    "今天吃药：已服 ${taken.size} 种；还没确认：${pending.joinToString("、") { "${it.name} ${it.time}" }}\n"
+                )
+            }
         }
         val loc = locationText?.trim().orEmpty()
         sb.append(if (loc.isNotEmpty()) loc else LOCATION_UNAVAILABLE_TEXT).append('\n')
