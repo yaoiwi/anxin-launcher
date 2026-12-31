@@ -12,8 +12,8 @@ fun signingValue(env: String, prop: String): String? =
 
 // 安心桌面 / AnxinLauncher（长辈桌面）独立源码工程
 // 包名 io.github.yaoiwi.anxinlauncher，无 root / 无 Xposed；仅手动开启可选天气时联网
-val appVersionCode = 111
-val appVersionName = "1.3.0"
+val appVersionCode = 112
+val appVersionName = "1.3.1"
 
 val storePath = signingValue("KEYSTORE_FILE", "storeFile")
 val storePwd = signingValue("KEYSTORE_PASSWORD", "storePassword")
