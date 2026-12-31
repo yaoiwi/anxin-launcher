@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.yaoiwi.anxinlauncher.ElderKeepAlive
 import io.github.yaoiwi.anxinlauncher.ElderSettingsTabs
 import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 import top.yukonga.miuix.kmp.basic.Text
@@ -62,11 +63,47 @@ fun ElderSettingsScreen(
     val settingsScroll = rememberScrollState()
     LaunchedEffect(state.selectedSettingsTab) { settingsScroll.scrollTo(0) }
 
-    // v1.4.10：微信通知改为整页设置（弹窗窗口太小），点进来、返回键回设置页
-    if (state.showWxSpt) {
-        ElderWxNotifyPage(onBack = { state.showWxSpt = false })
-        ElderSettingsDialogs(state, onDarkModeChange)
-        return
+    // v1.4.10：内容多的设置改为整页（弹窗窗口太小）——点进来、返回键回设置页；
+    // 整页之上仍可叠加权限引导等弹窗（ElderSettingsDialogs 保持渲染）
+    when {
+        state.showWxSpt -> {
+            ElderWxNotifyPage(onBack = { state.showWxSpt = false })
+            ElderSettingsDialogs(state, onDarkModeChange)
+            return
+        }
+        state.showSelfCheck -> {
+            ElderSelfCheckPage(
+                onOpenPermissions = { state.showPermissionGuide = true },
+                onBack = { state.showSelfCheck = false },
+            )
+            ElderSettingsDialogs(state, onDarkModeChange)
+            return
+        }
+        state.showKeepAlive -> {
+            ElderKeepAlivePage(
+                status = state.keepAliveStatus,
+                onOpenDefaultHome = { openDefaultHomeSettings(state.context, state.roleLauncher) },
+                onIgnoreBattery = {
+                    if (!ElderKeepAlive.requestIgnoreBatteryOptimization(state.context)) {
+                        elderToast(state.context, "打不开电池优化页面，请到系统设置 → 电池 → 电池优化里把「安心桌面」设为「不限制」")
+                    }
+                },
+                onOpenAutoStart = {
+                    if (!ElderKeepAlive.openAutoStartSettings(state.context)) {
+                        elderToast(state.context, "已打开应用信息页，请在里面找「自启动 / 后台管理」允许安心桌面")
+                    }
+                },
+                onOpenAppDetails = { ElderKeepAlive.openAppDetails(state.context) },
+                onOpenFullScreenSettings = {
+                    if (!ElderKeepAlive.openFullScreenIntentSettings(state.context)) {
+                        elderToast(state.context, "打不开全屏提醒设置页，请到系统设置 → 应用 → 特殊应用权限 → 全屏通知里允许安心桌面")
+                    }
+                },
+                onBack = { state.showKeepAlive = false },
+            )
+            ElderSettingsDialogs(state, onDarkModeChange)
+            return
+        }
     }
 
     // v0.15.45：平板横屏表单限宽居中，避免一行文字与开关相隔过远；手机保持全宽

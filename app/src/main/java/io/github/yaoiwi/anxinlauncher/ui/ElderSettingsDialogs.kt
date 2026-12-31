@@ -218,29 +218,7 @@ internal fun ElderSettingsDialogs(state: ElderSettingsState, onDarkModeChange: (
             },
         )
     }
-    if (state.showKeepAlive) {
-        ElderKeepAliveDialog(
-            status = state.keepAliveStatus,
-            onOpenDefaultHome = { openDefaultHomeSettings(state.context, state.roleLauncher) },
-            onIgnoreBattery = {
-                if (!ElderKeepAlive.requestIgnoreBatteryOptimization(state.context)) {
-                    elderToast(state.context, "打不开电池优化页面，请到系统设置 → 电池 → 电池优化里把「安心桌面」设为「不限制」")
-                }
-            },
-            onOpenAutoStart = {
-                if (!ElderKeepAlive.openAutoStartSettings(state.context)) {
-                    elderToast(state.context, "已打开应用信息页，请在里面找「自启动 / 后台管理」允许安心桌面")
-                }
-            },
-            onOpenAppDetails = { ElderKeepAlive.openAppDetails(state.context) },
-            onOpenFullScreenSettings = {
-                if (!ElderKeepAlive.openFullScreenIntentSettings(state.context)) {
-                    elderToast(state.context, "打不开全屏提醒设置页，请到系统设置 → 应用 → 特殊应用权限 → 全屏通知里允许安心桌面")
-                }
-            },
-            onDismiss = { state.showKeepAlive = false },
-        )
-    }
+    // v1.4.10：保持运行（保活检查）与一键自检改为整页，渲染接线移到 ElderSettingsScreen 的整页分支
     if (state.showPermissionGuide) {
         ElderPermissionGuideDialog(
             items = state.permissionItems,
@@ -258,14 +236,7 @@ internal fun ElderSettingsDialogs(state: ElderSettingsState, onDarkModeChange: (
             onDismiss = { state.showPermissionGuide = false },
         )
     }
-    // v1.4.8：一键自检（紧急求助 / 报平安 / 自动报平安统一检查，只看不发）
-    if (state.showSelfCheck) {
-        ElderSelfCheckDialog(
-            onOpenPermissions = { state.showPermissionGuide = true },
-            onDismiss = { state.showSelfCheck = false },
-        )
-    }
-    // v1.4.8：每日自动报平安的发送时间设置
+    // v1.4.10：每日自动报平安的发送时间设置
     if (state.showAutoCheckInTime) {
         ElderAutoCheckInTimeDialog(
             currentTime = try { ElderPrefs(state.context).autoCheckInTime } catch (_: Throwable) { ElderAutoCheckIn.DEFAULT_TIME },

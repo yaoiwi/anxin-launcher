@@ -2,17 +2,21 @@ package io.github.yaoiwi.anxinlauncher.ui
 
 import android.os.Build
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,16 +24,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import io.github.yaoiwi.anxinlauncher.ElderKeepAlive
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import androidx.compose.foundation.layout.widthIn
-import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 
 /**
- * v0.10.0：保活（保持运行）共用清单——设置页「保持运行」弹窗与首次向导第 2 步共用。
+ * v0.10.0：保活（保持运行）共用清单——设置页「保持运行」整页与首次向导第 2 步共用。
  * 系统能检测的项（默认桌面 / 电池优化 / 后台限制 / 通知）实时显示 ✓ 或按钮；
  * 检测不了的项（自启动 / 最近任务加锁）如实写明需要手动确认，不假装已完成。
  */
@@ -93,50 +93,81 @@ internal fun KeepAliveChecklist(
     }
 }
 
-/** 设置页「保持运行（保活检查）」弹窗：逐项检查并跳转系统页面 */
+/**
+ * v1.4.10：保活检查整页（替代原弹窗——弹窗窗口太小，逐项说明与厂商提示挤在一起）。
+ *
+ * 从「子女设置 → 保持运行（保活检查）」或配置清单「保活」项点进来：逐项检查并可跳转
+ * 系统页面；返回键 / 顶栏「返回」回设置页。所有设置都走系统自带页面，不 root、不常驻后台服务。
+ */
 @Composable
-internal fun ElderKeepAliveDialog(
+internal fun ElderKeepAlivePage(
     status: ElderKeepAlive.Status,
     onOpenDefaultHome: () -> Unit,
     onIgnoreBattery: () -> Unit,
     onOpenAutoStart: () -> Unit,
     onOpenAppDetails: () -> Unit,
     onOpenFullScreenSettings: () -> Unit,
-    onDismiss: () -> Unit,
+    onBack: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SettingsBg)
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+    ) {
+        // —— 顶栏：返回 + 标题 ——
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "‹ 返回",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = SettingsAccent,
+                modifier = Modifier
+                    .clickable { onBack() }
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                "保持运行（保活检查）",
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = SettingsInk,
+            )
+        }
+
+        // —— 内容区独立滚动 ——
         Column(
             modifier = Modifier
-                .fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(MiuixTheme.colorScheme.surface)
-                .padding(20.dp),
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
         ) {
-            Text("保持运行（保活检查）", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(6.dp))
             Text(
                 "安心桌面设为默认桌面后，系统会优先保留；再花 1 分钟把下面几项做好，" +
                     "国产手机的一键清理、省电模式才不容易把提醒和微信助手杀掉。" +
                     "所有设置都走系统自带页面，不 root、不常驻后台服务。",
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                color = SettingsSubInk,
             )
             Spacer(Modifier.height(12.dp))
-            LazyColumn(modifier = Modifier.heightIn(max = 410.dp)) {
-                item {
-                    KeepAliveChecklist(
-                        status = status,
-                        onOpenDefaultHome = onOpenDefaultHome,
-                        onIgnoreBattery = onIgnoreBattery,
-                        onOpenAutoStart = onOpenAutoStart,
-                        onOpenAppDetails = onOpenAppDetails,
-                        onOpenFullScreenSettings = onOpenFullScreenSettings,
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            AppButton(text = "完成", modifier = Modifier.fillMaxWidth(), onClick = onDismiss)
+
+            KeepAliveChecklist(
+                status = status,
+                onOpenDefaultHome = onOpenDefaultHome,
+                onIgnoreBattery = onIgnoreBattery,
+                onOpenAutoStart = onOpenAutoStart,
+                onOpenAppDetails = onOpenAppDetails,
+                onOpenFullScreenSettings = onOpenFullScreenSettings,
+            )
+            Spacer(Modifier.height(24.dp))
         }
     }
 }

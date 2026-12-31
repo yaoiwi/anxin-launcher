@@ -1,32 +1,34 @@
 package io.github.yaoiwi.anxinlauncher.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import io.github.yaoiwi.anxinlauncher.ElderAutoCheckIn
 import io.github.yaoiwi.anxinlauncher.ElderFamilyStore
 import io.github.yaoiwi.anxinlauncher.ElderInfoCardStore
@@ -41,13 +43,16 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * v1.4.8：一键自检弹窗——紧急求助 / 报平安与找手机 / 每日自动报平安三大链路的
- * 开关、权限、接收人状态与短信内容预览收在一起；只读展示，不真发短信。
+ * v1.4.10：一键自检整页（替代 v1.4.8 的弹窗——弹窗窗口太小，三条链路的检查项挤在一起）。
+ *
+ * 紧急求助 / 报平安与找手机 / 每日自动报平安三条链路的开关、权限、接收人状态与
+ * 短信内容预览整页滚动排版；只读展示，不真发短信。返回键 / 顶栏「返回」回设置页；
+ * 有缺权限时底部给「去权限管理」，权限弹窗覆盖在整页之上，关闭后回到本页继续看。
  */
 @Composable
-internal fun ElderSelfCheckDialog(
+internal fun ElderSelfCheckPage(
     onOpenPermissions: () -> Unit,
-    onDismiss: () -> Unit,
+    onBack: () -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { ElderPrefs(context) }
@@ -104,38 +109,64 @@ internal fun ElderSelfCheckDialog(
         ElderRemoteSms.composeStatusNow(context, "当前位置：高德地图链接（发送时实时获取）")
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(SettingsBg)
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+    ) {
+        // —— 顶栏：返回 + 标题 ——
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "‹ 返回",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = SettingsAccent,
+                modifier = Modifier
+                    .clickable { onBack() }
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                "一键自检",
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                color = SettingsInk,
+            )
+        }
+
+        // —— 内容区独立滚动 ——
         Column(
             modifier = Modifier
-                .fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(MiuixTheme.colorScheme.surface)
-                .padding(20.dp),
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
         ) {
-            Text("一键自检", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = MiuixTheme.colorScheme.onSurface)
-            Spacer(Modifier.height(4.dp))
             Text(
                 "紧急求助、报平安、自动报平安三条短信链路的状态都在这里；只做检查与预览，不会真的发短信。",
-                fontSize = 13.sp, lineHeight = 19.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                color = SettingsSubInk,
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
-            LazyColumn(
-                modifier = Modifier.heightIn(max = 400.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                sections.forEachIndexed { index, section ->
-                    item(key = "${section.key}_header") {
-                        if (index > 0) Spacer(Modifier.height(4.dp))
-                        Text(
-                            "${if (section.allOk) "✓" else "!"} ${section.title}",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (section.allOk) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
-                        )
-                    }
-                    items(section.items, key = { "${section.key}_${it.key}" }) { item ->
+            sections.forEachIndexed { index, section ->
+                Text(
+                    "${if (section.allOk) "✓" else "!"} ${section.title}",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (section.allOk) MiuixTheme.colorScheme.primary else SettingsInk,
+                )
+                Spacer(Modifier.height(6.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    section.items.forEach { item ->
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -144,66 +175,58 @@ internal fun ElderSelfCheckDialog(
                                     if (item.ok) MiuixTheme.colorScheme.surfaceVariant
                                     else MiuixTheme.colorScheme.onErrorContainer.copy(alpha = 0.08f)
                                 )
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
                         ) {
-                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     if (item.ok) "✓" else "✗",
-                                    fontSize = 14.sp,
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (item.ok) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.error,
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     item.title,
-                                    fontSize = 14.sp,
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = MiuixTheme.colorScheme.onSurface,
+                                    color = SettingsInk,
                                 )
                             }
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 item.detail,
-                                fontSize = 12.sp, lineHeight = 17.sp,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                fontSize = 13.sp, lineHeight = 18.sp,
+                                color = SettingsSubInk,
                             )
                         }
                     }
                 }
-
-                item(key = "preview_sos") {
-                    Spacer(Modifier.height(8.dp))
-                    Text("求助短信内容预览", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SettingsSubInk)
-                    Spacer(Modifier.height(4.dp))
-                    PreviewBlock(ElderSelfCheck.sosPreviewBody(medicalSummary))
-                }
-                if (checkInPreview != null) {
-                    item(key = "preview_checkin") {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            "报平安短信内容预览（自动报平安与家人指令回复相同）",
-                            fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SettingsSubInk,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        PreviewBlock(checkInPreview)
-                    }
-                }
+                if (index < sections.lastIndex) Spacer(Modifier.height(14.dp))
             }
 
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (needPermissions) {
-                    AppButton(
-                        text = "去权限管理",
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            onDismiss()
-                            onOpenPermissions()
-                        },
-                    )
-                }
-                AppButton(text = "完成", modifier = Modifier.weight(1f), onClick = onDismiss)
+            Spacer(Modifier.height(16.dp))
+            Text("求助短信内容预览", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = SettingsSubInk)
+            Spacer(Modifier.height(6.dp))
+            PreviewBlock(ElderSelfCheck.sosPreviewBody(medicalSummary))
+            if (checkInPreview != null) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "报平安短信内容预览（自动报平安与家人指令回复相同）",
+                    fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = SettingsSubInk,
+                )
+                Spacer(Modifier.height(6.dp))
+                PreviewBlock(checkInPreview)
             }
+
+            if (needPermissions) {
+                Spacer(Modifier.height(16.dp))
+                AppButton(
+                    text = "去权限管理",
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = onOpenPermissions,
+                )
+            }
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
@@ -219,15 +242,16 @@ private fun PreviewBlock(text: String) {
     ) {
         Text(
             text,
-            fontSize = 12.sp, lineHeight = 17.sp,
+            fontSize = 13.sp, lineHeight = 18.sp,
             fontFamily = FontFamily.Default,
-            color = MiuixTheme.colorScheme.onSurface,
+            color = SettingsInk,
         )
     }
 }
 
 /**
  * v1.4.8：每日自动报平安的发送时间设置弹窗（HH:mm，复用吃药时间的校验规则）。
+ * 内容很短，保持弹窗形式；由设置页远程看护组的「自动报平安发送时间」行触发。
  */
 @Composable
 internal fun ElderAutoCheckInTimeDialog(
@@ -237,7 +261,10 @@ internal fun ElderAutoCheckInTimeDialog(
 ) {
     var raw by remember { mutableStateOf(currentTime) }
     val normalized = ElderMeds.normalizeTime(raw)
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp)
@@ -245,12 +272,12 @@ internal fun ElderAutoCheckInTimeDialog(
                 .background(MiuixTheme.colorScheme.surface)
                 .padding(20.dp),
         ) {
-            Text("自动报平安发送时间", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = MiuixTheme.colorScheme.onSurface)
+            Text("自动报平安发送时间", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = SettingsInk)
             Spacer(Modifier.height(4.dp))
             Text(
                 "每天到这个时间自动给家人发一条报平安（24 小时制，如 20:00）。",
                 fontSize = 13.sp, lineHeight = 19.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                color = SettingsSubInk,
             )
             Spacer(Modifier.height(10.dp))
             TextField(
