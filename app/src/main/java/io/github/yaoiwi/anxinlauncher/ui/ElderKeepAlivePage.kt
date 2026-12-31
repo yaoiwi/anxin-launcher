@@ -1,9 +1,10 @@
 package io.github.yaoiwi.anxinlauncher.ui
 
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,11 +21,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yaoiwi.anxinlauncher.ElderKeepAlive
+import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -109,46 +117,45 @@ internal fun ElderKeepAlivePage(
     onOpenFullScreenSettings: () -> Unit,
     onBack: () -> Unit,
 ) {
+    // 系统返回键 / 返回手势与顶栏返回一致：回到设置页（v1.4.12 修复此前返回键直接关掉整个设置）
+    BackHandler { onBack() }
+    // v1.4.12：平板限宽居中，与设置主页一致
+    val windowWidthDp =
+        with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val contentWidthDp = ElderTabletLayout.settingsContentWidthDp(windowWidthDp.value).dp
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(SettingsBg)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
+            .background(SettingsBg),
     ) {
-        // —— 顶栏：返回 + 标题 ——
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "‹ 返回",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = SettingsAccent,
-                modifier = Modifier
-                    .clickable { onBack() }
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                "保持运行（保活检查）",
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = SettingsInk,
-            )
-        }
+        // —— 顶栏：Miuix 标准返回栏 ——
+        SmallTopAppBar(
+            title = "保持运行（保活检查）",
+            color = SettingsBg,
+            titleColor = SettingsInk,
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(imageVector = MiuixIcons.Back, contentDescription = "返回")
+                }
+            },
+        )
 
-        // —— 内容区独立滚动 ——
-        Column(
+        // —— 内容区独立滚动 + 限宽居中 ——
+        Box(
             modifier = Modifier
-                .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                .weight(1f),
+            contentAlignment = Alignment.TopCenter,
         ) {
+            Column(
+                modifier = Modifier
+                    .width(contentWidthDp)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp),
+            ) {
             Text(
                 "安心桌面设为默认桌面后，系统会优先保留；再花 1 分钟把下面几项做好，" +
                     "国产手机的一键清理、省电模式才不容易把提醒和微信助手杀掉。" +
@@ -168,6 +175,7 @@ internal fun ElderKeepAlivePage(
                 onOpenFullScreenSettings = onOpenFullScreenSettings,
             )
             Spacer(Modifier.height(24.dp))
+            }
         }
     }
 }

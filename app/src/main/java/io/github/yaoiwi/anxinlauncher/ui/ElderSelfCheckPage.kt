@@ -1,8 +1,9 @@
 package io.github.yaoiwi.anxinlauncher.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -25,6 +25,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -38,8 +40,13 @@ import io.github.yaoiwi.anxinlauncher.ElderRemoteSms
 import io.github.yaoiwi.anxinlauncher.ElderSosSms
 import io.github.yaoiwi.anxinlauncher.ElderSelfCheck
 import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -53,21 +60,23 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun ElderSelfCheckPage(
     onOpenPermissions: () -> Unit,
     onBack: () -> Unit,
+    refreshKey: Int = 0,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { ElderPrefs(context) }
-    val smsGranted = remember { ElderSosSms.hasSmsPermission(context) }
-    val locationGranted = remember {
+    // v1.4.12：权限检查以 refreshKey（permissionVersion，授权回来自动递增）为 key，勾选状态即时刷新
+    val smsGranted = remember(refreshKey) { ElderSosSms.hasSmsPermission(context) }
+    val locationGranted = remember(refreshKey) {
         context.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED ||
             context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
     }
-    val fineGranted = remember {
+    val fineGranted = remember(refreshKey) {
         context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
     }
-    val notificationAccess = remember { ElderRemoteSms.hasNotificationAccess(context) }
+    val notificationAccess = remember(refreshKey) { ElderRemoteSms.hasNotificationAccess(context) }
     val family = remember { try { ElderFamilyStore(context).load() } catch (_: Throwable) { emptyList() } }
     val selectedIds = remember { try { prefs.sosRecipientIds } catch (_: Throwable) { "" } }
     val targets = remember { ElderSosSms.recipientContacts(family, selectedIds) }
@@ -109,46 +118,45 @@ internal fun ElderSelfCheckPage(
         ElderRemoteSms.composeStatusNow(context, "当前位置：高德地图链接（发送时实时获取）")
     }
 
+    // 系统返回键 / 返回手势与顶栏返回一致：回到设置页（v1.4.12 修复此前返回键直接关掉整个设置）
+    BackHandler { onBack() }
+    // v1.4.12：平板限宽居中，与设置主页一致
+    val windowWidthDp =
+        with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val contentWidthDp = ElderTabletLayout.settingsContentWidthDp(windowWidthDp.value).dp
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(SettingsBg)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
+            .background(SettingsBg),
     ) {
-        // —— 顶栏：返回 + 标题 ——
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "‹ 返回",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = SettingsAccent,
-                modifier = Modifier
-                    .clickable { onBack() }
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                "一键自检",
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = SettingsInk,
-            )
-        }
+        // —— 顶栏：Miuix 标准返回栏 ——
+        SmallTopAppBar(
+            title = "一键自检",
+            color = SettingsBg,
+            titleColor = SettingsInk,
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(imageVector = MiuixIcons.Back, contentDescription = "返回")
+                }
+            },
+        )
 
-        // —— 内容区独立滚动 ——
-        Column(
+        // —— 内容区独立滚动 + 限宽居中 ——
+        Box(
             modifier = Modifier
-                .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                .weight(1f),
+            contentAlignment = Alignment.TopCenter,
         ) {
+            Column(
+                modifier = Modifier
+                    .width(contentWidthDp)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp),
+            ) {
             Text(
                 "紧急求助、报平安、自动报平安三条短信链路的状态都在这里；只做检查与预览，不会真的发短信。",
                 fontSize = 13.sp,
@@ -227,6 +235,7 @@ internal fun ElderSelfCheckPage(
                 )
             }
             Spacer(Modifier.height(24.dp))
+            }
         }
     }
 }

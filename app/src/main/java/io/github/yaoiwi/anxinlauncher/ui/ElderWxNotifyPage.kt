@@ -1,7 +1,8 @@
 package io.github.yaoiwi.anxinlauncher.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,13 +21,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yaoiwi.anxinlauncher.ElderPrefs
 import io.github.yaoiwi.anxinlauncher.ElderPushPlus
+import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -48,47 +56,45 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
     var token by remember { mutableStateOf(prefs.pushPlusToken) }
     val tokenValid = ElderPushPlus.isValidToken(token)
     val tokenChanged = token.trim() != prefs.pushPlusToken
+    // 系统返回键 / 返回手势与顶栏返回一致：回到设置页（v1.4.12 修复此前返回键直接关掉整个设置）
+    BackHandler { onBack() }
+    // v1.4.12：平板限宽居中，与设置主页一致，避免横屏一行文字过长
+    val windowWidthDp =
+        with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val contentWidthDp = ElderTabletLayout.settingsContentWidthDp(windowWidthDp.value).dp
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(SettingsBg)
-            .statusBarsPadding()
-            .navigationBarsPadding(),
+            .background(SettingsBg),
     ) {
-        // —— 顶栏：返回 + 标题 ——
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "‹ 返回",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = SettingsAccent,
-                modifier = Modifier
-                    .clickable { onBack() }
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                "微信通知",
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = SettingsInk,
-            )
-        }
+        // —— 顶栏：Miuix 标准返回栏（v1.4.12 从手写「‹ 返回」文本改为官方组件）——
+        SmallTopAppBar(
+            title = "微信通知",
+            color = SettingsBg,
+            titleColor = SettingsInk,
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(imageVector = MiuixIcons.Back, contentDescription = "返回")
+                }
+            },
+        )
 
-        // —— 内容区独立滚动 ——
-        Column(
+        // —— 内容区独立滚动 + 限宽居中 ——
+        Box(
             modifier = Modifier
-                .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
+                .weight(1f),
+            contentAlignment = Alignment.TopCenter,
         ) {
+            Column(
+                modifier = Modifier
+                    .width(contentWidthDp)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp),
+            ) {
             Text(
                 "报平安和紧急求助除了短信，还可以推送到家人微信：免费、不容易漏看，短信永远兜底。",
                 fontSize = 13.sp,
@@ -251,6 +257,7 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(24.dp))
+            }
         }
     }
 }

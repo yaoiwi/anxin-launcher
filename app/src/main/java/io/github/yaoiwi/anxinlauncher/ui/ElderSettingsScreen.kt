@@ -1,5 +1,12 @@
 package io.github.yaoiwi.anxinlauncher.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -63,52 +70,20 @@ fun ElderSettingsScreen(
     val settingsScroll = rememberScrollState()
     LaunchedEffect(state.selectedSettingsTab) { settingsScroll.scrollTo(0) }
 
-    // v1.4.10：内容多的设置改为整页（弹窗窗口太小）——点进来、返回键回设置页；
-    // 整页之上仍可叠加权限引导等弹窗（ElderSettingsDialogs 保持渲染）
-    when {
-        state.showWxSpt -> {
-            ElderWxNotifyPage(onBack = { state.showWxSpt = false })
-            ElderSettingsDialogs(state, onDarkModeChange)
-            return
+    // v1.4.12：二级页导航——点进出整页、返回回列表（页面内 BackHandler 接管系统返回键）；
+    // 切换带滑动转场；整页之上仍可叠加权限引导等弹窗（ElderSettingsDialogs 保持渲染）
+    val subPage =
+        when {
+            state.showWxSpt -> SettingsSubPage.WX_NOTIFY
+            state.showSelfCheck -> SettingsSubPage.SELF_CHECK
+            state.showKeepAlive -> SettingsSubPage.KEEP_ALIVE
+            else -> null
         }
-        state.showSelfCheck -> {
-            ElderSelfCheckPage(
-                onOpenPermissions = { state.showPermissionGuide = true },
-                onBack = { state.showSelfCheck = false },
-            )
-            ElderSettingsDialogs(state, onDarkModeChange)
-            return
-        }
-        state.showKeepAlive -> {
-            ElderKeepAlivePage(
-                status = state.keepAliveStatus,
-                onOpenDefaultHome = { openDefaultHomeSettings(state.context, state.roleLauncher) },
-                onIgnoreBattery = {
-                    if (!ElderKeepAlive.requestIgnoreBatteryOptimization(state.context)) {
-                        elderToast(state.context, "打不开电池优化页面，请到系统设置 → 电池 → 电池优化里把「安心桌面」设为「不限制」")
-                    }
-                },
-                onOpenAutoStart = {
-                    if (!ElderKeepAlive.openAutoStartSettings(state.context)) {
-                        elderToast(state.context, "已打开应用信息页，请在里面找「自启动 / 后台管理」允许安心桌面")
-                    }
-                },
-                onOpenAppDetails = { ElderKeepAlive.openAppDetails(state.context) },
-                onOpenFullScreenSettings = {
-                    if (!ElderKeepAlive.openFullScreenIntentSettings(state.context)) {
-                        elderToast(state.context, "打不开全屏提醒设置页，请到系统设置 → 应用 → 特殊应用权限 → 全屏通知里允许安心桌面")
-                    }
-                },
-                onBack = { state.showKeepAlive = false },
-            )
-            ElderSettingsDialogs(state, onDarkModeChange)
-            return
-        }
-    }
 
     // v0.15.45：平板横屏表单限宽居中，避免一行文字与开关相隔过远；手机保持全宽
-    val settingsWindowWidthDp =
-        with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val mainContent: @Composable () -> Unit = {
+        val settingsWindowWidthDp =
+            with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
     Box(modifier = Modifier.fillMaxSize().background(SettingsBg)) {
         Column(
             modifier =
@@ -230,7 +205,59 @@ fun ElderSettingsScreen(
             )
         }
     }
+    }
 
-    // 全部设置弹窗（导出/导入口令、PIN、磁贴、家人、吃药、提醒、SOS 接收人、体检、天气、保活、权限、自检等）
+    // v1.4.12：设置列表 ↔ 二级页切换带滑动转场（进：新页从右滑入；退：旧页向右滑出），
+    // 与主流 NavHost / Miuix NavDisplay 的页面转场观感一致
+    AnimatedContent(
+        targetState = subPage,
+        transitionSpec = {
+            val forward = targetState != null
+            val enter = slideInHorizontally(tween(220)) { full -> if (forward) full else -full / 2 } +
+                fadeIn(tween(220))
+            val exit = slideOutHorizontally(tween(220)) { full -> if (forward) -full / 3 else full } +
+                fadeOut(tween(220))
+            enter togetherWith exit
+        },
+        label = "settingsSubPage",
+    ) { page ->
+        when (page) {
+            SettingsSubPage.WX_NOTIFY -> ElderWxNotifyPage(onBack = { state.showWxSpt = false })
+            SettingsSubPage.SELF_CHECK ->
+                ElderSelfCheckPage(
+                    onOpenPermissions = { state.showPermissionGuide = true },
+                    onBack = { state.showSelfCheck = false },
+                    refreshKey = state.permissionVersion,
+                )
+            SettingsSubPage.KEEP_ALIVE ->
+                ElderKeepAlivePage(
+                    status = state.keepAliveStatus,
+                    onOpenDefaultHome = { openDefaultHomeSettings(state.context, state.roleLauncher) },
+                    onIgnoreBattery = {
+                        if (!ElderKeepAlive.requestIgnoreBatteryOptimization(state.context)) {
+                            elderToast(state.context, "打不开电池优化页面，请到系统设置 → 电池 → 电池优化里把「安心桌面」设为「不限制」")
+                        }
+                    },
+                    onOpenAutoStart = {
+                        if (!ElderKeepAlive.openAutoStartSettings(state.context)) {
+                            elderToast(state.context, "已打开应用信息页，请在里面找「自启动 / 后台管理」允许安心桌面")
+                        }
+                    },
+                    onOpenAppDetails = { ElderKeepAlive.openAppDetails(state.context) },
+                    onOpenFullScreenSettings = {
+                        if (!ElderKeepAlive.openFullScreenIntentSettings(state.context)) {
+                            elderToast(state.context, "打不开全屏提醒设置页，请到系统设置 → 应用 → 特殊应用权限 → 全屏通知里允许安心桌面")
+                        }
+                    },
+                    onBack = { state.showKeepAlive = false },
+                )
+            null -> mainContent()
+        }
+    }
+
+    // 全部设置弹窗（导出/导入口令、PIN、磁贴、家人、吃药、提醒、SOS 接收人、体检、天气、保活、权限、自检等；二级页之上也可叠加）
     ElderSettingsDialogs(state, onDarkModeChange)
 }
+
+/** v1.4.12：设置二级页（整页接管设置界面）；null 表示设置列表主页 */
+private enum class SettingsSubPage { WX_NOTIFY, SELF_CHECK, KEEP_ALIVE }
