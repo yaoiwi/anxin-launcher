@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 13+ 主题图标单色层：保留 2×2 磁贴轮廓，由系统统一着色 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M33,25h11a8,8 0,0 1,8 8v11a8,8 0,0 1,-8 8H33a8,8 0,0 1,-8 -8V33a8,8 0,0 1,8 -8z M64,25h11a8,8 0,0 1,8 8v11a8,8 0,0 1,-8 8H64a8,8 0,0 1,-8 -8V33a8,8 0,0 1,8 -8z M33,56h11a8,8 0,0 1,8 8v11a8,8 0,0 1,-8 8H33a8,8 0,0 1,-8 -8V64a8,8 0,0 1,8 -8z M64,56h11a8,8 0,0 1,8 8v11a8,8 0,0 1,-8 8H64a8,8 0,0 1,-8 -8V64a8,8 0,0 1,8 -8z" />
+</vector>
