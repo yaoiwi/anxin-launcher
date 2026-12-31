@@ -181,7 +181,7 @@ internal class ElderSettingsState(val context: Context, requestedPanel: String?)
     var showSelfCheck by mutableStateOf(false)
     var showAutoCheckInTime by mutableStateOf(false)
 
-    // v1.4.10：微信通知（WxPusher 双通道）整页设置开关（v1.4.9 弹窗窗口太小，改为点进整页）
+    // v1.4.10/v1.4.11：微信通知（PushPlus 双通道）整页设置开关（v1.4.9 弹窗窗口太小，改为点进整页）
     var showWxSpt by mutableStateOf(false)
 
     // v0.8.1：默认电话卡选择（-1 跟随系统 / 0 卡1 / 1 卡2）

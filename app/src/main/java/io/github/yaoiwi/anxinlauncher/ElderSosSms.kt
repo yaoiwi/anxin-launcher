@@ -448,7 +448,7 @@ object ElderSosSms {
 
         // v1.4.9：双通道——求助短信永远先发（保命消息不能赌微信）；配置了微信通知时
         // 同时尽力推一条到家人微信（失败只记日志，不回落重复短信）
-        try { ElderWxPusher.sendBestEffort(app, body, "紧急求助") } catch (_: Throwable) {}
+        try { ElderPushPlus.sendBestEffort(app, body, "紧急求助") } catch (_: Throwable) {}
 
         // 超时兜底：若 ROM 没回调部分 sentIntent，按未确认收尾，避免界面一直停在「正在发送」
         mainHandler.postDelayed({

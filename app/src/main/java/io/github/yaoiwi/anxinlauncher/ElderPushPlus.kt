@@ -7,24 +7,25 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * v1.4.9：微信通知（WxPusher 双通道，默认关闭，子女显式开启）。
+ * v1.4.11：微信通知改用 PushPlus（推送加）通道（默认关闭，子女显式开启），替代 v1.4.9 的 WxPusher。
  *
- * 微信没有给个人号发消息的官方 API，唯一合规通道是公众号/服务的推送平台。这里用 WxPusher
- * 的「极简推送 SPT」：家人在 WxPusher App 里绑定微信后复制自己的推送令牌（SPT_ 开头），
- * 填进设置页即可。本 App 只发一条 HTTPS 请求，全程不登录、不读取微信。
+ * 家人操作更简单：微信扫码关注公众号「pushplus 推送加」→ 官网（https://www.pushplus.plus）
+ * 微信登录后在首页复制自己的 token 填进设置页即可，不用安装任何 App。
+ * 本 App 只发一条 HTTPS 请求，全程不登录、不读取微信。
  *
  *  - 报平安 / 每日自动报平安：微信优先，推送失败自动回落短信（省短信费且家人必看）；
  *  - 紧急求助：短信永远先发（保命消息不能赌微信），配置了微信时同时尽力推一条到家人微信；
- *  - 注意：WxPusher 微信渠道每人每天约 10 条额度，超限由短信兜底，不影响保命链路；
- *  - 隐私：开启并配置 SPT 后，报平安/求助正文（含位置链接）经 WxPusher 服务器中转，
+ *  - 注意：PushPlus 要求完成实名认证后才能调用发送接口（2024-08 起），免费条数有限，
+ *    超限由短信兜底，不影响保命链路；
+ *  - 隐私：开启并配置 token 后，报平安/求助正文（含位置链接）经 PushPlus 服务器中转，
  *    未配置时完全不联网，与 v1.4.8 之前一致。见 COMPLIANCE.md。
  */
-object ElderWxPusher {
-    /** WxPusher 极简推送接口（官方文档：https://wxpusher.zjiecode.com/docs） */
-    const val API_SIMPLE_PUSH = "https://wxpusher.zjiecode.com/api/send/message/simple-push"
+object ElderPushPlus {
+    /** PushPlus 一对一消息接口（官方文档：https://pushplus.plus/push1.html） */
+    const val API_SEND = "https://www.pushplus.plus/send"
 
-    /** 通知摘要截断上限（WxPusher 限制 100 字，留余量） */
-    const val SUMMARY_MAX = 90
+    /** 消息标题截断上限（保守取值，避免超长被拒） */
+    const val TITLE_MAX = 50
 
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 15_000
@@ -33,12 +34,11 @@ object ElderWxPusher {
 
     // —— 纯函数（JVM 单测覆盖） ——
 
-    /** SPT 令牌校验（纯函数）：SPT_ 前缀 + 合法字符，防手滑粘贴错内容 */
-    fun isValidSpt(spt: String?): Boolean {
-        val s = spt?.trim().orEmpty()
-        if (!s.startsWith("SPT_")) return false
-        if (s.length !in 8..128) return false
-        return s.all { it.isLetterOrDigit() || it == '_' }
+    /** PushPlus token 校验（纯函数）：8–64 位字母数字（官网 token 为 32 位十六进制，宽松接受），防手滑粘贴错内容 */
+    fun isValidToken(token: String?): Boolean {
+        val s = token?.trim().orEmpty()
+        if (s.length !in 8..64) return false
+        return s.all { it.isLetterOrDigit() }
     }
 
     /** JSON 字符串转义（纯函数）：手工拼请求体，不依赖 Android 的 org.json（JVM 单测可跑） */
@@ -60,38 +60,38 @@ object ElderWxPusher {
         }
     }
 
-    /** 组极简推送请求体（纯函数）：contentType=1 纯文本；summary 空则不带 */
-    fun buildSimplePushBody(spt: String, content: String, summary: String? = null): String {
-        val sb = StringBuilder("{\"spt\":\"")
-            .append(escapeJson(spt.trim()))
+    /** 组发送请求体（纯函数）：template=txt 纯文本；title 为空则不带 */
+    fun buildSendBody(token: String, content: String, title: String? = null): String {
+        val sb = StringBuilder("{\"token\":\"")
+            .append(escapeJson(token.trim()))
             .append("\",\"content\":\"")
             .append(escapeJson(content))
             .append('"')
-        val sm = summary?.trim().orEmpty()
-        if (sm.isNotEmpty()) {
-            sb.append(",\"summary\":\"").append(escapeJson(sm.take(SUMMARY_MAX))).append('"')
+        val t = title?.trim().orEmpty()
+        if (t.isNotEmpty()) {
+            sb.append(",\"title\":\"").append(escapeJson(t.take(TITLE_MAX))).append('"')
         }
-        sb.append(",\"contentType\":1}")
+        sb.append(",\"template\":\"txt\"}")
         return sb.toString()
     }
 
     /**
-     * 判断响应是否受理成功（纯函数）：取响应里第一个 "code" 字段（顶层），1000 表示任务已受理。
-     * 失败时 WxPusher 顶层 code 为 1001 等；空响应 / 非 JSON 一律视为失败（回落短信）。
+     * 判断响应是否受理成功（纯函数）：取响应里第一个 "code" 字段（顶层），200 表示请求成功。
+     * 失败时 PushPlus 顶层 code 为 903（token 无效）等；空响应 / 非 JSON 一律视为失败（回落短信）。
      */
     fun parseResponseOk(responseBody: String?): Boolean {
         val body = responseBody.orEmpty()
         if (body.isBlank()) return false
         val m = Regex("\"code\"\\s*:\\s*(\\d+)").find(body) ?: return false
-        return m.groupValues[1] == "1000"
+        return m.groupValues[1] == "200"
     }
 
-    /** 微信通道是否就绪（纯函数）：开关打开且 SPT 有效 */
-    fun weChatReady(wxNotifyEnabled: Boolean, spt: String): Boolean =
-        wxNotifyEnabled && isValidSpt(spt)
+    /** 微信通道是否就绪（纯函数）：开关打开且 token 有效 */
+    fun weChatReady(wxNotifyEnabled: Boolean, token: String): Boolean =
+        wxNotifyEnabled && isValidToken(token)
 
     fun weChatReady(prefs: ElderPrefs): Boolean = try {
-        weChatReady(prefs.wxNotifyEnabled, prefs.wxPusherSpt)
+        weChatReady(prefs.wxNotifyEnabled, prefs.pushPlusToken)
     } catch (_: Throwable) {
         false
     }
@@ -105,35 +105,35 @@ object ElderWxPusher {
     fun sendAsync(
         app: Context,
         content: String,
-        summary: String? = null,
+        title: String? = null,
         onResult: (Boolean) -> Unit,
     ) {
-        val spt = try {
-            ElderPrefs(app.applicationContext).wxPusherSpt
+        val token = try {
+            ElderPrefs(app.applicationContext).pushPlusToken
         } catch (_: Throwable) {
             ""
         }
-        if (!isValidSpt(spt)) {
+        if (!isValidToken(token)) {
             mainHandler.post { try { onResult(false) } catch (_: Throwable) {} }
             return
         }
         Thread {
-            val ok = postSimplePush(app.applicationContext, spt.trim(), content, summary)
+            val ok = postSend(app.applicationContext, token.trim(), content, title)
             mainHandler.post { try { onResult(ok) } catch (_: Throwable) {} }
         }.start()
     }
 
     /** 同步 HTTP POST（工作线程内调用）：成功并受理返回 true */
-    private fun postSimplePush(app: Context, spt: String, content: String, summary: String?): Boolean {
+    private fun postSend(app: Context, token: String, content: String, title: String?): Boolean {
         return try {
-            val conn = URL(API_SIMPLE_PUSH).openConnection() as HttpURLConnection
+            val conn = URL(API_SEND).openConnection() as HttpURLConnection
             conn.requestMethod = "POST"
             conn.connectTimeout = CONNECT_TIMEOUT_MS
             conn.readTimeout = READ_TIMEOUT_MS
             conn.doOutput = true
             conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             conn.getOutputStream().use {
-                it.write(buildSimplePushBody(spt, content, summary).toByteArray(Charsets.UTF_8))
+                it.write(buildSendBody(token, content, title).toByteArray(Charsets.UTF_8))
             }
             val body = try {
                 conn.inputStream.bufferedReader().readText()
@@ -150,8 +150,8 @@ object ElderWxPusher {
     }
 
     /** 紧急求助专用：短信已在前面发出，这里同时尽力推一条微信，失败只记日志不回落（避免重复短信） */
-    fun sendBestEffort(app: Context, content: String, summary: String) {
-        sendAsync(app, content, summary) { ok ->
+    fun sendBestEffort(app: Context, content: String, title: String) {
+        sendAsync(app, content, title) { ok ->
             if (!ok) ElderLog.log(app, "WX", "求助微信推送未成功（短信已兜底）")
         }
     }
@@ -165,7 +165,7 @@ object ElderWxPusher {
     fun sendCheckIn(
         app: Context,
         content: String,
-        summary: String,
+        title: String,
         smsPhones: List<String>,
         onDone: (wxOk: Boolean, smsOkCount: Int) -> Unit,
     ) {
@@ -175,7 +175,7 @@ object ElderWxPusher {
             onDone(false, ok)
             return
         }
-        sendAsync(app, content, summary) { wxOk ->
+        sendAsync(app, content, title) { wxOk ->
             if (wxOk) {
                 onDone(true, 0)
             } else {

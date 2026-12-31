@@ -141,7 +141,7 @@ class ElderAutoCheckInReceiver : BroadcastReceiver() {
                 } else {
                     // v1.4.9：双通道——微信优先，推送失败自动回落短信；无论成败都记当天并排下一天
                     val locNote = if (location != null) "附当前位置" else "未获取到当前位置"
-                    ElderWxPusher.sendCheckIn(app, body, "每日报平安", targets) { wxOk, smsOk ->
+                    ElderPushPlus.sendCheckIn(app, body, "每日报平安", targets) { wxOk, smsOk ->
                         val via = when {
                             wxOk -> "微信已送达，未发短信"
                             smsOk > 0 -> "微信未成功，已回落短信 $smsOk/${targets.size} 位"

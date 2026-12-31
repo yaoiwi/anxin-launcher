@@ -21,7 +21,7 @@ import io.github.yaoiwi.anxinlauncher.ElderPrefs
 import io.github.yaoiwi.anxinlauncher.ElderRemoteSms
 import io.github.yaoiwi.anxinlauncher.ElderSettingsKeywords as K
 import io.github.yaoiwi.anxinlauncher.ElderSettingsTabs
-import io.github.yaoiwi.anxinlauncher.ElderWxPusher
+import io.github.yaoiwi.anxinlauncher.ElderPushPlus
 import io.github.yaoiwi.anxinlauncher.WeChatCallAccessibilityService
 import io.github.yaoiwi.anxinlauncher.WeChatCallLauncher
 import java.text.SimpleDateFormat
@@ -479,14 +479,14 @@ internal fun ElderSettingsRemoteSection(state: ElderSettingsState) {
                 SectionDivider()
                 // 返回设置页时状态变化触发重组，直接读偏好拿最新开关值
                 val wxEnabledNow = try { autoPrefs.wxNotifyEnabled } catch (_: Throwable) { false }
-                val wxSptSetNow = try { ElderWxPusher.isValidSpt(autoPrefs.wxPusherSpt) } catch (_: Throwable) { false }
+                val wxTokenSetNow = try { ElderPushPlus.isValidToken(autoPrefs.pushPlusToken) } catch (_: Throwable) { false }
                 ActionRow(
                     title = when {
-                        wxEnabledNow && wxSptSetNow -> "微信通知：已开启"
+                        wxEnabledNow && wxTokenSetNow -> "微信通知：已开启"
                         wxEnabledNow -> "微信通知：已开启（令牌未设置）"
                         else -> "微信通知：未开启"
                     },
-                    summary = "报平安和求助除了短信还能推送到家人微信（免费、不容易漏看），短信永远兜底；点这里进整页设置令牌（SPT）、开关与测试",
+                    summary = "报平安和求助除了短信还能推送到家人微信（免费、不容易漏看），短信永远兜底；点这里进整页设置 PushPlus 令牌、开关与测试",
                     onClick = { state.showWxSpt = true },
                 )
             }

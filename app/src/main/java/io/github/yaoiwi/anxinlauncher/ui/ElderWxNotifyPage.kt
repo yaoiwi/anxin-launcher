@@ -25,7 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yaoiwi.anxinlauncher.ElderPrefs
-import io.github.yaoiwi.anxinlauncher.ElderWxPusher
+import io.github.yaoiwi.anxinlauncher.ElderPushPlus
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -35,9 +35,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  *
  * 从「子女设置 → 远程看护 → 微信通知」点进来，整页滚动排版：
  *  - 开关：报平安 / 每日自动报平安优先发微信，失败自动回落短信；紧急求助短信照发外加微信推送
- *  - 令牌（SPT）：粘贴家人在 WxPusher App 里复制的推送令牌，保存前实时校验格式
+ *  - 令牌：粘贴家人在 pushplus.plus 官网复制的推送令牌（token），保存前实时校验格式
  *  - 发送测试：一条测试消息验证令牌与接收渠道
- *  - 说明：设置步骤、双通道规则与隐私提示（正文经 WxPusher 中转、每日公众号额度）
+ *  - 说明：设置步骤、双通道规则与隐私提示（正文经 PushPlus 中转、需实名认证）
  * 返回键 / 顶栏「返回」回到设置页，改动即时生效（开关直接写偏好）。
  */
 @Composable
@@ -45,9 +45,9 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { ElderPrefs(context) }
     var enabled by remember { mutableStateOf(prefs.wxNotifyEnabled) }
-    var spt by remember { mutableStateOf(prefs.wxPusherSpt) }
-    val sptValid = ElderWxPusher.isValidSpt(spt)
-    val sptChanged = spt.trim() != prefs.wxPusherSpt
+    var token by remember { mutableStateOf(prefs.pushPlusToken) }
+    val tokenValid = ElderPushPlus.isValidToken(token)
+    val tokenChanged = token.trim() != prefs.pushPlusToken
 
     Column(
         modifier = Modifier
@@ -116,7 +116,7 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                                 if (enabled)
                                     "报平安 / 每日自动报平安优先发微信（发不出去自动回落短信）；紧急求助短信照发，同时尽力推一条微信"
                                 else
-                                    "开启后报平安和求助除了短信，还会推送到家人微信；需先在下方填入家人的 WxPusher 推送令牌（SPT）",
+                                    "开启后报平安和求助除了短信，还会推送到家人微信；需先在下方填入家人的 PushPlus 推送令牌",
                                 fontSize = 13.sp,
                                 lineHeight = 19.sp,
                                 color = SettingsSubInk,
@@ -127,8 +127,8 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                             text = if (enabled) "关闭" else "开启",
                             onClick = {
                                 val next = !enabled
-                                if (next && !ElderWxPusher.isValidSpt(prefs.wxPusherSpt)) {
-                                    elderToast(context, "先在下方填入微信推送令牌（SPT）再开启")
+                                if (next && !ElderPushPlus.isValidToken(prefs.pushPlusToken)) {
+                                    elderToast(context, "先在下方填入微信推送令牌再开启")
                                 } else {
                                     prefs.wxNotifyEnabled = next
                                     enabled = next
@@ -145,33 +145,33 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
             }
             Spacer(Modifier.height(12.dp))
 
-            // —— 令牌（SPT）——
+            // —— 令牌（token）——
             AppCard {
                 Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
                     Text(
-                        "微信推送令牌（SPT）",
+                        "微信推送令牌（PushPlus token）",
                         fontSize = 19.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = SettingsInk,
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "设置步骤：\n1. 家人在手机上安装「WxPusher」App 并登录；\n2. 在 WxPusher App「我的 → SPT」复制推送令牌（SPT_ 开头）；\n3. 粘贴到下面保存，并在 WxPusher App 里绑定微信接收渠道。",
+                        "设置步骤：\n1. 家人用微信扫码关注公众号「pushplus 推送加」；\n2. 在官网 www.pushplus.plus 用微信登录，首页复制自己的推送令牌（token）；\n3. 粘贴到下面保存。注意：PushPlus 要求完成实名认证后才能发消息。公众号只用来收消息，平时免打扰。",
                         fontSize = 13.sp,
                         lineHeight = 19.sp,
                         color = SettingsSubInk,
                     )
                     Spacer(Modifier.height(10.dp))
                     TextField(
-                        value = spt,
-                        onValueChange = { spt = it },
-                        label = "SPT_ 开头的推送令牌",
+                        value = token,
+                        onValueChange = { token = it },
+                        label = "PushPlus 推送令牌（token）",
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    if (spt.trim().isNotEmpty() && !sptValid) {
+                    if (token.trim().isNotEmpty() && !tokenValid) {
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "令牌格式不对：应以 SPT_ 开头，只含字母、数字、下划线",
+                            "令牌格式不对：应为官网复制的 token（8–64 位字母数字）",
                             fontSize = 12.sp,
                             lineHeight = 17.sp,
                             color = MiuixTheme.colorScheme.error,
@@ -181,10 +181,10 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                     Row {
                         AppButton(
                             text = "保存令牌",
-                            enabled = sptValid && sptChanged,
+                            enabled = tokenValid && tokenChanged,
                             modifier = Modifier.weight(1f),
                             onClick = {
-                                prefs.wxPusherSpt = spt.trim()
+                                prefs.pushPlusToken = token.trim()
                                 elderToast(context, "令牌已保存；报平安将优先发微信，失败自动回落短信")
                             },
                         )
@@ -201,15 +201,15 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                         summary = "给家人微信推一条测试消息，验证令牌与接收渠道；失败时短信兜底不受影响",
                         onClick = {
                             elderToast(context, "正在发送测试消息…")
-                            ElderWxPusher.sendAsync(
+                            ElderPushPlus.sendAsync(
                                 context,
                                 "【安心桌面】微信通知测试成功：报平安和紧急求助会先推送到这里；推送不成功时会自动回落短信。",
                                 "微信通知测试",
                             ) { ok ->
                                 elderToast(
                                     context,
-                                    if (ok) "测试消息已受理，请在家人的微信 / WxPusher 里确认收到"
-                                    else "测试消息未受理：请检查令牌（SPT）和网络；短信兜底不受影响",
+                                    if (ok) "测试消息已受理，请在家人的微信「pushplus 推送加」公众号里确认收到"
+                                    else "测试消息未受理：请检查令牌、实名认证和网络；短信兜底不受影响",
                                 )
                             }
                         },
@@ -243,7 +243,7 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "开启并配置令牌后，报平安正文（电量、吃药、位置链接）与求助正文会经 WxPusher 服务器中转到家人微信；除 WxPusher 外不经任何第三方，令牌只保存在本机。未配置时完全不联网。",
+                        "开启并配置令牌后，报平安正文（电量、吃药、位置链接）与求助正文会经 PushPlus 服务器中转到家人微信；除 PushPlus 外不经任何第三方，令牌只保存在本机。未配置时完全不联网。",
                         fontSize = 13.sp,
                         lineHeight = 20.sp,
                         color = SettingsSubInk,

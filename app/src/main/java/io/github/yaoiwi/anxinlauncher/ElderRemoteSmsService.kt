@@ -100,7 +100,7 @@ class ElderRemoteSmsService : NotificationListenerService() {
                     ?: throw IllegalStateException("compose failed")
                 val locNote = if (location != null) "附当前位置" else "未获取到当前位置"
                 // v1.4.9：双通道——微信优先（家人在微信里必看），推送失败自动回落短信
-                ElderWxPusher.sendCheckIn(app, body, "报平安", listOf(replyPhone)) { wxOk, smsOk ->
+                ElderPushPlus.sendCheckIn(app, body, "报平安", listOf(replyPhone)) { wxOk, smsOk ->
                     val via = when {
                         wxOk -> "微信已送达，未发短信"
                         smsOk > 0 -> "微信未成功，已回落短信"
