@@ -74,7 +74,7 @@
 ./gradlew :app:assembleRelease # 产物：app/build/outputs/apk/release/app-release.apk
 ```
 
-仓库已配置 GitHub Actions（`.github/workflows/ci.yml`，模板见 `ci.yml.example`）：每次推送自动跑 Debug / Release 单测、Lint 与 Release 构建；打 `v*` 标签时自动发布 GitHub Release 并上传 `anxin-launcher-<版本>-release-signed.apk`。
+仓库已配置 GitHub Actions（`.github/workflows/ci.yml`）：每次推送自动跑 Debug / Release 单测、Lint 与 Release 构建；打 `v*` 标签时自动发布 GitHub Release 并上传 `anxin-launcher-<版本>-release-signed.apk`。
 
 **发布签名**：CI 从仓库 Secrets 读取 `KEYSTORE_BASE64`、`KEYSTORE_PASSWORD`、`KEY_ALIAS`、`KEY_PASSWORD` 解码并签名，同时用 `apksigner` 打印证书指纹；本地构建可用 `keystore.properties` 或同名环境变量。四项均未配置时回落 debug 签名，正式发版请保持同一 keystore 以便覆盖升级。
 

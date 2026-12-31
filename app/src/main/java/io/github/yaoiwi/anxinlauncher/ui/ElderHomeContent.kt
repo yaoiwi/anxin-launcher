@@ -90,7 +90,6 @@ import io.github.yaoiwi.anxinlauncher.ElderBigTileLogic
 import io.github.yaoiwi.anxinlauncher.ElderBatteryWatch
 import io.github.yaoiwi.anxinlauncher.ElderBrightness
 import io.github.yaoiwi.anxinlauncher.ElderCallTab
-import io.github.yaoiwi.anxinlauncher.ElderCheckIn
 import io.github.yaoiwi.anxinlauncher.ElderDualAppLogic
 import io.github.yaoiwi.anxinlauncher.ElderCallSim
 import io.github.yaoiwi.anxinlauncher.ElderFamily
@@ -126,6 +125,8 @@ import io.github.yaoiwi.anxinlauncher.MissedCall
 import io.github.yaoiwi.anxinlauncher.PackageLaunchTarget
 import io.github.yaoiwi.anxinlauncher.WeChatCallLauncher
 import io.github.yaoiwi.anxinlauncher.WeChatCallMode
+import io.github.yaoiwi.anxinlauncher.ElderFamilySmsInbox
+import io.github.yaoiwi.anxinlauncher.ElderVolumeGuard
 import io.github.yaoiwi.anxinlauncher.WxDialFailureLogic
 import io.github.yaoiwi.anxinlauncher.launchPackageTarget
 import io.github.yaoiwi.anxinlauncher.queryLaunchableApps
@@ -231,6 +232,13 @@ internal fun HomeContent(
         onDispose {
             try { app.unregisterReceiver(receiver) } catch (_: Throwable) {}
         }
+    }
+    // v1.3.0：铃声静音保护与家人新短信提醒（回桌面 / 刷新时评估一次）
+    var ringSilent by remember { mutableStateOf(false) }
+    var familySmsUnread by remember { mutableIntStateOf(0) }
+    LaunchedEffect(refreshTick) {
+        ringSilent = prefs.ringSilentGuardEnabled && ElderVolume.isRingSilent(context)
+        familySmsUnread = if (prefs.familySmsAlertEnabled) prefs.familySmsUnread else 0
     }
     // v0.12.0：异常才出现的问题提示条（保活没做好时才显示）
     // v0.15.47：点 × 可关闭当前这一组提示；缺项变化（如补开通知/全屏权限）后会自动重新评估
@@ -652,33 +660,6 @@ internal fun HomeContent(
                     )
                 }
             }
-            // v1.2.0：每日安心签到——点一下「我很好」记录时间，超一天没点会自动提醒家人；开关关闭时不显示
-            if (prefs.checkInEnabled) {
-                Spacer(Modifier.height(8.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .clip(RoundedCornerShape(if (wpStyle) 0.dp else 16.dp))
-                        .background(if (wpStyle) ElderWpTiles.dial else ElderAccentFill)
-                        .clickable(onClickLabel = "签到我很好") {
-                            prefs.lastCheckInAtMs = System.currentTimeMillis()
-                            val text = ElderCheckIn.confirmText()
-                            elderToast(context, text)
-                            ElderSpeech.speak(context, text)
-                            onRefreshTiles()
-                        }
-                        .padding(horizontal = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        "我很好 · 点一下报平安",
-                        fontSize = tierSp(18, fontTier),
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (wpStyle) ElderWpTiles.onTile else ElderOnAccent,
-                    )
-                }
-            }
             Spacer(Modifier.height(8.dp))
             // v0.7.0：移除语音交互后只保留「子女设置」整行入口；Windows 磁贴主题下改为直角纯色块
             Box(
@@ -709,6 +690,8 @@ internal fun HomeContent(
                 batteryTier = batteryTier,
                 batteryLevel = batteryLevel,
                 batteryCharging = batteryCharging,
+                ringSilent = ringSilent,
+                familySmsUnread = familySmsUnread,
                 setupIssues = setupIssues,
                 dismissedSetupIssuesKey = dismissedSetupIssuesKey,
                 setupIssuesKey = setupIssuesKey,
@@ -737,6 +720,24 @@ internal fun HomeContent(
                             "打不开通知使用权页面，请到系统设置 → 通知 → 通知使用权里开启",
                             Toast.LENGTH_LONG,
                         ).show()
+                    }
+                },
+                onRestoreRingVolume = {
+                    val pct = ElderVolume.restoreRing(context)
+                    if (pct != null) {
+                        ringSilent = ElderVolume.isRingSilent(context)
+                        val text = ElderVolumeGuard.spokenText()
+                        elderToast(context, text)
+                        ElderSpeech.speak(context, text)
+                    } else {
+                        elderToast(context, "没能把铃声调大，请到系统设置里调高铃声音量")
+                    }
+                },
+                onOpenFamilySms = {
+                    prefs.familySmsUnread = 0
+                    familySmsUnread = 0
+                    if (!ElderFamilySmsInbox.openSmsApp(context)) {
+                        elderToast(context, "打不开短信应用，请手动打开系统短信")
                     }
                 },
                 onOpenMissed = { showMissedDialog = true },

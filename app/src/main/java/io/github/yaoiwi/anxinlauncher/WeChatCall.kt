@@ -10,8 +10,6 @@ import java.util.Locale
 enum class WeChatCallMode(val label: String) {
     VOICE("语音"),
     VIDEO("视频"),
-    /** v1.2.0：打开家人聊天框并预填留言，长辈自己点「发送」确认，绝不代发 */
-    MESSAGE("留言"),
     ;
 
     val isVoice: Boolean get() = this == VOICE
@@ -439,7 +437,6 @@ object WeChatCallLauncher {
         mode: WeChatCallMode,
         fallbackName: String? = null,
         fallbackPhone: String? = null,
-        message: String = "",
     ): Boolean {
         val target = contactName.trim()
         if (target.isEmpty()) {
@@ -450,19 +447,10 @@ object WeChatCallLauncher {
             Toast.makeText(context, "还没有安装微信，请子女先安装", Toast.LENGTH_LONG).show()
             return false
         }
-        if (mode == WeChatCallMode.MESSAGE && message.isBlank()) {
-            Toast.makeText(context, "请先选一句想说的话", Toast.LENGTH_SHORT).show()
-            return false
-        }
         val service = WeChatCallAccessibilityService.instance
         if (service != null) {
-            service.startCall(target, mode, fallbackName, fallbackPhone, message)
-            Toast.makeText(
-                context,
-                if (mode == WeChatCallMode.MESSAGE) "正在打开与「$target」的微信聊天，帮您写留言…"
-                else "正在打开与「$target」的微信${mode.label}…",
-                Toast.LENGTH_SHORT,
-            ).show()
+            service.startCall(target, mode, fallbackName, fallbackPhone)
+            Toast.makeText(context, "正在打开与「$target」的微信${mode.label}…", Toast.LENGTH_SHORT).show()
             return true
         }
         return false

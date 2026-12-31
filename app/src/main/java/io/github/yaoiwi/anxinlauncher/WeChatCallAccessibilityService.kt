@@ -73,8 +73,7 @@ open class WeChatCallAccessibilityService : AccessibilityService() {
         mode: WeChatCallMode,
         fallbackName: String? = null,
         fallbackPhone: String? = null,
-        message: String = "",
-    ) = callRunner.start(name, mode, fallbackName, fallbackPhone, message)
+    ) = callRunner.start(name, mode, fallbackName, fallbackPhone)
 
     /** v0.5.0：启动微信/支付宝收款码或扫一扫的自动点按（由 ElderQrLauncher 先拉起应用或 URI） */
     fun startQr(key: String) {

@@ -144,9 +144,13 @@ internal class ElderSettingsState(val context: Context, requestedPanel: String?)
     var sosAutoSms by mutableStateOf(prefs.sosAutoSms)
     var sosAutoCall by mutableStateOf(prefs.sosAutoCall)
 
-    /** v1.2.0：安心签到失联提醒与服药日报开关（只存本机，随备份恢复） */
-    var checkInEnabled by mutableStateOf(prefs.checkInEnabled)
+    /** v1.2.0：服药日报开关（只存本机，随备份恢复） */
     var medReportEnabled by mutableStateOf(prefs.medReportEnabled)
+
+    /** v1.3.0：铃声静音提醒 / 家人新短信提醒 / 白天整点自动报时开关 */
+    var ringSilentGuardEnabled by mutableStateOf(prefs.ringSilentGuardEnabled)
+    var familySmsAlertEnabled by mutableStateOf(prefs.familySmsAlertEnabled)
+    var autoTimeSpeechEnabled by mutableStateOf(prefs.autoTimeSpeechEnabled)
     var sosRecipientIds by mutableStateOf(prefs.sosRecipientIds)
     var showCareChecklist by mutableStateOf(false)
     var elderCareChecklistDone by mutableStateOf(prefs.elderCareChecklistDone)

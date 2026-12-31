@@ -185,6 +185,8 @@
             android:turnScreenOn="true"
             tools:ignore="UnusedAttribute" />
         <receiver android:name=".ElderReminderAlarmReceiver" android:exported="false" />
+        <!-- v1.3.0 白天整点自动报时（不导出） -->
+        <receiver android:name=".ElderTimeSpeechAlarmReceiver" android:exported="false" />
         <!-- v0.15.3 SOS 求助短信基带发送结果回执（显式 PendingIntent，不导出） -->
         <receiver android:name=".ElderSosSmsSentReceiver" android:exported="false" />
         <!-- v0.9.0 家人来电语音播报：只接收系统 PHONE_STATE 广播，读号码需 READ_CALL_LOG -->

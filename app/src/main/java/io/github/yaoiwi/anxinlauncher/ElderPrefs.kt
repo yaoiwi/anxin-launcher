@@ -116,25 +116,12 @@ class ElderPrefs(context: Context) {
             sp.edit { putBoolean("sosAutoCall", v) }
         }
 
-    /** v1.2.0：每日安心签到开关（默认开）；长辈点桌面「我很好」记录时间 */
+    // 以下三个 key 属于已移除的「安心签到」功能，仅保留读写以兼容旧数据与 v14 备份格式，不再有 UI 或业务逻辑使用
+    /** 已停用：旧版安心签到开关（保留用于 v14 备份导出） */
     var checkInEnabled: Boolean
         get() = sp.getBoolean("checkInEnabled", true)
         set(v) {
             sp.edit { putBoolean("checkInEnabled", v) }
-        }
-
-    /** v1.2.0：最近一次签到时间；0 = 还没签到过（此时不发失联提醒） */
-    var lastCheckInAtMs: Long
-        get() = sp.getLong("lastCheckInAtMs", 0L)
-        set(v) {
-            sp.edit { putLong("lastCheckInAtMs", v) }
-        }
-
-    /** v1.2.0：最近一次失联提醒短信时间，用于 24 小时冷却 */
-    var lastCheckInAlertAtMs: Long
-        get() = sp.getLong("lastCheckInAlertAtMs", 0L)
-        set(v) {
-            sp.edit { putLong("lastCheckInAlertAtMs", v) }
         }
 
     /** v1.2.0：服药日报给家人开关（默认关，需显式授权） */
@@ -149,6 +136,41 @@ class ElderPrefs(context: Context) {
         get() = sp.getString("medReportLastDate", "") ?: ""
         set(v) {
             sp.edit { putString("medReportLastDate", v) }
+        }
+
+    /** v1.3.0：铃声静音保护（默认开），铃声为 0 时桌面提示一键调大 */
+    var ringSilentGuardEnabled: Boolean
+        get() = sp.getBoolean("ringSilentGuardEnabled", true)
+        set(v) {
+            sp.edit { putBoolean("ringSilentGuardEnabled", v) }
+        }
+
+    /** v1.3.0：家人短信大字提醒（默认关，需通知使用权，只计数不保存正文） */
+    var familySmsAlertEnabled: Boolean
+        get() = sp.getBoolean("familySmsAlertEnabled", false)
+        set(v) {
+            sp.edit { putBoolean("familySmsAlertEnabled", v) }
+        }
+
+    /** v1.3.0：家人未读短信条数（只存计数，正文留在系统短信应用里） */
+    var familySmsUnread: Int
+        get() = sp.getInt("familySmsUnread", 0)
+        set(v) {
+            sp.edit { putInt("familySmsUnread", v.coerceIn(0, 99)) }
+        }
+
+    /** v1.3.0：白天整点自动报时（默认关），07:00-21:00 整点播报一次 */
+    var autoTimeSpeechEnabled: Boolean
+        get() = sp.getBoolean("autoTimeSpeechEnabled", false)
+        set(v) {
+            sp.edit { putBoolean("autoTimeSpeechEnabled", v) }
+        }
+
+    /** v1.3.0：最近一次自动报时的小时 key（yyyy-MM-dd-HH），防同小时重复播报 */
+    var lastAutoTimeSpeechKey: String
+        get() = sp.getString("lastAutoTimeSpeechKey", "") ?: ""
+        set(v) {
+            sp.edit { putString("lastAutoTimeSpeechKey", v) }
         }
 
     /** v0.15.3：紧急短信指定接收人 id（逗号分隔，最多 3 位；空串 = 默认按排序前 3 位） */

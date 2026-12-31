@@ -123,6 +123,8 @@ import io.github.yaoiwi.anxinlauncher.MissedCall
 import io.github.yaoiwi.anxinlauncher.PackageLaunchTarget
 import io.github.yaoiwi.anxinlauncher.WeChatCallLauncher
 import io.github.yaoiwi.anxinlauncher.WeChatCallMode
+import io.github.yaoiwi.anxinlauncher.ElderFamilySmsInbox
+import io.github.yaoiwi.anxinlauncher.ElderVolumeGuard
 import io.github.yaoiwi.anxinlauncher.WxDialFailureLogic
 import io.github.yaoiwi.anxinlauncher.launchPackageTarget
 import io.github.yaoiwi.anxinlauncher.queryLaunchableApps
@@ -149,6 +151,8 @@ internal fun HomeStatusBanners(
     batteryTier: Int,
     batteryLevel: Int,
     batteryCharging: Boolean,
+    ringSilent: Boolean,
+    familySmsUnread: Int,
     setupIssues: List<String>,
     dismissedSetupIssuesKey: String?,
     setupIssuesKey: String,
@@ -165,6 +169,8 @@ internal fun HomeStatusBanners(
     onOpenAccessibility: () -> Unit,
     onRequestSms: () -> Unit,
     onOpenNotificationAccess: () -> Unit,
+    onRestoreRingVolume: () -> Unit,
+    onOpenFamilySms: () -> Unit,
     onOpenMissed: () -> Unit,
     onOpenBackup: () -> Unit,
 ) {
@@ -184,6 +190,46 @@ internal fun HomeStatusBanners(
                         fontSize = tierSp(15, fontTier),
                         fontWeight = FontWeight.Bold,
                         color = ElderDanger,
+                    )
+                }
+            }
+            // v1.3.0：铃声静音保护——来电铃声为 0 时红条提示，点一下直接调大
+            if (ringSilent) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(if (wpStyle) 0.dp else 14.dp))
+                        .background(ElderDanger.copy(alpha = 0.16f))
+                        .clickable(onClickLabel = "调大来电铃声") { onRestoreRingVolume() }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        ElderVolumeGuard.bannerText(),
+                        fontSize = tierSp(15, fontTier),
+                        fontWeight = FontWeight.Bold,
+                        color = ElderDanger,
+                    )
+                }
+            }
+            // v1.3.0：家人新短信大字提醒（只计数，正文留在系统短信应用里）
+            if (familySmsUnread > 0) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(if (wpStyle) 0.dp else 14.dp))
+                        .background(ElderAccent.copy(alpha = 0.16f))
+                        .clickable(onClickLabel = "查看家人新短信") { onOpenFamilySms() }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        ElderFamilySmsInbox.bannerText(familySmsUnread),
+                        fontSize = tierSp(15, fontTier),
+                        fontWeight = FontWeight.Bold,
+                        color = ElderAccent,
                     )
                 }
             }

@@ -18,7 +18,9 @@ import java.time.LocalDate
  *  - 只读「系统默认短信应用」的通知，其他应用的通知直接忽略；
  *  - 只认「管理家人」里的号码 / 姓名，陌生人短信一律忽略；
  *  - 报平安：回复电量、充电状态、今天吃药确认情况、当前位置（不附家庭住址）；
- *  - 找手机：弹全屏提醒并响铃，老人点「找到了」停止。
+ *  - 找手机：弹全屏提醒并响铃，老人点「找到了」停止；
+ *  - v1.3.0 家人新短信提醒（独立默认关开关）：只认家人号码、只累加未读计数，
+ *    不保存正文、不朗读、不联网，点桌面横幅跳转系统短信查看。
  */
 class ElderRemoteSmsService : NotificationListenerService() {
 
@@ -26,7 +28,7 @@ class ElderRemoteSmsService : NotificationListenerService() {
         if (sbn == null) return
         val app = applicationContext
         val prefs = try { ElderPrefs(app) } catch (_: Throwable) { return }
-        if (!prefs.remoteSms) return
+        if (!prefs.remoteSms && !prefs.familySmsAlertEnabled) return
         val defaultSms = try { Telephony.Sms.getDefaultSmsPackage(app) } catch (_: Throwable) { null } ?: return
         if (sbn.packageName != defaultSms) return
 
@@ -36,7 +38,6 @@ class ElderRemoteSmsService : NotificationListenerService() {
             ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
             ?: extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.joinToString("\n")
         val parsed = ElderRemoteSms.splitSenderAndBody(title, text) ?: return
-        val cmd = ElderRemoteSms.parseCommand(parsed.body) ?: return
 
         val contacts = try { ElderFamilyStore(app).load() } catch (_: Throwable) { emptyList() }
         val hit = ElderRemoteSms.matchSender(parsed.sender, contacts)
@@ -47,6 +48,14 @@ class ElderRemoteSmsService : NotificationListenerService() {
         val dedupe = "${sbn.key.orEmpty()}|${parsed.body}"
         // v0.15.20 / v1.1.6：保留最近 8 条，同 key 且 20 秒内才视为重复；同步临界区防并发通知竞态
         if (!ElderRemoteSmsDedupe.shouldAccept(dedupe, now)) return
+
+        // v1.3.0：家人新短信大字提醒，只计数不保存正文；与「报平安 / 找手机」指令相互独立
+        if (prefs.familySmsAlertEnabled) {
+            prefs.familySmsUnread = ElderFamilySmsInbox.nextUnread(prefs.familySmsUnread)
+            ElderLog.log(app, "SMS", "收到家人${ElderLog.maskName(hit.name)}的新短信，桌面未读=${prefs.familySmsUnread}")
+        }
+        if (!prefs.remoteSms) return
+        val cmd = ElderRemoteSms.parseCommand(parsed.body) ?: return
 
         when (cmd) {
             ElderRemoteSms.Command.STATUS -> handleStatus(app, hit, parsed.sender.ifBlank { title.orEmpty() })

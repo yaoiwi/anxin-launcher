@@ -25,4 +25,33 @@ object ElderVolume {
             null
         }
     }
+
+    /** v1.3.0：铃声静音保护——把静音的来电铃声拉到半格以上，媒体音量同样为 0 时一并恢复 */
+    fun restoreRing(context: Context): Int? {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return null
+        return try {
+            var ringPct = 0
+            for (stream in intArrayOf(AudioManager.STREAM_RING, AudioManager.STREAM_MUSIC)) {
+                val max = am.getStreamMaxVolume(stream)
+                val cur = am.getStreamVolume(stream)
+                if (stream == AudioManager.STREAM_RING || cur <= 0) {
+                    val next = ElderVolumeGuard.targetVolume(cur, max)
+                    if (next != cur) am.setStreamVolume(stream, next, AudioManager.FLAG_SHOW_UI)
+                    if (stream == AudioManager.STREAM_RING) ringPct = ElderVolumeLogic.percent(next, max)
+                }
+            }
+            ringPct
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    fun isRingSilent(context: Context): Boolean {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
+        return try {
+            ElderVolumeGuard.isRingSilent(am.getStreamVolume(AudioManager.STREAM_RING))
+        } catch (_: Throwable) {
+            false
+        }
+    }
 }

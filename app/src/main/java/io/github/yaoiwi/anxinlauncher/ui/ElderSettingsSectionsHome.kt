@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.yaoiwi.anxinlauncher.ElderAutoTimeSpeech
 import io.github.yaoiwi.anxinlauncher.ElderHomeActivity
 import io.github.yaoiwi.anxinlauncher.ElderKeepAlive
 import io.github.yaoiwi.anxinlauncher.ElderSettingsKeywords as K
@@ -435,78 +436,74 @@ internal fun ElderSettingsAuxSection(state: ElderSettingsState) {
                         },
                     onClick = { state.showSosRecipients = true },
                 )
-                // v1.2.0：安心签到失联提醒开关——长辈点桌面「我很好」签到，超一天没点自动给上面这些接收人发提醒
-                Row(
-                    modifier =
-                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "安心签到失联提醒",
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = SettingsInk,
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            if (state.checkInEnabled)
-                                "已开启：桌面每天点一下「我很好」；超过一天没点，自动给紧急短信接收人发提醒短信（一天最多提醒一次）"
-                            else "未开启：桌面不显示签到按钮，也不会发失联提醒",
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
-                            color = SettingsSubInk,
-                        )
-                    }
-                    Spacer(Modifier.padding(start = 8.dp))
-                    AppButton(
-                        text = if (state.checkInEnabled) "关闭" else "开启",
-                        onClick = {
-                            state.prefs.checkInEnabled = !state.checkInEnabled
-                            state.checkInEnabled = !state.checkInEnabled
-                            elderToast(
-                                state.context,
-                                if (state.checkInEnabled) "已开启安心签到" else "已关闭安心签到",
-                            )
-                        },
-                    )
-                }
                 // v1.2.0：服药日报开关——每天 20 点后回桌面时给紧急短信接收人发一条当日服药统计
-                Row(
-                    modifier =
-                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "服药日报给家人",
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = SettingsInk,
+                AuxSwitchRow(
+                    title = "服药日报给家人",
+                    onText = "已开启：每天 20 点后回桌面时，给紧急短信接收人发一条「今日服药 N 次已服 M 次」",
+                    offText = "未开启（默认）：不发服药报告",
+                    enabled = state.medReportEnabled,
+                    onToggle = {
+                        state.prefs.medReportEnabled = !state.medReportEnabled
+                        state.medReportEnabled = state.prefs.medReportEnabled
+                        elderToast(
+                            state.context,
+                            if (state.medReportEnabled) "已开启服药日报" else "已关闭服药日报",
                         )
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            if (state.medReportEnabled)
-                                "已开启：每天 20 点后回桌面时，给紧急短信接收人发一条「今日服药 N 次已服 M 次」"
-                            else "未开启（默认）：不发服药报告",
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
-                            color = SettingsSubInk,
+                    },
+                )
+                // v1.3.0：铃声静音保护——铃声为 0 时桌面提示一键调大
+                AuxSwitchRow(
+                    title = "铃声静音提醒",
+                    onText = "已开启：来电铃声被调成静音时，桌面显示红条提示并一键调大，防漏接电话与提醒",
+                    offText = "未开启：铃声静音时桌面不提示",
+                    enabled = state.ringSilentGuardEnabled,
+                    onToggle = {
+                        state.prefs.ringSilentGuardEnabled = !state.ringSilentGuardEnabled
+                        state.ringSilentGuardEnabled = state.prefs.ringSilentGuardEnabled
+                        elderToast(
+                            state.context,
+                            if (state.ringSilentGuardEnabled) "已开启铃声静音提醒" else "已关闭铃声静音提醒",
                         )
-                    }
-                    Spacer(Modifier.padding(start = 8.dp))
-                    AppButton(
-                        text = if (state.medReportEnabled) "关闭" else "开启",
-                        onClick = {
-                            state.prefs.medReportEnabled = !state.medReportEnabled
-                            state.medReportEnabled = !state.medReportEnabled
-                            elderToast(
-                                state.context,
-                                if (state.medReportEnabled) "已开启服药日报" else "已关闭服药日报",
-                            )
-                        },
-                    )
-                }
+                    },
+                )
+                // v1.3.0：家人新短信大字提醒（默认关，需通知使用权，只计数不存正文）
+                AuxSwitchRow(
+                    title = "家人新短信提醒",
+                    onText = "已开启：收到家人短信时桌面大字提示条数，点一下打开系统短信查看；不保存正文、不朗读、不联网",
+                    offText = "未开启（默认）：家人新短信只在系统短信里提示（需先授予通知使用权）",
+                    enabled = state.familySmsAlertEnabled,
+                    onToggle = {
+                        val next = !state.familySmsAlertEnabled
+                        state.prefs.familySmsAlertEnabled = next
+                        state.familySmsAlertEnabled = next
+                        if (!next) state.prefs.familySmsUnread = 0
+                        elderToast(
+                            state.context,
+                            if (next) {
+                                if (state.notificationAccess) "已开启家人新短信提醒"
+                                else "已开启，还需到系统设置授予通知使用权才会提示"
+                            } else "已关闭家人新短信提醒",
+                        )
+                    },
+                )
+                // v1.3.0：白天整点自动报时（默认关）
+                AuxSwitchRow(
+                    title = "白天整点自动报时",
+                    onText = "已开启：每天 07:00-21:00 整点语音报时一次（含农历），夜间自动静默",
+                    offText = "未开启（默认）：只在点桌面「语音报时」磁贴时播报",
+                    enabled = state.autoTimeSpeechEnabled,
+                    onToggle = {
+                        val next = !state.autoTimeSpeechEnabled
+                        state.prefs.autoTimeSpeechEnabled = next
+                        state.autoTimeSpeechEnabled = next
+                        if (next) ElderAutoTimeSpeech.scheduleNext(state.context)
+                        else ElderAutoTimeSpeech.cancel(state.context)
+                        elderToast(
+                            state.context,
+                            if (next) "已开启白天整点自动报时" else "已关闭白天整点自动报时",
+                        )
+                    },
+                )
                 shown = true
             }
             if (search.rowVisible(K.REMINDERS, state.allAux)) {
@@ -661,4 +658,37 @@ internal fun ElderSettingsAuxSection(state: ElderSettingsState) {
         }
     }
     Spacer(Modifier.height(14.dp))
+}
+
+/** 长辈辅助区统一的两态开关行（v1.3.0 抽公共样式，避免四组开关重复样板） */
+@Composable
+private fun AuxSwitchRow(
+    title: String,
+    onText: String,
+    offText: String,
+    enabled: Boolean,
+    onToggle: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = SettingsInk,
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                if (enabled) onText else offText,
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                color = SettingsSubInk,
+            )
+        }
+        Spacer(Modifier.padding(start = 8.dp))
+        AppButton(text = if (enabled) "关闭" else "开启", onClick = onToggle)
+    }
 }
