@@ -7,23 +7,31 @@ import android.media.AudioManager
 object ElderVolume {
     /**
      * 同时提升铃声音量（来电听得见）与媒体音量（微信语音/视频听得见）。
-     * v1.3.2：返回点按前后的铃声百分比，供播报区分「没变化」与「调到了哪一档」；
-     * 系统拒绝写入时返回 null。
+     * v1.4.1：显式记录两条流是否真的写入了系统（next != cur），不再只靠铃声百分比判断；
+     * 否则铃声已满、媒体没满时会误报「已经是最大声了」。系统拒绝写入时返回 null。
      */
     fun raise(context: Context): ElderVolumeLogic.VolumeChange? {
         val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return null
         return try {
-            var beforePct = 0
-            var afterPct = 0
+            var ringAfterPct = 0
+            var musicAfterPct = 0
+            var ringChanged = false
+            var musicChanged = false
             for (stream in intArrayOf(AudioManager.STREAM_RING, AudioManager.STREAM_MUSIC)) {
                 val max = am.getStreamMaxVolume(stream)
                 val cur = am.getStreamVolume(stream)
-                if (stream == AudioManager.STREAM_RING) beforePct = ElderVolumeLogic.percent(cur, max)
                 val next = ElderVolumeLogic.stepUp(cur, max)
-                if (next != cur) am.setStreamVolume(stream, next, AudioManager.FLAG_SHOW_UI)
-                if (stream == AudioManager.STREAM_RING) afterPct = ElderVolumeLogic.percent(next, max)
+                val changed = next != cur
+                if (changed) am.setStreamVolume(stream, next, AudioManager.FLAG_SHOW_UI)
+                if (stream == AudioManager.STREAM_RING) {
+                    ringAfterPct = ElderVolumeLogic.percent(next, max)
+                    ringChanged = changed
+                } else {
+                    musicAfterPct = ElderVolumeLogic.percent(next, max)
+                    musicChanged = changed
+                }
             }
-            ElderVolumeLogic.VolumeChange(beforePct, afterPct)
+            ElderVolumeLogic.VolumeChange(ringAfterPct, musicAfterPct, ringChanged, musicChanged)
         } catch (_: Throwable) {
             null
         }

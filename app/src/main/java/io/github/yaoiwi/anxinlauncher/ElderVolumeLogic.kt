@@ -34,15 +34,27 @@ object ElderVolumeLogic {
         else -> "最大声"
     }
 
-    /** 点按前后的铃声百分比；前后相同即已满格、本次没有变化 */
-    data class VolumeChange(val beforePct: Int, val afterPct: Int) {
-        val changed: Boolean get() = beforePct != afterPct
+    /**
+     * v1.4.1：点按后铃声/媒体两条流的百分比与「是否真的变了」（由调用方按 next != cur 显式记录）。
+     * 旧版只看铃声流的百分比是否相等：铃声已满格、媒体没满时点按其实调大了媒体音量，
+     * 却被误报成「已经是最大声了」。
+     */
+    data class VolumeChange(
+        val ringAfterPct: Int,
+        val musicAfterPct: Int,
+        val ringChanged: Boolean,
+        val musicChanged: Boolean,
+    ) {
+        val changed: Boolean get() = ringChanged || musicChanged
+
+        /** 播报档位按两条流里音量较低的一条（短板），避免一条已满、另一条没满时误报「最大声」 */
+        val reportPct: Int get() = minOf(ringAfterPct, musicAfterPct)
     }
 
     /** 点按「调大音量」后的提示与语音播报文案：先看有没有变化，再报调到了哪一档 */
     fun raisedText(change: VolumeChange): String {
         if (!change.changed) return "音量已经是最大声了，不用调"
-        val label = levelLabel(change.afterPct)
+        val label = levelLabel(change.reportPct)
         return if (label == "最大声") "音量已调到最大声" else "音量已调大，现在是$label"
     }
 }
