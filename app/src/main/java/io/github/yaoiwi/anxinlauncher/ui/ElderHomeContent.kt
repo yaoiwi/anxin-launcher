@@ -706,177 +706,28 @@ internal fun HomeContent(
 
         Spacer(Modifier.height(12.dp))
 
-        if (wpStyle) {
-            // v0.14.1 Windows 开始屏幕：4 列基准 2D 紧凑拼图（小方 1×1、宽条 2×1、大方块 2×2），底部名称固定
-            val labelMap = remember(tiles, tileLabels) {
-                tiles.associateWith { elderCardLabel(context, it, tileLabels) }
-            }
-            val gridKeys = remember(tiles) { ElderStartScreenLogic.ensureFamilyTile(tiles) }
-            val modeNow = prefs.tileSizeMode
-            val spanOverridesNow = prefs.tileSpanOverrides()
-            val rotateOn = prefs.liveTileRotate
-            val familyNames = remember(familyList) { familyList.map { it.name } }
-            val hasTodayInfo = nextMedPair != null || nextReminderObj != null || medsAllDone
-
-            BoxWithConstraints(modifier = Modifier.weight(1f, fill = true).fillMaxWidth()) {
-                val containerW = maxWidth.value
-                val startCols = ElderTabletLayout.startColumns(containerW)
-                val laidOut = remember(
-                    gridKeys, modeNow, spanOverridesNow, labelMap, fontTier, containerW, startCols,
-                ) {
-                    ElderStartScreenLogic.layoutBoxes(
-                        keys = gridKeys,
-                        sizeMode = modeNow,
-                        overrides = spanOverridesNow,
-                        labelLengths = labelMap.mapValues { it.value.length },
-                        fontTier = fontTier,
-                        containerWidthDp = containerW,
-                        columns = startCols,
-                    )
-                }
-                val mosaicScroll = rememberScrollState()
-                // v0.15.4：按真实纵向重叠关系合并成互不嵌套的行带，避免大小混排时高度被算小
-                val mosaicRows = remember(laidOut.first) {
-                    ElderStartScreenLogic.verticalBands(laidOut.first)
-                }
-                val mosaicTargetH = ElderStartScreenLogic.peekViewportHeightDp(maxHeight.value, mosaicRows)
-                StartMosaicGrid(
-                    boxes = laidOut.first,
-                    totalHeight = laidOut.second.dp,
-                    modifier = Modifier.height(mosaicTargetH.dp),
-                    scrollState = mosaicScroll,
-                ) { b ->
-                    val isFallback = b.key == ElderStartScreenLogic.FALLBACK_FAMILY_KEY
-                    val key = if (isFallback) ElderGuard.ACTION_FAMILY else b.key
-                    val todayLive = if (isFallback) null else ElderStartScreenLogic.liveText(
-                        key = ElderGuard.ACTION_TODAY,
-                        missedCallCount = missedCount,
-                        familyNames = familyNames,
-                        nextMedTime = nextMedPair?.first,
-                        nextMedName = nextMedPair?.second,
-                        nextReminderTime = nextReminderObj?.time,
-                        nextReminderTitle = nextReminderObj?.title,
-                        medsAllDone = medsAllDone,
-                    )
-                    val live = if (isFallback) {
-                        null
-                    } else if (key == ElderGuard.ACTION_TODAY) {
-                        todayLive
-                    } else {
-                        ElderStartScreenLogic.liveText(
-                            key = key,
-                            missedCallCount = missedCount,
-                            familyNames = familyNames,
-                            nextMedTime = null, nextMedName = null,
-                            nextReminderTime = null, nextReminderTitle = null,
-                            medsAllDone = medsAllDone,
-                        )
-                    }
-                    val hasLive = !isFallback && if (key == ElderGuard.ACTION_TODAY) {
-                        todayLive != null && hasTodayInfo
-                    } else {
-                        ElderStartScreenLogic.hasLiveContent(key, missedCount, familyNames, false)
-                    }
-                    StartTileCard(
-                        tileKey = key,
-                        label = if (isFallback) "家人" else (labelMap[key] ?: key),
-                        height = b.heightDp.dp,
-                        skin = startTileSkin(key, tileColors[key]),
-                        fontTier = fontTier,
-                        avatar = if (isFallback) null else tileAvatarContact(key, familyList),
-                        sizeKind = b.resolvedSpan,
-                        showLiveFace = isFallback || ElderStartScreenLogic.isLiveFaceVisible(
-                            key, now, rotateOn, hasLive,
-                        ),
-                        live = live,
-                        badgeCount = if (isFallback) 0 else ElderStartScreenLogic.badgeCount(
-                            key, missedCount, missedItems.size,
-                        ),
-                        onClick = { if (isFallback) onOpenFamily() else handleTile(key) },
-                        onLongClick = { if (isFallback) onOpenFamily() else onEditCard(key) },
-                    )
-                }
-            }
-        } else if (bigIconStyle) {
-            // v0.15.36 客厅大屏主题：正方形圆角大块，标签常驻块下方；v0.15.45 平板按宽度加列
-            val gridItems = remember(tiles) { ElderStartScreenLogic.ensureFamilyTile(tiles) }
-            BoxWithConstraints(modifier = Modifier.weight(1f, fill = true).fillMaxWidth()) {
-                val containerW = maxWidth.value
-                val bigCols = ElderTabletLayout.bigIconColumns(containerW)
-                val tileWDp = ElderBigTileLogic.tileWidthDp(containerW, columns = bigCols)
-                val rowCount = ElderBigTileLogic.rows(gridItems.size, columns = bigCols)
-                val rowBounds = remember(tileWDp, fontTier, rowCount) {
-                    ElderBigTileLogic.rowBounds(tileWDp, fontTier, rowCount)
-                }
-                val gridTargetH = ElderStartScreenLogic.peekViewportHeightDp(maxHeight.value, rowBounds)
-                val gridState = rememberLazyGridState()
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(bigCols),
-                    state = gridState,
-                    modifier = Modifier.fillMaxWidth().height(gridTargetH.dp),
-                    verticalArrangement = Arrangement.spacedBy(ElderBigTileLogic.ROW_GAP_DP.dp),
-                    horizontalArrangement = Arrangement.spacedBy(ElderBigTileLogic.GRID_GAP_DP.dp),
-                ) {
-                    itemsIndexed(gridItems, key = { _, key -> key }) { _, rawKey ->
-                        val isFallback = rawKey == ElderStartScreenLogic.FALLBACK_FAMILY_KEY
-                        val key = if (isFallback) ElderGuard.ACTION_FAMILY else rawKey
-                        BigIconTile(
-                            tileKey = key,
-                            label = elderCardLabel(context, key, tileLabels),
-                            avatar = if (isFallback) null else tileAvatarContact(key, familyList),
-                            gradient = ElderBigTileLogic.gradientFor(key, tileColors[key]),
-                            glyphPath = ElderBigTileLogic.glyphPath(key),
-                            tileSize = tileWDp.dp,
-                            fontTier = fontTier,
-                            badgeCount = if (isFallback) 0 else ElderStartScreenLogic.badgeCount(
-                                key, missedCount, missedItems.size,
-                            ),
-                            onClick = { if (isFallback) onOpenFamily() else handleTile(key) },
-                            onLongClick = { if (isFallback) onOpenFamily() else onEditCard(key) },
-                        )
-                    }
-                }
-            }
-        } else {
-            BoxWithConstraints(modifier = Modifier.weight(1f, fill = true).fillMaxWidth()) {
-                val gridCols = ElderTabletLayout.classicColumns(maxWidth.value)
-                val cardRowHDp = tileClassicHeightDp(fontTier).value
-                // v0.15.6：所有主题底部都不再放「家人」大按钮；若家人磁贴被删则网格末尾兜底补一张
-                val gridItems = remember(tiles) { ElderStartScreenLogic.ensureFamilyTile(tiles) }
-                val rowCount = (gridItems.size + gridCols - 1) / gridCols
-                val gridRows = remember(rowCount, cardRowHDp) {
-                    (0 until rowCount).map { i ->
-                        val top = i * (cardRowHDp + 14f)
-                        top to (top + cardRowHDp)
-                    }
-                }
-                val gridTargetH = ElderStartScreenLogic.peekViewportHeightDp(maxHeight.value, gridRows)
-                val gridState = rememberLazyGridState()
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(gridCols),
-                    state = gridState,
-                    modifier = Modifier.fillMaxWidth().height(gridTargetH.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    itemsIndexed(gridItems, key = { _, key -> key }) { _, rawKey ->
-                        val isFallback = rawKey == ElderStartScreenLogic.FALLBACK_FAMILY_KEY
-                        val key = if (isFallback) ElderGuard.ACTION_FAMILY else rawKey
-                        val sub = tileSubInfo(key, familyList, infoCardName, missedCount)
-                        ElderTileCardClassic(
-                            tileKey = key,
-                            label = elderCardLabel(context, key, tileLabels),
-                            sub = sub,
-                            avatar = tileAvatarContact(key, familyList),
-                            fontTier = fontTier,
-                            onClick = { if (isFallback) onOpenFamily() else handleTile(key) },
-                            onLongClick = { if (isFallback) onOpenFamily() else onEditCard(key) },
-                        )
-                    }
-                }
-            }
+        ElderHomeTileGrid(
+            context = context,
+            wpStyle = wpStyle,
+            bigIconStyle = bigIconStyle,
+            tiles = tiles,
+            tileLabels = tileLabels,
+            tileColors = tileColors,
+            prefs = prefs,
+            familyList = familyList,
+            infoCardName = infoCardName,
+            fontTier = fontTier,
+            now = now,
+            missedCount = missedCount,
+            missedItemCount = missedItems.size,
+            nextMedPair = nextMedPair,
+            nextReminderObj = nextReminderObj,
+            medsAllDone = medsAllDone,
+            onOpenFamily = { onOpenFamily() },
+            onEditTile = { onEditCard(it) },
+            onTileClick = handleTile,
+        )
         }
-    }
 
     // v0.14.0：「今日提醒」磁贴点开看今天的药与日程（有未确认提醒时走上面的逐项确认弹窗）
     if (showTodayDialog) {
