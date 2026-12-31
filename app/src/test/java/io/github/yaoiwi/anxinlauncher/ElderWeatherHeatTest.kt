@@ -52,21 +52,41 @@ class ElderWeatherHeatTest {
 
     @Test
     fun `报平安天气提醒_优先降温其次高温`() {
-        // 都触发：先说降温（保暖优先）
+        // 都触发：先说降温（保暖优先）。nowMs 与取数同天，视为新鲜
         val both = ElderWeatherLogic.smsAdviceText(
             ElderWeatherLogic.WeatherReading("c", "城", 30.0, 120.0, 10, 0, "晴", 30, 5, 1L, tomorrowLowC = 0, tomorrowHighC = 36),
+            nowMs = 1L,
         )
         assertTrue(both!!.contains("降温"))
         // 只高温：说防暑
         val hot = ElderWeatherLogic.smsAdviceText(
             ElderWeatherLogic.WeatherReading("c", "城", 30.0, 120.0, 20, 0, "晴", 30, 18, 1L, tomorrowHighC = 36),
+            nowMs = 1L,
         )
         assertTrue(hot!!.contains("高温"))
         // 无明天数据 / reading 为 null：不附
         assertNull(ElderWeatherLogic.smsAdviceText(
             ElderWeatherLogic.WeatherReading("c", "城", 20.0, 120.0, 20, 0, "晴", 25, 18, 1L),
+            nowMs = 1L,
         ))
-        assertNull(ElderWeatherLogic.smsAdviceText(null))
+        assertNull(ElderWeatherLogic.smsAdviceText(null, nowMs = 1L))
+    }
+
+    @Test
+    fun `提醒新鲜度守卫_隔天旧缓存不再提醒`() {
+        // v1.4.7 回归：缓存里的「明天」只在取数当天有效
+        val fresh = ElderWeatherLogic.WeatherReading("c", "城", 20.0, 120.0, 20, 0, "晴", 25, 18, 1_000L, tomorrowLowC = 5, tomorrowHighC = 36)
+        // 当天取到 → 可用，报降温
+        assertTrue(ElderWeatherLogic.alertsUsable(fresh, 1_000L + 60_000L))
+        assertTrue(ElderWeatherLogic.smsAdviceText(fresh, nowMs = 1_000L + 60_000L)!!.contains("降温"))
+        // 跨天（哪怕只过了 1 秒到第二天边界场景，用 24h 模拟）→ 不可用，降温/高温都不再提醒
+        val nextDay = 1_000L + 24 * 60 * 60_000L
+        assertFalse(ElderWeatherLogic.alertsUsable(fresh, nextDay))
+        assertNull(ElderWeatherLogic.smsAdviceText(fresh, nowMs = nextDay))
+        // fetchedAtMs 缺失（0）→ 不可用；reading 为 null → 不可用
+        val noTime = fresh.copy(fetchedAtMs = 0L)
+        assertFalse(ElderWeatherLogic.alertsUsable(noTime, 1_000L))
+        assertFalse(ElderWeatherLogic.alertsUsable(null, 1_000L))
     }
 
     @Test

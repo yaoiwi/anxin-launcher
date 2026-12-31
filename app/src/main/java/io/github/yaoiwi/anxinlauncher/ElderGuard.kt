@@ -56,11 +56,11 @@ object ElderGuard {
     const val ACTION_TODAY = "@action/today_remind"
     /** v1.1.7：「语音报时」一键朗读当前时间、星期与农历 */
     const val ACTION_TIME_SPEECH = "@action/time_speech"
-    /** v1.1.7：「调大音量」一键提升铃声与媒体音量（v1.5.0 起拆为两个独立磁贴，旧键保留兼容已放好的桌面） */
+    /** v1.1.7：「调大音量」一键提升铃声与媒体音量（v1.4.2 起拆为两个独立磁贴，旧键保留兼容已放好的桌面） */
     const val ACTION_VOLUME_UP = "@action/volume_up"
-    /** v1.5.0：「调大铃声」只调来电铃声，防止漏接电话 */
+    /** v1.4.2：「调大铃声」只调来电铃声，防止漏接电话 */
     const val ACTION_RING_UP = "@action/ring_up"
-    /** v1.5.0：「调大媒体音量」只调微信语音/视频等媒体声音 */
+    /** v1.4.2：「调大媒体音量」只调微信语音/视频等媒体声音 */
     const val ACTION_MEDIA_UP = "@action/media_up"
 
     /** 绑定到具体人的卡片 key 前缀（参数化内置动作，键里只存号码或家人 id，姓名放标签覆盖表） */

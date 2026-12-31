@@ -54,7 +54,7 @@ class ElderVolumeLogicTest {
 
     @Test
     fun `铃声与媒体音量分开播报`() {
-        // v1.5.0：独立磁贴分别报「铃声 / 媒体音量」
+        // v1.4.2：独立磁贴分别报「铃声 / 媒体音量」
         assertEquals(
             "铃声已调大，现在是有点小",
             ElderVolumeLogic.raisedText(ElderVolumeLogic.VolumeChange(27, changed = true), "铃声"),

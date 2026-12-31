@@ -265,11 +265,21 @@ object ElderWeatherLogic {
     }
 
     /**
+     * v1.4.7：降温/高温提醒的数据新鲜度守卫（纯函数）。
+     * 「明天」预报只在**取数当天**有效——跨天之后缓存里的明天已成今天，继续用会播过时提醒
+     * （老人几天没联网/没打开天气时，缓存还停留在几天前）。非当天取到的读数一律不提醒。
+     */
+    fun alertsUsable(r: WeatherReading?, nowMs: Long): Boolean {
+        if (r == null) return false
+        return r.fetchedAtMs > 0L && isSameDay(r.fetchedAtMs, nowMs)
+    }
+
+    /**
      * v1.4.6：报平安短信附带的天气提醒（纯函数）。
      * 优先降温提醒、其次高温提醒（一天内两者都触发时先说保暖）；天气未开启或无明天数据返回 null。
      */
-    fun smsAdviceText(r: WeatherReading?): String? {
-        if (r == null) return null
-        return coolingAlertText(r.lowC, r.tomorrowLowC) ?: heatAlertText(r.highC, r.tomorrowHighC)
+    fun smsAdviceText(r: WeatherReading?, nowMs: Long = System.currentTimeMillis()): String? {
+        if (!alertsUsable(r, nowMs)) return null
+        return coolingAlertText(r!!.lowC, r.tomorrowLowC) ?: heatAlertText(r.highC, r.tomorrowHighC)
     }
 }

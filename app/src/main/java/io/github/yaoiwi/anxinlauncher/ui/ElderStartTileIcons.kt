@@ -255,7 +255,7 @@ private fun DrawScope.drawGlyph(rawKey: String, tint: Color, bg: Color) {
         }
 
         key == ElderGuard.ACTION_RING_UP -> {
-            // v1.5.0：铃铛——来电铃声
+            // v1.4.2：铃铛——来电铃声
             drawPath(Path().apply {
                 moveTo(6.2f, 15.4f)
                 cubicTo(6.2f, 9.8f, 8.8f, 5.6f, 12f, 5.6f)
@@ -269,7 +269,7 @@ private fun DrawScope.drawGlyph(rawKey: String, tint: Color, bg: Color) {
         }
 
         key == ElderGuard.ACTION_MEDIA_UP -> {
-            // v1.5.0：喇叭加声波——媒体音量
+            // v1.4.2：喇叭加声波——媒体音量
             drawPath(Path().apply {
                 moveTo(4f, 9f); lineTo(8f, 9f); lineTo(12.5f, 5f)
                 lineTo(12.5f, 19f); lineTo(8f, 15f); lineTo(4f, 15f); close()

@@ -196,14 +196,15 @@ internal fun HomeContent(
     }
 
     // v1.4.0：明天降温穿衣提醒——横幅在天气到手后随时可能出现；语音部分在 todayKey 就绪后触发（见下方）
-    val coolingAlert = weatherReading?.let {
-        io.github.yaoiwi.anxinlauncher.ElderWeatherLogic.coolingBannerText(it.lowC, it.tomorrowLowC)
-    }
+    // v1.4.7：只信当天取到的「明天」预报——隔天旧缓存里的「明天」已成今天，不再播过时提醒
+    val coolingAlert = weatherReading
+        ?.takeIf { io.github.yaoiwi.anxinlauncher.ElderWeatherLogic.alertsUsable(it, System.currentTimeMillis()) }
+        ?.let { io.github.yaoiwi.anxinlauncher.ElderWeatherLogic.coolingBannerText(it.lowC, it.tomorrowLowC) }
 
     // v1.4.6：明天高温提醒——与降温对偶，明天最高温 ≥35℃ 才出现
-    val heatAlert = weatherReading?.let {
-        io.github.yaoiwi.anxinlauncher.ElderWeatherLogic.heatBannerText(it.highC, it.tomorrowHighC)
-    }
+    val heatAlert = weatherReading
+        ?.takeIf { io.github.yaoiwi.anxinlauncher.ElderWeatherLogic.alertsUsable(it, System.currentTimeMillis()) }
+        ?.let { io.github.yaoiwi.anxinlauncher.ElderWeatherLogic.heatBannerText(it.highC, it.tomorrowHighC) }
 
     // v0.4.2 动态磁贴信息：家人数量、信息卡姓名、下次吃药时间（全部本地读取，不联网；
     // refreshTick 与时钟 tick 变化时重算，从吃药提醒页回来/改配置后立即更新）
@@ -507,7 +508,7 @@ internal fun HomeContent(
             key == ElderGuard.ACTION_RING_UP ||
                 key == ElderGuard.ACTION_MEDIA_UP ||
                 key == ElderGuard.ACTION_VOLUME_UP -> {
-                // v1.5.0：铃声 / 媒体音量拆成独立磁贴，旧「调大音量」磁贴仍两条一起调
+                // v1.4.2：铃声 / 媒体音量拆成独立磁贴，旧「调大音量」磁贴仍两条一起调
                 val change = when (key) {
                     ElderGuard.ACTION_RING_UP -> ElderVolume.raiseRing(context)
                     ElderGuard.ACTION_MEDIA_UP -> ElderVolume.raiseMedia(context)

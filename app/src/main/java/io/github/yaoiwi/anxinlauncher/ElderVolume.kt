@@ -7,7 +7,7 @@ import android.media.AudioManager
 object ElderVolume {
     /**
      * v1.3.2：返回点按后的百分比与是否真的变化，供播报区分「没变化」与「调到了哪一档」。
-     * v1.5.0：只处理一条流，铃声 / 媒体音量拆成两个独立磁贴分别调用。
+     * v1.4.2：只处理一条流，铃声 / 媒体音量拆成两个独立磁贴分别调用。
      */
     private fun raiseStream(am: AudioManager, stream: Int): ElderVolumeLogic.VolumeChange {
         val max = am.getStreamMaxVolume(stream)
@@ -30,11 +30,11 @@ object ElderVolume {
         }
     }
 
-    /** v1.5.0：只调来电铃声（「调大铃声」磁贴） */
+    /** v1.4.2：只调来电铃声（「调大铃声」磁贴） */
     fun raiseRing(context: Context): ElderVolumeLogic.VolumeChange? =
         withAudio(context) { raiseStream(it, AudioManager.STREAM_RING) }
 
-    /** v1.5.0：只调媒体音量（「调大媒体音量」磁贴，微信语音/视频听得见） */
+    /** v1.4.2：只调媒体音量（「调大媒体音量」磁贴，微信语音/视频听得见） */
     fun raiseMedia(context: Context): ElderVolumeLogic.VolumeChange? =
         withAudio(context) { raiseStream(it, AudioManager.STREAM_MUSIC) }
 

@@ -108,7 +108,11 @@ class ElderRemoteSmsService : NotificationListenerService() {
                 val advice = try {
                     val p = ElderPrefs(app)
                     if (p.weatherEnabled) {
-                        ElderWeatherLogic.smsAdviceText(ElderWeatherLogic.fromCacheJson(p.weatherCacheJson))
+                        // v1.4.7：只信当天取到的「明天」预报，隔天旧缓存不再附提醒
+                        ElderWeatherLogic.smsAdviceText(
+                            ElderWeatherLogic.fromCacheJson(p.weatherCacheJson),
+                            System.currentTimeMillis(),
+                        )
                     } else null
                 } catch (_: Throwable) { null }
                 val body = ElderRemoteSms.composeStatus(
