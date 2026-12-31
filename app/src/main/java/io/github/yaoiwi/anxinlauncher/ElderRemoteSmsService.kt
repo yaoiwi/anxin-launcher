@@ -90,12 +90,6 @@ class ElderRemoteSmsService : NotificationListenerService() {
     }
 
     private fun handleStatus(app: Context, contact: FamilyContact, senderRaw: String) {
-        val granted = app.checkSelfPermission(android.Manifest.permission.SEND_SMS) ==
-            android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (!granted) {
-            ElderLog.log(app, "SMS", "收到家人${ElderLog.maskName(contact.name)}「报平安」，但没有短信权限，无法回复")
-            return
-        }
         // v0.15.7：优先回复实际发来「报平安」短信的号码，避免通讯录存的是家人另一号码时回错人
         val replyPhone = ElderRemoteSms.resolveReplyPhone(senderRaw, contact.phone)
         // v0.15.48：报平安只附「现在的定位」，不附紧急信息卡里的家庭住址；单次定位最多等 8 秒
@@ -104,9 +98,16 @@ class ElderRemoteSmsService : NotificationListenerService() {
                 // v1.4.8：正文组装抽到 ElderRemoteSms.composeStatusNow，与每日自动报平安共用
                 val body = ElderRemoteSms.composeStatusNow(app, location)
                     ?: throw IllegalStateException("compose failed")
-                val ok = ElderRemoteSms.sendSms(app, replyPhone, body)
                 val locNote = if (location != null) "附当前位置" else "未获取到当前位置"
-                ElderLog.log(app, "SMS", "收到家人${ElderLog.maskName(contact.name)}「报平安」，${if (ok) "已回复" else "回复失败"}（$locNote）")
+                // v1.4.9：双通道——微信优先（家人在微信里必看），推送失败自动回落短信
+                ElderWxPusher.sendCheckIn(app, body, "报平安", listOf(replyPhone)) { wxOk, smsOk ->
+                    val via = when {
+                        wxOk -> "微信已送达，未发短信"
+                        smsOk > 0 -> "微信未成功，已回落短信"
+                        else -> "微信未成功，短信回复失败"
+                    }
+                    ElderLog.log(app, "SMS", "收到家人${ElderLog.maskName(contact.name)}「报平安」，$via（$locNote）")
+                }
             } catch (_: Throwable) {
                 ElderLog.log(app, "SMS", "收到家人${ElderLog.maskName(contact.name)}「报平安」，回复异常")
             }

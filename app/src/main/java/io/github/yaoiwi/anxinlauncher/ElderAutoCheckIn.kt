@@ -11,9 +11,9 @@ import java.util.Calendar
  * v1.4.8：每日自动报平安（默认关闭，子女显式开启）。
  *
  * 老人不会主动发「报平安」，家人只能每天主动问。开启后每天固定时间（默认 20:00）自动给
- * 「紧急短信接收人」（最多 3 位，未指定时取排序前 3 位家人）发一条报平安短信，内容与家人
+ * 「紧急短信接收人」（最多 3 位，未指定时取排序前 3 位家人）发一条报平安，内容与家人
  * 发「报平安」指令的回复完全一致（[ElderRemoteSms.composeStatusNow]：电量 / 吃药确认 /
- * 当前位置 / 天气提醒）。
+ * 当前位置 / 天气提醒）；v1.4.9 起配置了微信通知时优先发微信，推送失败自动回落短信。
  *
  *  - 用 AlarmManager.setAlarmClock 精确触发（与吃药提醒同一模式，免特殊权限，锁定/省电也尽量准时）；
  *  - 触发后自动排下一天；重启 / 改时间 / 换时区 / 覆盖升级后由 [ElderBootReceiver] 重排；
@@ -139,12 +139,17 @@ class ElderAutoCheckInReceiver : BroadcastReceiver() {
                 if (body == null) {
                     ElderLog.log(app, "SMS", "自动报平安发送失败：正文组装异常")
                 } else {
-                    var okCount = 0
-                    for (phone in targets) {
-                        if (ElderRemoteSms.sendSms(app, phone, body)) okCount++
+                    // v1.4.9：双通道——微信优先，推送失败自动回落短信；无论成败都记当天并排下一天
+                    val locNote = if (location != null) "附当前位置" else "未获取到当前位置"
+                    ElderWxPusher.sendCheckIn(app, body, "每日报平安", targets) { wxOk, smsOk ->
+                        val via = when {
+                            wxOk -> "微信已送达，未发短信"
+                            smsOk > 0 -> "微信未成功，已回落短信 $smsOk/${targets.size} 位"
+                            else -> "微信未成功，短信发送失败"
+                        }
+                        ElderLog.log(app, "SMS", "自动报平安：$via（$locNote）")
                     }
                     prefs.lastAutoCheckInDate = today
-                    ElderLog.log(app, "SMS", "自动报平安已发送 $okCount/${targets.size} 位（${if (location != null) "附当前位置" else "未获取到当前位置"}）")
                 }
             } catch (e: Throwable) {
                 ElderLog.log(app, "SMS", "自动报平安异常：${e.javaClass.simpleName} ${e.message.orEmpty()}")

@@ -238,6 +238,22 @@ class ElderPrefs(context: Context) {
             sp.edit { putString("lastAutoCheckInDate", v) }
         }
 
+    // —— v1.4.9：微信通知（WxPusher 双通道，默认关闭；报平安/求助优先微信，短信兜底） ——
+
+    /** 微信通知开关（WxPusher，默认关闭） */
+    var wxNotifyEnabled: Boolean
+        get() = sp.getBoolean("wxNotifyEnabled", false)
+        set(v) {
+            sp.edit { putBoolean("wxNotifyEnabled", v) }
+        }
+
+    /** WxPusher 极简推送令牌（SPT_ 开头，家人在 WxPusher App 里复制） */
+    var wxPusherSpt: String
+        get() = sp.getString("wxPusherSpt", "") ?: ""
+        set(v) {
+            sp.edit { putString("wxPusherSpt", v) }
+        }
+
     /** v0.15.9：双开应用按包名记住的默认启动目标（编码串由 ElderDualAppLogic 解析，v0.15.50 起随备份恢复） */
     var dualAppChoicesRaw: String
         get() = sp.getString("dualAppChoicesV1", "") ?: ""

@@ -283,6 +283,22 @@ internal fun ElderSettingsDialogs(state: ElderSettingsState, onDarkModeChange: (
             onDismiss = { state.showAutoCheckInTime = false },
         )
     }
+    // v1.4.9：微信通知（WxPusher 双通道）SPT 令牌设置
+    if (state.showWxSpt) {
+        ElderWxSptDialog(
+            currentSpt = try { ElderPrefs(state.context).wxPusherSpt } catch (_: Throwable) { "" },
+            onSave = { spt ->
+                try {
+                    ElderPrefs(state.context).wxPusherSpt = spt
+                    elderToast(state.context, "微信推送令牌已保存；报平安将优先发微信，失败自动回落短信")
+                } catch (_: Throwable) {
+                    elderToast(state.context, "保存失败，请重试")
+                }
+                state.showWxSpt = false
+            },
+            onDismiss = { state.showWxSpt = false },
+        )
+    }
     if (state.showVoiceEngine) {
         ElderVoiceEngineDialog(
             diagnosis = ElderSpeech.diagnose(state.context),
