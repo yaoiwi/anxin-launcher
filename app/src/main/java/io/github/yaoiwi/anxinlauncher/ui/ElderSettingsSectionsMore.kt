@@ -21,8 +21,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.yaoiwi.anxinlauncher.ElderAboutContent
 import io.github.yaoiwi.anxinlauncher.ElderBackupHint
-import io.github.yaoiwi.anxinlauncher.ElderCredits
 import io.github.yaoiwi.anxinlauncher.ElderGuard
 import io.github.yaoiwi.anxinlauncher.ElderSettingsKeywords as K
 import io.github.yaoiwi.anxinlauncher.ElderSettingsTabs
@@ -472,22 +472,67 @@ internal fun ElderSettingsBackupSection(state: ElderSettingsState) {
     Spacer(Modifier.height(20.dp))
 }
 
-/** v1.1.3：拆出的「关于」分组（开源致谢入口）。 */
+/** v1.3.2：拆出的「关于」分组——作者 / 项目主页 / 检查更新 / 问题反馈 / 开源许可 / 使用说明 / 更新日志 / 隐私政策。 */
 @Composable
 internal fun ElderSettingsAboutSection(state: ElderSettingsState) {
     val search = state.search
     if (!ElderSettingsTabs.showGroup(state.selectedSettingsTab, K.TITLE_ABOUT, search.active))
         return
     if (!state.sAbout) return
-    // —— v0.7.8：关于（开源致谢收进一个入口，避免在设置页一条条铺开） ——
+    // v0.7.8 收进一个入口；v1.3.2 参照 VpnAutoSwitch 的关于页铺开成条目组，
+    // 不做「第三方许可全文」——许可与致谢统一走「开源项目与许可」弹窗
+    val context = state.context
     Text("关于", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SettingsSubInk)
     Spacer(Modifier.height(6.dp))
     AppCard {
         Column {
             ActionRow(
-                title = "开源致谢",
-                summary = "用到的开源库与参考项目共 ${ElderCredits.projects.size} 个，点进去可逐项查看并打开项目主页",
+                title = "yaoiwi",
+                summary = "github.com/yaoiwi",
+                onClick = { openCreditLink(context, ElderAboutContent.DEV_URL) },
+            )
+            ActionRow(
+                title = "项目主页",
+                summary = "github.com/yaoiwi/anxin-launcher",
+                onClick = { openCreditLink(context, ElderAboutContent.REPO_URL) },
+            )
+            ActionRow(
+                title = "检查更新",
+                summary = ElderAboutContent.checkUpdateSummary(
+                    io.github.yaoiwi.anxinlauncher.BuildConfig.VERSION_NAME,
+                ),
+                onClick = { openCreditLink(context, ElderAboutContent.RELEASES_URL) },
+            )
+            ActionRow(
+                title = "问题反馈",
+                summary = "提交 Issue，或查看已知问题",
+                onClick = { openCreditLink(context, ElderAboutContent.ISSUES_URL) },
+            )
+            ActionRow(
+                title = "开源项目与许可",
+                summary = ElderAboutContent.OPEN_SOURCE_SUMMARY,
                 onClick = { state.showCredits = true },
+            )
+            ActionRow(
+                title = "使用说明与工作原理",
+                summary = "主要功能、触发条件与实现方式",
+                onClick = {
+                    state.aboutText = "使用说明与工作原理" to ElderAboutContent.usageText()
+                },
+            )
+            ActionRow(
+                title = "更新日志",
+                summary = "各版本主要变化",
+                onClick = {
+                    state.aboutText = "更新日志" to ElderAboutContent.changelog(context)
+                },
+            )
+            ActionRow(
+                title = "隐私政策",
+                summary = "纯本地、不上传；数据存放与删除方式",
+                onClick = {
+                    state.aboutText = "隐私政策" to ElderAboutContent.privacyText()
+                },
             )
         }
     }

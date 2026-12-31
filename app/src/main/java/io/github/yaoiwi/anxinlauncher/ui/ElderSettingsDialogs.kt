@@ -289,6 +289,10 @@ internal fun ElderSettingsDialogs(state: ElderSettingsState, onDarkModeChange: (
     if (state.showCredits) {
         ElderCreditsDialog(onDismiss = { state.showCredits = false })
     }
+    // v1.3.2：关于页长文本弹窗（使用说明 / 更新日志 / 隐私政策）
+    state.aboutText?.let { (title, body) ->
+        ElderAboutTextDialog(title = title, body = body, onDismiss = { state.aboutText = null })
+    }
     if (state.showWizard) {
         ElderSetupWizardDialog(
             permissionItems = state.permissionItems,

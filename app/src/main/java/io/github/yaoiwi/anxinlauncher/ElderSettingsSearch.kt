@@ -88,7 +88,7 @@ object ElderSettingsKeywords {
     const val EXPORT_BACKUP = "导出备份 备份 导出 加密 口令 文件"
     const val IMPORT_BACKUP = "导入恢复 导入 恢复 备份 口令 文件"
     const val CARE_CHECKLIST = "适老化系统设置清单 长辈关怀 简易模式 触控时长 音量 防误装 关怀模式"
-    const val CREDITS = "开源致谢 开源 致谢 关于 许可 协议 版权"
+    const val CREDITS = "开源致谢 开源 致谢 关于 许可 协议 版权 检查更新 版本 问题反馈 issue 更新日志 隐私政策 使用说明 项目主页"
 
     val COMMON_ROWS = listOf(HEALTH, PERMISSIONS, KEEP_ALIVE, TILES)
     val DESKTOP_ROWS = listOf(DEFAULT_HOME, PREVIEW_HOME, RETURN_SYSTEM, LOCK_LAYOUT)

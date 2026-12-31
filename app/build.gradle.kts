@@ -22,6 +22,10 @@ val signingKeyPwd = signingValue("KEY_PASSWORD", "keyPassword")
 val releaseStore = storePath?.let { rootProject.file(it) }?.takeIf { it.exists() }
 val hasReleaseSigning = releaseStore != null && storePwd != null && signingAlias != null && signingKeyPwd != null
 
+// v1.3.2：关于页「更新日志」直接展示仓库根目录的 CHANGELOG.md——
+// 构建时拷到生成的 assets 目录打包，避免仓库与 APK 里维护两份
+val changelogAssetsDir = layout.buildDirectory.dir("generated/changelogAssets")
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -31,6 +35,8 @@ plugins {
 android {
     namespace = "io.github.yaoiwi.anxinlauncher"
     compileSdk = 36
+
+    sourceSets.getByName("main").assets.srcDir(changelogAssetsDir)
 
     defaultConfig {
         applicationId = "io.github.yaoiwi.anxinlauncher"
@@ -89,6 +95,13 @@ android {
 // Compose AAR 元数据版本校验（用较低 AGP 编译高版本 Compose 时跳过）
 tasks.matching { it.name.startsWith("check") && it.name.endsWith("AarMetadata") }
     .configureEach { enabled = false }
+
+// 关于页「更新日志」数据源：每次构建前把根目录 CHANGELOG.md 拷进生成的 assets 目录
+val copyChangelog = tasks.register<Copy>("copyChangelog") {
+    from(rootProject.file("CHANGELOG.md"))
+    into(changelogAssetsDir)
+}
+tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(copyChangelog) }
 
 dependencies {
     // Miuix（HyperOS 风格组件库）+ Compose；桌面版只用基础 UI，无 Xposed / Shizuku

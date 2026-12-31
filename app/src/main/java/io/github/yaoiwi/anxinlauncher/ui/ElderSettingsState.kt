@@ -183,6 +183,9 @@ internal class ElderSettingsState(val context: Context, requestedPanel: String?)
 
     // v0.7.8：开源致谢收进单独弹窗，设置页只留一个入口
     var showCredits by mutableStateOf(false)
+
+    // v1.3.2：关于页长文本弹窗（使用说明 / 更新日志 / 隐私政策），Pair = 标题 to 正文
+    var aboutText by mutableStateOf<Pair<String, String>?>(null)
     var callLogGranted by
         mutableStateOf(
             context.checkSelfPermission(android.Manifest.permission.READ_CALL_LOG) ==
