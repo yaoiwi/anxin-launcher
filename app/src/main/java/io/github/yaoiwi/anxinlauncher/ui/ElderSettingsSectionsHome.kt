@@ -213,7 +213,7 @@ internal fun ElderSettingsFamilySection(state: ElderSettingsState) {
                         if (state.familyCount == 0) {
                             "还没有添加。添加后桌面「家人」磁贴、紧急求助页都能直接点，人数不限"
                         } else {
-                            "已添加 $state.familyCount 位（人数不限）；点家人头像可换照片，不需要通讯录权限"
+                            "已添加 ${state.familyCount} 位（人数不限）；点家人头像可换照片，不需要通讯录权限"
                         },
                     onClick = { state.showFamily = true },
                 )
@@ -260,7 +260,7 @@ internal fun ElderSettingsMedsSection(state: ElderSettingsState) {
         Column {
             if (search.rowVisible(K.MEDS, state.allMeds)) {
                 ActionRow(
-                    title = if (state.medsCount == 0) "设置吃药提醒" else "管理吃药提醒（已设 $state.medsCount 种）",
+                    title = if (state.medsCount == 0) "设置吃药提醒" else "管理吃药提醒（已设 ${state.medsCount} 种）",
                     summary = "每天定时在锁屏上全屏大字提醒，老人点「已服用」即可；可选药盒照片（“照着这盒吃”）",
                     onClick = { state.showMeds = true },
                 )
@@ -442,7 +442,7 @@ internal fun ElderSettingsAuxSection(state: ElderSettingsState) {
                 ActionRow(
                     title =
                         if (state.remindersCount == 0) "通用提醒（复诊 / 缴费 / 生日）"
-                        else "管理通用提醒（已设 $state.remindersCount 条）",
+                        else "管理通用提醒（已设 ${state.remindersCount} 条）",
                     summary = "按仅一次 / 每天 / 每月 / 每年重复，到点锁屏全屏大字提醒；与吃药提醒相互独立",
                     onClick = { state.showReminders = true },
                 )
