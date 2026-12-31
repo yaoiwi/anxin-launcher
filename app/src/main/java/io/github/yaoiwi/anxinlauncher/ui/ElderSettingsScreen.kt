@@ -131,41 +131,8 @@ fun ElderSettingsScreen(
                         .verticalScroll(settingsScroll)
                         .padding(horizontal = 16.dp)
             ) {
-                // 未开启 PIN 时给出提醒（默认不强制，避免第一次打开就被挡）；只放在「常用」Tab，搜索时隐藏
-                if (
-                    !state.pinEnabled &&
-                        !search.active &&
-                        state.selectedSettingsTab == ElderSettingsTabs.COMMON
-                ) {
-                    Box(
-                        modifier =
-                            Modifier.fillMaxWidth()
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(SettingsHintBg)
-                                .padding(horizontal = 16.dp, vertical = 14.dp)
-                    ) {
-                        Column {
-                            Text(
-                                "还没开启 PIN 保护",
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = SettingsInk,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                "设置一个 6~8 位数字密码，进入设置页时需先验证（旧 4~5 位密码仍可使用）。",
-                                fontSize = 13.sp,
-                                lineHeight = 19.sp,
-                                color = SettingsSubInk,
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            AppButton(text = "设置 PIN 并开启保护", onClick = { state.showPinEdit = true })
-                        }
-                    }
-                    Spacer(Modifier.height(14.dp))
-                }
-
                 // 13 个分组按原顺序排列，各自内部判断当前 Tab 与搜索可见性
+                // v1.4.0：PIN 引导收进体检清单「PIN 保护」项与「更多」里的 PIN 分组，不再重复横幅提示
                 ElderSettingsCommonSection(state)
                 ElderSettingsDesktopSection(state)
                 ElderSettingsTilesSection(state)
