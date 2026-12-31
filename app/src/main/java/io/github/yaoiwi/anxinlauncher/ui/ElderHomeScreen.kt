@@ -329,12 +329,16 @@ fun ElderHomeScreen(
     val openSos: () -> Unit = {
         val family = familyStore.load()
         contacts = family
-        val address = try { ElderInfoCardStore(context).load().address } catch (_: Throwable) { "" }
+        val infoCard = try { ElderInfoCardStore(context).load() } catch (_: Throwable) { null }
+        val address = infoCard?.address.orEmpty()
+        // v1.4.6：求助短信附急救信息摘要（血型/过敏/病史，填了才附），让到场家属与急救更有准备
+        val medSummary = ElderSosSms.medicalSummaryText(infoCard)
         sosSmsStatus = try {
             ElderSosSms.sendWithCurrentLocation(
                 context, family, address,
                 selectedIdsRaw = prefs.sosRecipientIds,
                 autoSmsEnabled = prefs.sosAutoSms,
+                medicalSummary = medSummary,
             )
         } catch (_: Throwable) {
             ElderSosSms.SosSmsStatus("求助短信发送出现异常，请直接点下方家人电话拨打", isError = true)

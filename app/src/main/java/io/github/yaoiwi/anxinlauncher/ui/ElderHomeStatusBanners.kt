@@ -157,6 +157,7 @@ internal fun HomeStatusBanners(
     noticeText: String,
     noticeSetAtMs: Long,
     coolingAlert: String?,
+    heatAlert: String?,
     setupIssues: List<String>,
     dismissedSetupIssuesKey: String?,
     setupIssuesKey: String,
@@ -178,6 +179,7 @@ internal fun HomeStatusBanners(
     onSpeakNotice: () -> Unit,
     onDismissNotice: () -> Unit,
     onSpeakCooling: () -> Unit,
+    onSpeakHeat: () -> Unit,
     onOpenMissed: () -> Unit,
     onOpenBackup: () -> Unit,
 ) {
@@ -233,6 +235,26 @@ internal fun HomeStatusBanners(
                 ) {
                     Text(
                         coolingAlert,
+                        fontSize = tierSp(15, fontTier),
+                        fontWeight = FontWeight.Bold,
+                        color = ElderAccent,
+                    )
+                }
+            }
+            // v1.4.6：明天高温——点一下语音读一遍，横幅当天一直显示
+            if (heatAlert != null) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(if (wpStyle) 0.dp else 14.dp))
+                        .background(ElderAccent.copy(alpha = 0.16f))
+                        .clickable(onClickLabel = "语音读一遍高温提醒") { onSpeakHeat() }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        heatAlert,
                         fontSize = tierSp(15, fontTier),
                         fontWeight = FontWeight.Bold,
                         color = ElderAccent,

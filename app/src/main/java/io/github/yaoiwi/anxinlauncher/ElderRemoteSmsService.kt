@@ -104,6 +104,13 @@ class ElderRemoteSmsService : NotificationListenerService() {
                 val (battery, charging) = ElderRemoteSms.batteryStatus(app)
                 val taken = try { ElderMedsStore(app).takenToday(LocalDate.now().toString()) } catch (_: Throwable) { emptySet() }
                 val meds = try { ElderMedsStore(app).load() } catch (_: Throwable) { emptyList() }
+                // v1.4.6：天气已开启且有明天数据时，回复里附一句降温 / 高温提醒（本地缓存，不额外联网）
+                val advice = try {
+                    val p = ElderPrefs(app)
+                    if (p.weatherEnabled) {
+                        ElderWeatherLogic.smsAdviceText(ElderWeatherLogic.fromCacheJson(p.weatherCacheJson))
+                    } else null
+                } catch (_: Throwable) { null }
                 val body = ElderRemoteSms.composeStatus(
                     nowMs = System.currentTimeMillis(),
                     batteryPercent = battery,
@@ -111,6 +118,7 @@ class ElderRemoteSmsService : NotificationListenerService() {
                     meds = meds,
                     takenIds = taken,
                     locationText = location,
+                    weatherAdvice = advice,
                 )
                 val ok = ElderRemoteSms.sendSms(app, replyPhone, body)
                 val locNote = if (location != null) "附当前位置" else "未获取到当前位置"

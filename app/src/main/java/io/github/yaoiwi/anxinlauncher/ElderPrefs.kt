@@ -201,6 +201,13 @@ class ElderPrefs(context: Context) {
             sp.edit { putString("lastCoolingAlertDate", v) }
         }
 
+    /** v1.4.6：最近一次高温提醒的日期 key（yyyy-MM-dd），一天最多提醒一次 */
+    var lastHeatAlertDate: String
+        get() = sp.getString("lastHeatAlertDate", "") ?: ""
+        set(v) {
+            sp.edit { putString("lastHeatAlertDate", v) }
+        }
+
     /** v0.15.3：紧急短信指定接收人 id（逗号分隔，最多 3 位；空串 = 默认按排序前 3 位） */
     var sosRecipientIds: String
         get() = sp.getString("sosRecipientIds", "") ?: ""

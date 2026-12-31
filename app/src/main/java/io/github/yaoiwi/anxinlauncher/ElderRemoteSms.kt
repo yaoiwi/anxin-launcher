@@ -137,6 +137,7 @@ object ElderRemoteSms {
         meds: List<ElderMed>,
         takenIds: Set<String>,
         locationText: String? = null,
+        weatherAdvice: String? = null,
     ): String {
         val sb = StringBuilder("【安心桌面】报平安\n")
         sb.append("电量：")
@@ -155,6 +156,8 @@ object ElderRemoteSms {
         }
         val loc = locationText?.trim().orEmpty()
         sb.append(if (loc.isNotEmpty()) loc else LOCATION_UNAVAILABLE_TEXT).append('\n')
+        // v1.4.6：明天降温 / 高温提醒（天气已开启且数据可用时才附，让家人知道该嘱咐长辈什么）
+        weatherAdvice?.trim()?.takeIf { it.isNotEmpty() }?.let { sb.append("提醒：").append(it).append('\n') }
         sb.append("时间：")
             .append(java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(nowMs)))
         return sb.toString()

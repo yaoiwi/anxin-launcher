@@ -125,10 +125,29 @@ object ElderSosSms {
             ?: lastKnown?.trim()?.takeIf { it.isNotEmpty() }
             ?: addressFallback?.trim()?.takeIf { it.isNotEmpty() }
 
-    fun composeBody(place: String?): String {
+    fun composeBody(place: String?, medicalSummary: String? = null): String {
         val base = "紧急求助！我在使用「安心桌面」，请尽快给我打电话或来找我。"
         val tail = place?.trim()?.takeIf { it.isNotEmpty() }?.let { "\n$it" }.orEmpty()
-        return base + tail
+        val med = medicalSummary?.trim()?.takeIf { it.isNotEmpty() }?.let { "\n$it" }.orEmpty()
+        return base + tail + med
+    }
+
+    /** 短信摘要里每个急救字段的截断上限：求助短信贵在发得出，信息贵在精 */
+    private const val MED_FIELD_MAX = 16
+
+    /**
+     * v1.4.6：从紧急信息卡提取「急救信息」摘要行（纯函数）。
+     * 只取已填写的血型 / 过敏 / 病史三项（每一项截断到 [MED_FIELD_MAX] 字），
+     * 全空返回 null 不附——不往求助短信里塞「血型：」这类空字段凑数。
+     */
+    fun medicalSummaryText(card: ElderInfoCard?): String? {
+        if (card == null) return null
+        val parts = ArrayList<String>(3)
+        card.bloodType.trim().takeIf { it.isNotEmpty() }?.let { parts.add("血型 ${it.take(MED_FIELD_MAX)}") }
+        card.allergies.trim().takeIf { it.isNotEmpty() }?.let { parts.add("过敏 ${it.take(MED_FIELD_MAX)}") }
+        card.diseases.trim().takeIf { it.isNotEmpty() }?.let { parts.add("病史 ${it.take(MED_FIELD_MAX)}") }
+        if (parts.isEmpty()) return null
+        return "急救信息：" + parts.joinToString("；")
     }
 
     private fun hasUsablePhone(c: FamilyContact): Boolean =
@@ -364,6 +383,7 @@ object ElderSosSms {
         selectedIdsRaw: String = "",
         autoSmsEnabled: Boolean = true,
         locationOverride: String? = null,
+        medicalSummary: String? = null,
     ): SosSmsStatus {
         val app = context.applicationContext
         val prefs = ElderPrefs(app)
@@ -381,7 +401,7 @@ object ElderSosSms {
         }
 
         val batchId = batchSeq.getAndIncrement()
-        val body = composeBody(resolveSosPlace(locationOverride, lastKnownLocationText(app), addressFallback))
+        val body = composeBody(resolveSosPlace(locationOverride, lastKnownLocationText(app), addressFallback), medicalSummary)
         val sms = try {
             app.getSystemService(SmsManager::class.java) ?: @Suppress("DEPRECATION") SmsManager.getDefault()
         } catch (_: Throwable) { null }
@@ -460,6 +480,7 @@ object ElderSosSms {
         selectedIdsRaw: String = "",
         autoSmsEnabled: Boolean = true,
         timeoutMs: Long = SOS_LOCATION_TIMEOUT_MS,
+        medicalSummary: String? = null,
     ): SosSmsStatus {
         val app = context.applicationContext
         val prefs = ElderPrefs(app)
@@ -486,6 +507,7 @@ object ElderSosSms {
                     selectedIdsRaw = selectedIdsRaw,
                     autoSmsEnabled = autoSmsEnabled,
                     locationOverride = location,
+                    medicalSummary = medicalSummary,
                 )
                 notifyStatus(sent)
             } catch (_: Throwable) {

@@ -421,7 +421,7 @@ internal fun ElderSettingsRemoteSection(state: ElderSettingsState) {
                     summary =
                         when {
                             state.remoteSms && state.smsGranted && state.notificationAccess ->
-                                "家人发「报平安」自动回复电量、吃药确认与当前位置（不附家庭住址）${if (!state.locationGranted) "；定位未授权，暂无法附位置" else ""}；发「找手机」响铃亮屏。只认家人号码"
+                                "家人发「报平安」自动回复电量、吃药确认与当前位置（不附家庭住址），天气开启时附明天降温/高温提醒${if (!state.locationGranted) "；定位未授权，暂无法附位置" else ""}；发「找手机」响铃亮屏。只认家人号码"
                             state.remoteSms ->
                                 "已打开，但还缺${if (!state.smsGranted) "短信权限" else ""}${if (!state.smsGranted && !state.notificationAccess) "和" else ""}${if (!state.notificationAccess) "通知使用权" else ""}，点这里补齐${if (!state.locationGranted) "；定位权限可选，用于报平安附当前位置" else ""}"
                             else -> "家人发短信「报平安」自动回复电量、吃药情况与当前位置（不附住址）；发「找手机」响铃。需短信权限与通知使用权，默认关闭"

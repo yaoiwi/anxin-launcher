@@ -200,6 +200,11 @@ internal fun HomeContent(
         io.github.yaoiwi.anxinlauncher.ElderWeatherLogic.coolingBannerText(it.lowC, it.tomorrowLowC)
     }
 
+    // v1.4.6：明天高温提醒——与降温对偶，明天最高温 ≥35℃ 才出现
+    val heatAlert = weatherReading?.let {
+        io.github.yaoiwi.anxinlauncher.ElderWeatherLogic.heatBannerText(it.highC, it.tomorrowHighC)
+    }
+
     // v0.4.2 动态磁贴信息：家人数量、信息卡姓名、下次吃药时间（全部本地读取，不联网；
     // refreshTick 与时钟 tick 变化时重算，从吃药提醒页回来/改配置后立即更新）
     val familyList = remember(refreshTick) { ElderFamilyStore(context).load() }
@@ -282,6 +287,17 @@ internal fun HomeContent(
             val r = weatherReading
             if (r != null) {
                 val speech = io.github.yaoiwi.anxinlauncher.ElderWeatherLogic.coolingAlertText(r.lowC, r.tomorrowLowC)
+                if (speech != null) ElderSpeech.speak(context, speech)
+            }
+        }
+    }
+    // v1.4.6：明天高温提醒——同样一天最多语音一次
+    LaunchedEffect(heatAlert) {
+        if (heatAlert != null && prefs.lastHeatAlertDate != todayKey) {
+            prefs.lastHeatAlertDate = todayKey
+            val r = weatherReading
+            if (r != null) {
+                val speech = io.github.yaoiwi.anxinlauncher.ElderWeatherLogic.heatAlertText(r.highC, r.tomorrowHighC)
                 if (speech != null) ElderSpeech.speak(context, speech)
             }
         }
@@ -740,6 +756,7 @@ internal fun HomeContent(
                 noticeText = noticeText,
                 noticeSetAtMs = noticeSetAtMs,
                 coolingAlert = coolingAlert,
+                heatAlert = heatAlert,
                 setupIssues = setupIssues,
                 dismissedSetupIssuesKey = dismissedSetupIssuesKey,
                 setupIssuesKey = setupIssuesKey,
@@ -807,6 +824,13 @@ internal fun HomeContent(
                     val r = weatherReading
                     if (r != null) {
                         val speech = io.github.yaoiwi.anxinlauncher.ElderWeatherLogic.coolingAlertText(r.lowC, r.tomorrowLowC)
+                        if (speech != null) ElderSpeech.speak(context, speech)
+                    }
+                },
+                onSpeakHeat = {
+                    val r = weatherReading
+                    if (r != null) {
+                        val speech = io.github.yaoiwi.anxinlauncher.ElderWeatherLogic.heatAlertText(r.highC, r.tomorrowHighC)
                         if (speech != null) ElderSpeech.speak(context, speech)
                     }
                 },

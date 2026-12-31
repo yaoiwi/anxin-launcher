@@ -33,6 +33,8 @@ object ElderWeatherLogic {
         val fromCache: Boolean = false,
         /** v1.4.0：明天最低温（℃）；接口没给或旧缓存缺字段时为 [Int.MIN_VALUE] */
         val tomorrowLowC: Int = Int.MIN_VALUE,
+        /** v1.4.6：明天最高温（℃）；高温提醒用；接口没给或旧缓存缺字段时为 [Int.MIN_VALUE] */
+        val tomorrowHighC: Int = Int.MIN_VALUE,
     )
 
     fun weatherText(code: Int): String = when (code) {
@@ -101,6 +103,11 @@ object ElderWeatherLogic {
                 val v = lows.optDouble(1, Double.NaN)
                 if (v.isNaN()) Int.MIN_VALUE else kotlin.math.round(v).toInt()
             } else Int.MIN_VALUE
+            // v1.4.6：明天最高温（高温提醒用）
+            val tomorrowHigh = if (highs != null && highs.length() > 1) {
+                val v = highs.optDouble(1, Double.NaN)
+                if (v.isNaN()) Int.MIN_VALUE else kotlin.math.round(v).toInt()
+            } else Int.MIN_VALUE
             WeatherReading(
                 cityKey = cityKey,
                 cityName = cityName,
@@ -114,6 +121,7 @@ object ElderWeatherLogic {
                 fetchedAtMs = nowMs,
                 fromCache = false,
                 tomorrowLowC = tomorrowLow,
+                tomorrowHighC = tomorrowHigh,
             )
         } catch (_: Throwable) {
             null
@@ -139,6 +147,7 @@ object ElderWeatherLogic {
         .put("highC", r.highC)
         .put("lowC", r.lowC)
         .put("tomorrowLowC", r.tomorrowLowC)
+        .put("tomorrowHighC", r.tomorrowHighC)
         .put("fetchedAtMs", r.fetchedAtMs)
         .toString()
 
@@ -159,6 +168,7 @@ object ElderWeatherLogic {
             fetchedAtMs = o.optLong("fetchedAtMs", 0L),
             fromCache = true,
             tomorrowLowC = o.optInt("tomorrowLowC", Int.MIN_VALUE),
+            tomorrowHighC = o.optInt("tomorrowHighC", Int.MIN_VALUE),
         )
     } catch (_: Throwable) {
         null
@@ -233,5 +243,33 @@ object ElderWeatherLogic {
         val drop = todayLowC - tomorrowLowC
         if (drop < COOLING_DROP_C) return null
         return "明天最低 $tomorrowLowC°，比今天低 $drop 度，记得添衣 ›"
+    }
+
+    // —— v1.4.6：明天高温提醒 ——
+
+    /**
+     * 高温提醒文案（纯函数）：明天最高温达到 [HOT_THRESHOLD_C] 度及以上就提醒（今天已热也提醒，
+     * 老人对持续高温更需口头提示）；明天数据缺失（旧缓存 / 接口只给一天）返回 null 不提醒。
+     */
+    fun heatAlertText(todayHighC: Int, tomorrowHighC: Int): String? {
+        if (tomorrowHighC == Int.MIN_VALUE) return null
+        if (tomorrowHighC < HOT_THRESHOLD_C) return null
+        return "明天高温${tomorrowHighC} 度，少出门、多喝水，中午别外出"
+    }
+
+    /** 桌面横幅文案（纯函数） */
+    fun heatBannerText(todayHighC: Int, tomorrowHighC: Int): String? {
+        if (tomorrowHighC == Int.MIN_VALUE) return null
+        if (tomorrowHighC < HOT_THRESHOLD_C) return null
+        return "明天最高 ${tomorrowHighC}° 高温，少出门、多喝水 ›"
+    }
+
+    /**
+     * v1.4.6：报平安短信附带的天气提醒（纯函数）。
+     * 优先降温提醒、其次高温提醒（一天内两者都触发时先说保暖）；天气未开启或无明天数据返回 null。
+     */
+    fun smsAdviceText(r: WeatherReading?): String? {
+        if (r == null) return null
+        return coolingAlertText(r.lowC, r.tomorrowLowC) ?: heatAlertText(r.highC, r.tomorrowHighC)
     }
 }
