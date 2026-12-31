@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -181,7 +182,7 @@ fun ElderTilesDialog(
             Text("桌面卡片（${selected.size} 张）", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
             Text(
-                "顺序就是桌面从左到右、从上到下的顺序。点「编辑」可改名、换应用、绑定微信家人；长按首页卡片也能直接编辑。至少保留 1 张。",
+                "点「编辑」可改名、换应用、绑定微信家人；长按首页卡片也能直接编辑。至少保留 1 张。",
                 fontSize = 12.sp, lineHeight = 18.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
             Spacer(Modifier.height(10.dp))
@@ -191,9 +192,14 @@ fun ElderTilesDialog(
             Spacer(Modifier.height(8.dp))
 
             LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
-                // —— 分区一：已在桌面的卡片（紧凑单行） ——
+                // —— 分区一：已在桌面的卡片（带真实磁贴外观预览） ——
                 item {
-                    Text("已在桌面（点「编辑」改名 / 换目标 / 调颜色）", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    SectionHeader("已在桌面（${selected.size} 张）")
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "排列顺序就是桌面从左到右、从上到下；点「编辑」改名 / 换目标 / 调颜色。",
+                        fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
                     Spacer(Modifier.height(4.dp))
                 }
                 itemsIndexed(selected, key = { _, k -> "sel_$k" }) { index, key ->
@@ -201,6 +207,19 @@ fun ElderTilesDialog(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        // v1.4.4：磁贴外观预览——与桌面同款底色和徽标，一眼认出是哪张卡
+                        val skin = elderTileSkin(key, colors[key])
+                        val badge = if (ElderGuard.isActionKey(key)) ElderGuard.tileBadge(key) else labelOf(key).take(1)
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(skin.bg),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(badge, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = skin.content)
+                        }
+                        Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(labelOf(key), fontSize = 15.sp, fontWeight = FontWeight.Medium)
                             // 只在改过名时显示原名，平时保持单行紧凑
@@ -228,7 +247,7 @@ fun ElderTilesDialog(
                 // —— 分区二：添加卡片 ——
                 item {
                     Spacer(Modifier.height(12.dp))
-                    Text("添加卡片", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    SectionHeader("添加卡片")
                     Spacer(Modifier.height(6.dp))
                     Text(
                         "从通讯录挑一位联系人，生成一张写着 TA 名字的专属拨号卡，老人点一下就拨给 TA。",
@@ -252,7 +271,7 @@ fun ElderTilesDialog(
                 if (family.isNotEmpty()) {
                     item {
                         Spacer(Modifier.height(12.dp))
-                        Text("给家人添加微信卡片", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        SectionHeader("给家人添加微信卡片")
                         Spacer(Modifier.height(4.dp))
                         Text(
                             if (wxInstalled) "每位家人可各加一张「语音」和一张「视频」磁贴，点一下就直接找到 TA 拨出。"
@@ -297,18 +316,16 @@ fun ElderTilesDialog(
                 val actionCandidates = ElderGuard.ACTION_KEYS
                     .filter { it in actionSet && it !in selected }
                     .filter { q.isEmpty() || labelOf(it).lowercase().contains(q) }
+                // v1.4.4：不打搜索词也列出手机应用（放最后，不淹没常用功能），搜索时才过滤
                 val appCandidates = apps.filter { it.packageName !in selected }
-                    .filter { q.isNotEmpty() && (it.label.lowercase().contains(q) || it.packageName.lowercase().contains(q)) }
-                    .take(50)
+                    .filter { q.isEmpty() || it.label.lowercase().contains(q) || it.packageName.lowercase().contains(q) }
+                    .take(100)
 
                 // —— 分区三：常用功能（内置动作） ——
                 if (actionCandidates.isNotEmpty()) {
                     item {
                         Spacer(Modifier.height(12.dp))
-                        Text(
-                            if (q.isEmpty()) "常用功能" else "功能里匹配「${query.trim()}」",
-                            fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                        )
+                        SectionHeader(if (q.isEmpty()) "常用功能" else "功能里匹配「${query.trim()}」")
                         Spacer(Modifier.height(4.dp))
                     }
                     items(actionCandidates, key = { "cand_$it" }) { key ->
@@ -337,11 +354,18 @@ fun ElderTilesDialog(
                     }
                 }
 
-                // —— 分区四：搜索到的应用（只在有搜索词时列出，不再一次铺 100 个） ——
+                // —— 分区四：手机里的应用（不打搜索词也显示，排在最下面） ——
                 if (appCandidates.isNotEmpty()) {
                     item {
                         Spacer(Modifier.height(12.dp))
-                        Text("应用里匹配「${query.trim()}」", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        SectionHeader(if (q.isEmpty()) "手机里的应用" else "应用里匹配「${query.trim()}」")
+                        if (q.isEmpty()) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                "想加抖音、时钟、相机等应用就在这里挑，或在上方搜索框输入名字。",
+                                fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
                         Spacer(Modifier.height(4.dp))
                     }
                     items(appCandidates.map { it.packageName }, key = { "cand_$it" }) { key ->
@@ -447,5 +471,21 @@ private fun CompactChip(text: String, enabled: Boolean, onClick: () -> Unit) {
             fontSize = 13.sp,
             color = if (enabled) MiuixTheme.colorScheme.onSecondaryContainer else MiuixTheme.colorScheme.disabledOnSurface,
         )
+    }
+}
+
+/** v1.4.4：分区小节头——主题色竖条 + 标题，让「已在桌面 / 添加卡片」等分区一眼可辨 */
+@Composable
+private fun SectionHeader(text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .width(4.dp)
+                .height(15.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(MiuixTheme.colorScheme.primary),
+        )
+        Spacer(Modifier.width(7.dp))
+        Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     }
 }
