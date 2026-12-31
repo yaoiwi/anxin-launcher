@@ -420,9 +420,6 @@ internal fun ElderSettingsRemoteSection(state: ElderSettingsState) {
     val autoPrefs = remember { ElderPrefs(state.context) }
     var autoEnabled by remember { mutableStateOf(autoPrefs.autoCheckInEnabled) }
     var autoTime by remember { mutableStateOf(autoPrefs.autoCheckInTime) }
-    // v1.4.9：微信通知（WxPusher 双通道）——开关与令牌状态
-    var wxEnabled by remember { mutableStateOf(autoPrefs.wxNotifyEnabled) }
-    var wxSptSet by remember { mutableStateOf(ElderWxPusher.isValidSpt(autoPrefs.wxPusherSpt)) }
     // —— 远程看护（v0.12.0：短信报平安 / 找手机） ——
     Text("远程看护", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SettingsSubInk)
     Spacer(Modifier.height(6.dp))
@@ -477,56 +474,21 @@ internal fun ElderSettingsRemoteSection(state: ElderSettingsState) {
                     }
                 }
             }
-            // v1.4.9：微信通知（WxPusher 双通道）——报平安优先微信，求助短信照发外加微信推送
+            // v1.4.10：微信通知整页设置（替代弹窗与三行设置）——入口行点进整页
             if (search.rowVisible(K.WX_NOTIFY, state.allRemote)) {
                 SectionDivider()
+                // 返回设置页时状态变化触发重组，直接读偏好拿最新开关值
+                val wxEnabledNow = try { autoPrefs.wxNotifyEnabled } catch (_: Throwable) { false }
+                val wxSptSetNow = try { ElderWxPusher.isValidSpt(autoPrefs.wxPusherSpt) } catch (_: Throwable) { false }
                 ActionRow(
-                    title = if (wxEnabled) "微信通知：已开启" else "微信通知：未开启",
-                    summary = if (wxEnabled) {
-                        "报平安 / 每日自动报平安优先发微信（家人必看、省短信费），发不出去自动回落短信；紧急求助短信照发，同时尽力推一条微信。开启时报平安正文（含位置）会经 WxPusher 服务器中转"
-                    } else {
-                        "开启后报平安和求助除了短信，还会推送到家人微信（免费、不容易漏看）。需家人在 WxPusher App 里复制自己的推送令牌（SPT）填到下面；默认关闭"
+                    title = when {
+                        wxEnabledNow && wxSptSetNow -> "微信通知：已开启"
+                        wxEnabledNow -> "微信通知：已开启（令牌未设置）"
+                        else -> "微信通知：未开启"
                     },
-                    onClick = {
-                        val next = !wxEnabled
-                        if (next && !wxSptSet) {
-                            state.showWxSpt = true
-                            elderToast(state.context, "先设置微信推送令牌（SPT）再开启")
-                        } else {
-                            autoPrefs.wxNotifyEnabled = next
-                            wxEnabled = next
-                            elderToast(
-                                state.context,
-                                if (next) "已开启微信通知：报平安优先发微信，失败自动回落短信" else "已关闭微信通知，全部走短信",
-                            )
-                        }
-                    },
+                    summary = "报平安和求助除了短信还能推送到家人微信（免费、不容易漏看），短信永远兜底；点这里进整页设置令牌（SPT）、开关与测试",
+                    onClick = { state.showWxSpt = true },
                 )
-                if (wxEnabled) {
-                    ActionRow(
-                        title = if (wxSptSet) "微信推送令牌（SPT）：已设置" else "微信推送令牌（SPT）：未设置",
-                        summary = "家人在 WxPusher App「我的 → SPT」复制令牌，点这里粘贴；发送测试可验证是否配置成功",
-                        onClick = { state.showWxSpt = true },
-                    )
-                    ActionRow(
-                        title = "发送测试微信",
-                        summary = "给家人微信推一条测试消息，验证令牌与接收渠道；失败时短信兜底不受影响",
-                        onClick = {
-                            elderToast(state.context, "正在发送测试消息…")
-                            ElderWxPusher.sendAsync(
-                                state.context,
-                                "【安心桌面】微信通知测试成功：报平安和紧急求助会先推送到这里；推送不成功时会自动回落短信。",
-                                "微信通知测试",
-                            ) { ok ->
-                                elderToast(
-                                    state.context,
-                                    if (ok) "测试消息已受理，请在家人的微信 / WxPusher 里确认收到"
-                                    else "测试消息未受理：请检查令牌（SPT）和网络；短信兜底不受影响",
-                                )
-                            }
-                        },
-                    )
-                }
             }
         }
     }

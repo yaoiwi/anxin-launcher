@@ -62,6 +62,13 @@ fun ElderSettingsScreen(
     val settingsScroll = rememberScrollState()
     LaunchedEffect(state.selectedSettingsTab) { settingsScroll.scrollTo(0) }
 
+    // v1.4.10：微信通知改为整页设置（弹窗窗口太小），点进来、返回键回设置页
+    if (state.showWxSpt) {
+        ElderWxNotifyPage(onBack = { state.showWxSpt = false })
+        ElderSettingsDialogs(state, onDarkModeChange)
+        return
+    }
+
     // v0.15.45：平板横屏表单限宽居中，避免一行文字与开关相隔过远；手机保持全宽
     val settingsWindowWidthDp =
         with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }

@@ -36,7 +36,6 @@ import io.github.yaoiwi.anxinlauncher.ElderRemoteSms
 import io.github.yaoiwi.anxinlauncher.ElderSosSms
 import io.github.yaoiwi.anxinlauncher.ElderSelfCheck
 import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
-import io.github.yaoiwi.anxinlauncher.ElderWxPusher
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -277,69 +276,6 @@ internal fun ElderAutoCheckInTimeDialog(
                     enabled = normalized != null,
                     modifier = Modifier.weight(1f),
                     onClick = { onSave(normalized!!) },
-                )
-            }
-        }
-    }
-}
-
-/**
- * v1.4.9：微信推送令牌（SPT）设置——家人在 WxPusher App 里复制自己的令牌粘贴进来。
- * 令牌校验用 [ElderWxPusher.isValidSpt]（纯函数），格式不对时禁止保存。
- */
-@Composable
-internal fun ElderWxSptDialog(
-    currentSpt: String,
-    onSave: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var raw by remember { mutableStateOf(currentSpt) }
-    val valid = ElderWxPusher.isValidSpt(raw)
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(MiuixTheme.colorScheme.surface)
-                .padding(20.dp),
-        ) {
-            Text("微信推送令牌（SPT）", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = MiuixTheme.colorScheme.onSurface)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "设置步骤：\n1. 家人在手机上安装「WxPusher」App 并登录；\n2. 在 WxPusher App「我的 → SPT」复制推送令牌（SPT_ 开头）；\n3. 粘贴到下面保存，并在 WxPusher App 里绑定微信接收渠道。",
-                fontSize = 13.sp, lineHeight = 19.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-            Spacer(Modifier.height(10.dp))
-            TextField(
-                value = raw,
-                onValueChange = { raw = it },
-                label = "SPT_ 开头的推送令牌",
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (raw.trim().isNotEmpty() && !valid) {
-                Spacer(Modifier.height(6.dp))
-                Text("令牌格式不对：应以 SPT_ 开头，只含字母、数字、下划线", fontSize = 12.sp, color = MiuixTheme.colorScheme.error)
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "说明：报平安 / 每日自动报平安优先发微信，发不出去自动回落短信；紧急求助短信照发，同时尽力推一条微信。开启后正文（含位置）会经 WxPusher 服务器中转。",
-                fontSize = 12.sp, lineHeight = 17.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AppButton(
-                    text = "取消",
-                    enabled = true,
-                    modifier = Modifier.weight(1f),
-                    onClick = onDismiss,
-                )
-                AppButton(
-                    text = "保存",
-                    enabled = valid,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onSave(raw.trim()) },
                 )
             }
         }
