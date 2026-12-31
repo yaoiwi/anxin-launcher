@@ -186,46 +186,54 @@ fun ElderTilesDialog(
             )
             Spacer(Modifier.height(10.dp))
 
+            // v1.4.3：搜索框固定在顶部——不用滚过全部已选卡片才能添加
+            TextField(value = query, onValueChange = { query = it }, label = "搜索应用名、包名或功能（如：微信）", modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(8.dp))
+
             LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
+                // —— 分区一：已在桌面的卡片（紧凑单行） ——
+                item {
+                    Text("已在桌面（点「编辑」改名 / 换目标 / 调颜色）", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(4.dp))
+                }
                 itemsIndexed(selected, key = { _, k -> "sel_$k" }) { index, key ->
-                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(labelOf(key), fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                                Text(
-                                    if (labels.containsKey(key)) "原名：${elderCardDefaultLabel(context, key)}" else if (ElderGuard.isActionKey(key)) "内置快捷功能" else key,
-                                    fontSize = 11.sp,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(labelOf(key), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            // 只在改过名时显示原名，平时保持单行紧凑
+                            if (labels.containsKey(key)) {
+                                Text("原名：${elderCardDefaultLabel(context, key)}", fontSize = 11.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                             }
-                            CompactChip("编辑", true) { editingKey = key }
                         }
-                        Spacer(Modifier.height(4.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            CompactChip("上移", index > 0) {
-                                selected = ElderGuard.moveTile(selected, key, -1)
-                            }
-                            CompactChip("下移", index < selected.size - 1) {
-                                selected = ElderGuard.moveTile(selected, key, 1)
-                            }
-                            CompactChip("删除", selected.size > 1) {
-                                selected = ElderGuard.removeTile(selected, key)
-                                labels = labels - key
-                            }
+                        CompactChip("↑", index > 0) {
+                            selected = ElderGuard.moveTile(selected, key, -1)
+                        }
+                        Spacer(Modifier.width(4.dp))
+                        CompactChip("↓", index < selected.size - 1) {
+                            selected = ElderGuard.moveTile(selected, key, 1)
+                        }
+                        Spacer(Modifier.width(4.dp))
+                        CompactChip("编辑", true) { editingKey = key }
+                        Spacer(Modifier.width(4.dp))
+                        CompactChip("删除", selected.size > 1) {
+                            selected = ElderGuard.removeTile(selected, key)
+                            labels = labels - key
                         }
                     }
                 }
 
+                // —— 分区二：添加卡片 ——
                 item {
-                    Spacer(Modifier.height(10.dp))
-                    // v0.4.3：搜索框提到最上面——输入应用名/包名/功能即可从全部应用里挑，不用在长列表里翻
-                    Text("搜索并添加卡片", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(12.dp))
+                    Text("添加卡片", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(6.dp))
-                    TextField(value = query, onValueChange = { query = it }, label = "输入应用名、包名或功能（如：微信）", modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(10.dp))
-                    Text("添加指定联系人拨号卡", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(4.dp))
-                    Text("挑一位通讯录联系人，生成一张写着 TA 名字的专属拨号卡，老人点一下就拨给 TA。", fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    Text(
+                        "从通讯录挑一位联系人，生成一张写着 TA 名字的专属拨号卡，老人点一下就拨给 TA。",
+                        fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
                     Spacer(Modifier.height(6.dp))
                     AppButton(
                         text = "从通讯录挑一位生成卡片",
@@ -239,47 +247,50 @@ fun ElderTilesDialog(
                         Spacer(Modifier.height(6.dp))
                         Text(hint, fontSize = 12.sp, color = MiuixTheme.colorScheme.error)
                     }
-                    Spacer(Modifier.height(12.dp))
-                    if (family.isNotEmpty()) {
+                }
+
+                if (family.isNotEmpty()) {
+                    item {
+                        Spacer(Modifier.height(12.dp))
                         Text("给家人添加微信卡片", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            if (wxInstalled) {
-                                "每位家人可各加一张「语音」和一张「视频」磁贴，点一下就直接找到 TA 拨出，不用每次再选人。"
-                            } else {
-                                "手机还没安装微信，装好后再来添加。"
-                            },
+                            if (wxInstalled) "每位家人可各加一张「语音」和一张「视频」磁贴，点一下就直接找到 TA 拨出。"
+                            else "手机还没安装微信，装好后再来添加。",
                             fontSize = 12.sp, lineHeight = 18.sp,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
-                        Spacer(Modifier.height(6.dp))
-                        family.forEach { c ->
-                            Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Spacer(Modifier.height(4.dp))
+                    }
+                    // v1.4.3：家人微信卡压成单行——名字在左，语音 / 视频两个按钮在右
+                    items(family, key = { "wxadd_" + it.id }) { c ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     c.name + if (c.wechatName.isNotBlank() && c.wechatName != c.name) "（微信：${c.wechatName}）" else "",
                                     fontSize = 14.sp, fontWeight = FontWeight.Medium,
                                 )
-                                Spacer(Modifier.height(4.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    CompactChip(
-                                        text = if (ElderGuard.wxPersonKey(true, c.id) in selected) "语音已添加" else "+ 微信语音",
-                                        enabled = wxInstalled && ElderGuard.wxPersonKey(true, c.id) !in selected,
-                                    ) {
-                                        val k = ElderGuard.wxPersonKey(true, c.id)
-                                        if (k != null) addTile(k, null)
-                                    }
-                                    CompactChip(
-                                        text = if (ElderGuard.wxPersonKey(false, c.id) in selected) "视频已添加" else "+ 微信视频",
-                                        enabled = wxInstalled && ElderGuard.wxPersonKey(false, c.id) !in selected,
-                                    ) {
-                                        val k = ElderGuard.wxPersonKey(false, c.id)
-                                        if (k != null) addTile(k, null)
-                                    }
-                                }
+                            }
+                            CompactChip(
+                                text = if (ElderGuard.wxPersonKey(true, c.id) in selected) "语音已添加" else "+ 语音",
+                                enabled = wxInstalled && ElderGuard.wxPersonKey(true, c.id) !in selected,
+                            ) {
+                                val k = ElderGuard.wxPersonKey(true, c.id)
+                                if (k != null) addTile(k, null)
+                            }
+                            Spacer(Modifier.width(4.dp))
+                            CompactChip(
+                                text = if (ElderGuard.wxPersonKey(false, c.id) in selected) "视频已添加" else "+ 视频",
+                                enabled = wxInstalled && ElderGuard.wxPersonKey(false, c.id) !in selected,
+                            ) {
+                                val k = ElderGuard.wxPersonKey(false, c.id)
+                                if (k != null) addTile(k, null)
                             }
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
                 }
 
                 val q = query.trim().lowercase()
@@ -287,30 +298,64 @@ fun ElderTilesDialog(
                     .filter { it in actionSet && it !in selected }
                     .filter { q.isEmpty() || labelOf(it).lowercase().contains(q) }
                 val appCandidates = apps.filter { it.packageName !in selected }
-                    .filter { q.isEmpty() || it.label.lowercase().contains(q) || it.packageName.lowercase().contains(q) }
-                    .take(100)
-                items(actionCandidates + appCandidates.map { it.packageName }, key = { "cand_$it" }) { key ->
-                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(labelOf(key), fontSize = 14.sp)
-                            Text(
-                                when {
-                                    key == ElderGuard.ACTION_DIAL -> "内置大字联系人列表与拨号键盘，不用再翻系统界面"
-                                    key == ElderGuard.ACTION_CONTACT_PICK -> "点开用系统选择器挑一位联系人拨号（免通讯录权限）"
-                                    key == ElderGuard.ACTION_WX_CALL -> "点开先选打视频或打语音，再选家人头像；可用「编辑」绑定固定家人"
-                                    key == ElderGuard.ACTION_MISSED -> "显示漏接的电话，点一下直接回拨"
-                                    key == ElderGuard.ACTION_DIALPAD -> "内置大字数字键盘，不靠系统小键盘"
-                                    key == ElderGuard.ACTION_WX_RECEIVE_QR || key == ElderGuard.ACTION_ALIPAY_RECEIVE_QR -> "一键出示我的收款码给对方扫"
-                                    key == ElderGuard.ACTION_WX_SCAN || key == ElderGuard.ACTION_ALIPAY_SCAN -> "一键打开扫一扫，扫对方二维码"
-                                    key == ElderGuard.ACTION_WX_PAY || key == ElderGuard.ACTION_ALIPAY_PAY -> "一键出示付款码给商家扫（请先确认金额）"
-                                    ElderGuard.isActionKey(key) -> "内置快捷功能"
-                                    else -> key
-                                },
-                                fontSize = 11.sp,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
+                    .filter { q.isNotEmpty() && (it.label.lowercase().contains(q) || it.packageName.lowercase().contains(q)) }
+                    .take(50)
+
+                // —— 分区三：常用功能（内置动作） ——
+                if (actionCandidates.isNotEmpty()) {
+                    item {
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            if (q.isEmpty()) "常用功能" else "功能里匹配「${query.trim()}」",
+                            fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                    }
+                    items(actionCandidates, key = { "cand_$it" }) { key ->
+                        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(labelOf(key), fontSize = 14.sp)
+                                Text(
+                                    when {
+                                        key == ElderGuard.ACTION_DIAL -> "内置大字联系人列表与拨号键盘，不用再翻系统界面"
+                                        key == ElderGuard.ACTION_CONTACT_PICK -> "点开用系统选择器挑一位联系人拨号（免通讯录权限）"
+                                        key == ElderGuard.ACTION_WX_CALL -> "点开先选打视频或打语音，再选家人头像；可用「编辑」绑定固定家人"
+                                        key == ElderGuard.ACTION_MISSED -> "显示漏接的电话，点一下直接回拨"
+                                        key == ElderGuard.ACTION_DIALPAD -> "内置大字数字键盘，不靠系统小键盘"
+                                        key == ElderGuard.ACTION_WX_RECEIVE_QR || key == ElderGuard.ACTION_ALIPAY_RECEIVE_QR -> "一键出示我的收款码给对方扫"
+                                        key == ElderGuard.ACTION_WX_SCAN || key == ElderGuard.ACTION_ALIPAY_SCAN -> "一键打开扫一扫，扫对方二维码"
+                                        key == ElderGuard.ACTION_WX_PAY || key == ElderGuard.ACTION_ALIPAY_PAY -> "一键出示付款码给商家扫（请先确认金额）"
+                                        ElderGuard.isActionKey(key) -> "内置快捷功能"
+                                        else -> key
+                                    },
+                                    fontSize = 11.sp,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
+                            AppButton(text = "添加", onClick = { addTile(key, null) })
                         }
-                        AppButton(text = "添加", onClick = { addTile(key, null) })
+                    }
+                }
+
+                // —— 分区四：搜索到的应用（只在有搜索词时列出，不再一次铺 100 个） ——
+                if (appCandidates.isNotEmpty()) {
+                    item {
+                        Spacer(Modifier.height(12.dp))
+                        Text("应用里匹配「${query.trim()}」", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(4.dp))
+                    }
+                    items(appCandidates.map { it.packageName }, key = { "cand_$it" }) { key ->
+                        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(labelOf(key), fontSize = 14.sp)
+                                Text(key, fontSize = 11.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                            }
+                            AppButton(text = "添加", onClick = { addTile(key, null) })
+                        }
+                    }
+                } else if (q.isNotEmpty() && actionCandidates.isEmpty()) {
+                    item {
+                        Text("没搜到匹配的功能或应用", fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                     }
                 }
             }
