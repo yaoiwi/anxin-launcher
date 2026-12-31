@@ -303,9 +303,12 @@ internal fun rememberElderSettingsState(
                                 // v1.1.6：补齐 SOS 自动免提与适老化清单进度
                                 sosAutoCall = prefs.sosAutoCall,
                                 elderCareChecklistDone = prefs.elderCareChecklistDone,
-                                // v1.2.0：补齐安心签到与服药日报开关
+                                // v1.2.0：服药日报开关；checkInEnabled 已停用但随备份格式保留以兼容旧备份
                                 checkInEnabled = prefs.checkInEnabled,
                                 medReportEnabled = prefs.medReportEnabled,
+                                ringSilentGuardEnabled = prefs.ringSilentGuardEnabled,
+                                familySmsAlertEnabled = prefs.familySmsAlertEnabled,
+                                autoTimeSpeechEnabled = prefs.autoTimeSpeechEnabled,
                             ),
                     )
                 val now = System.currentTimeMillis()

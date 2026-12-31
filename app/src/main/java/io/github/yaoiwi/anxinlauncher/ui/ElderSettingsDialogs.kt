@@ -453,11 +453,22 @@ internal fun ElderSettingsDialogs(state: ElderSettingsState, onDarkModeChange: (
                     // v1.1.6：恢复 SOS 自动免提与适老化清单完成进度，并同步设置页状态
                     state.prefs.sosAutoCall = data.prefs.sosAutoCall
                     state.sosAutoCall = state.prefs.sosAutoCall
-                    // v1.2.0：恢复安心签到与服药日报开关
-                    state.prefs.checkInEnabled = data.prefs.checkInEnabled
-                    state.checkInEnabled = state.prefs.checkInEnabled
+                    // v1.2.0：恢复服药日报开关
                     state.prefs.medReportEnabled = data.prefs.medReportEnabled
                     state.medReportEnabled = state.prefs.medReportEnabled
+                    // v1.3.0：恢复铃声静音提醒、家人新短信提醒、白天整点自动报时开关
+                    state.prefs.ringSilentGuardEnabled = data.prefs.ringSilentGuardEnabled
+                    state.ringSilentGuardEnabled = state.prefs.ringSilentGuardEnabled
+                    state.prefs.familySmsAlertEnabled = data.prefs.familySmsAlertEnabled
+                    state.familySmsAlertEnabled = state.prefs.familySmsAlertEnabled
+                    if (!state.familySmsAlertEnabled) state.prefs.familySmsUnread = 0
+                    state.prefs.autoTimeSpeechEnabled = data.prefs.autoTimeSpeechEnabled
+                    state.autoTimeSpeechEnabled = state.prefs.autoTimeSpeechEnabled
+                    if (state.autoTimeSpeechEnabled) {
+                        io.github.yaoiwi.anxinlauncher.ElderAutoTimeSpeech.scheduleNext(state.context)
+                    } else {
+                        io.github.yaoiwi.anxinlauncher.ElderAutoTimeSpeech.cancel(state.context)
+                    }
                     state.prefs.elderCareChecklistDone = data.prefs.elderCareChecklistDone
                     state.elderCareChecklistDone = state.prefs.elderCareChecklistDone
                     state.prefs.lockHomeLayout = data.prefs.lockHomeLayout
