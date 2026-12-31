@@ -215,6 +215,29 @@ class ElderPrefs(context: Context) {
             sp.edit { putString("sosRecipientIds", v) }
         }
 
+    // —— v1.4.8：每日自动报平安（默认关闭，子女显式开启；接收人与紧急短信接收人共用） ——
+
+    /** 每日自动报平安开关 */
+    var autoCheckInEnabled: Boolean
+        get() = sp.getBoolean("autoCheckInEnabled", false)
+        set(v) {
+            sp.edit { putBoolean("autoCheckInEnabled", v) }
+        }
+
+    /** 每日自动报平安发送时间（HH:mm，默认 20:00） */
+    var autoCheckInTime: String
+        get() = sp.getString("autoCheckInTime", ElderAutoCheckIn.DEFAULT_TIME) ?: ElderAutoCheckIn.DEFAULT_TIME
+        set(v) {
+            sp.edit { putString("autoCheckInTime", v) }
+        }
+
+    /** 最近一次自动报平安的日期 key（yyyy-MM-dd），一天最多发一次防重复 */
+    var lastAutoCheckInDate: String
+        get() = sp.getString("lastAutoCheckInDate", "") ?: ""
+        set(v) {
+            sp.edit { putString("lastAutoCheckInDate", v) }
+        }
+
     /** v0.15.9：双开应用按包名记住的默认启动目标（编码串由 ElderDualAppLogic 解析，v0.15.50 起随备份恢复） */
     var dualAppChoicesRaw: String
         get() = sp.getString("dualAppChoicesV1", "") ?: ""

@@ -507,11 +507,14 @@ internal fun HomeContent(
             }
             key == ElderGuard.ACTION_RING_UP ||
                 key == ElderGuard.ACTION_MEDIA_UP ||
-                key == ElderGuard.ACTION_VOLUME_UP -> {
-                // v1.4.2：铃声 / 媒体音量拆成独立磁贴，旧「调大音量」磁贴仍两条一起调
+                key == ElderGuard.ACTION_VOLUME_UP ||
+                key == ElderGuard.ACTION_VOLUME_DOWN -> {
+                // v1.4.2：铃声 / 媒体音量拆成独立磁贴，旧「调大音量」磁贴仍两条一起调；
+                // v1.4.8：新增「调小音量」两条流一起往下调
                 val change = when (key) {
                     ElderGuard.ACTION_RING_UP -> ElderVolume.raiseRing(context)
                     ElderGuard.ACTION_MEDIA_UP -> ElderVolume.raiseMedia(context)
+                    ElderGuard.ACTION_VOLUME_DOWN -> ElderVolume.lower(context)
                     else -> ElderVolume.raise(context)
                 }
                 if (change == null) {
@@ -522,7 +525,11 @@ internal fun HomeContent(
                         ElderGuard.ACTION_MEDIA_UP -> "媒体音量"
                         else -> "音量"
                     }
-                    val text = ElderVolumeLogic.raisedText(change, what)
+                    val text = if (key == ElderGuard.ACTION_VOLUME_DOWN) {
+                        ElderVolumeLogic.loweredText(change, what)
+                    } else {
+                        ElderVolumeLogic.raisedText(change, what)
+                    }
                     Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
                     ElderSpeech.speak(context, text)
                 }

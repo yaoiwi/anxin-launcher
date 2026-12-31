@@ -7,12 +7,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.yaoiwi.anxinlauncher.ElderAutoCheckIn
+import io.github.yaoiwi.anxinlauncher.ElderPrefs
 import io.github.yaoiwi.anxinlauncher.ElderRemoteSms
 import io.github.yaoiwi.anxinlauncher.ElderSettingsKeywords as K
 import io.github.yaoiwi.anxinlauncher.ElderSettingsTabs
@@ -410,6 +415,10 @@ internal fun ElderSettingsRemoteSection(state: ElderSettingsState) {
     if (!ElderSettingsTabs.showGroup(state.selectedSettingsTab, K.TITLE_REMOTE, search.active))
         return
     if (!state.sRemote) return
+    // v1.4.8：每日自动报平安——开关与时间直接读写偏好，改动即重排闹钟
+    val autoPrefs = remember { ElderPrefs(state.context) }
+    var autoEnabled by remember { mutableStateOf(autoPrefs.autoCheckInEnabled) }
+    var autoTime by remember { mutableStateOf(autoPrefs.autoCheckInTime) }
     // —— 远程看护（v0.12.0：短信报平安 / 找手机） ——
     Text("远程看护", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SettingsSubInk)
     Spacer(Modifier.height(6.dp))
@@ -426,12 +435,43 @@ internal fun ElderSettingsRemoteSection(state: ElderSettingsState) {
                                 "已打开，但还缺${if (!state.smsGranted) "短信权限" else ""}${if (!state.smsGranted && !state.notificationAccess) "和" else ""}${if (!state.notificationAccess) "通知使用权" else ""}，点这里补齐${if (!state.locationGranted) "；定位权限可选，用于报平安附当前位置" else ""}"
                             else -> "家人发短信「报平安」自动回复电量、吃药情况与当前位置（不附住址）；发「找手机」响铃。需短信权限与通知使用权，默认关闭"
                         },
-                    onClick = {
+                            onClick = {
                         state.notificationAccess =
                             ElderRemoteSms.hasNotificationAccess(state.context)
                         state.showRemoteSms = true
                     },
                 )
+                // v1.4.8：每日自动报平安——开关与发送时间
+                if (search.rowVisible(K.AUTO_CHECK_IN, state.allRemote)) {
+                    SectionDivider()
+                    ActionRow(
+                        title = if (autoEnabled) "每日自动报平安：已开启" else "每日自动报平安：未开启",
+                        summary = if (autoEnabled) {
+                            "每天 $autoTime 自动给「紧急短信接收人」发报平安（电量、吃药、当前位置、天气提醒），不用家人主动问；重启 / 改时间后自动重排"
+                        } else {
+                            "开启后每天固定时间自动给家人发报平安，不用家人每天问「今天怎么样」；接收人与紧急短信接收人共用，需短信权限"
+                        },
+                        onClick = {
+                            val next = !autoEnabled
+                            autoPrefs.autoCheckInEnabled = next
+                            autoEnabled = next
+                            if (next) {
+                                ElderAutoCheckIn.scheduleNext(state.context)
+                                elderToast(state.context, "已开启，每天 $autoTime 自动发报平安")
+                            } else {
+                                ElderAutoCheckIn.cancel(state.context)
+                                elderToast(state.context, "已关闭每日自动报平安")
+                            }
+                        },
+                    )
+                    if (autoEnabled) {
+                        ActionRow(
+                            title = "自动报平安发送时间：$autoTime",
+                            summary = "点击修改每天自动发送的时间（24 小时制）",
+                            onClick = { state.showAutoCheckInTime = true },
+                        )
+                    }
+                }
             }
         }
     }

@@ -21,6 +21,13 @@ object ElderVolumeLogic {
         return stops(max).firstOrNull { it > cur } ?: max
     }
 
+    /** v1.4.8：点一下跳到小于当前值的最大均匀边界；已到底归 0（静音） */
+    fun stepDown(current: Int, max: Int): Int {
+        if (max <= 0) return 0
+        val cur = current.coerceIn(0, max)
+        return stops(max).lastOrNull { it < cur } ?: 0
+    }
+
     /** 四舍五入百分比（均匀边界正好对应 25 / 50 / 75 / 100 附近） */
     fun percent(current: Int, max: Int): Int =
         if (max <= 0) 0 else ((current.coerceAtLeast(0) * 100 + max / 2) / max).coerceAtMost(100)
@@ -49,5 +56,15 @@ object ElderVolumeLogic {
         if (!change.changed) return "${what}已经是最大声了，不用调"
         val label = levelLabel(change.afterPct)
         return if (label == "最大声") "${what}已调到最大声" else "${what}已调大，现在是$label"
+    }
+
+    /**
+     * v1.4.8：点按「调小音量」磁贴后的提示与语音播报文案，与 [raisedText] 对偶。
+     * 调到 0 报「已调到静音」；已到底再点提示「已经是最小声了」。
+     */
+    fun loweredText(change: VolumeChange, what: String = "音量"): String {
+        if (!change.changed) return "${what}已经是最小声了，不用调"
+        val label = levelLabel(change.afterPct)
+        return if (label == "静音") "${what}已调到静音" else "${what}已调小，现在是$label"
     }
 }

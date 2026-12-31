@@ -101,4 +101,47 @@ class ElderVolumeLogicTest {
         assertEquals(27, ElderVolumeLogic.percent(4, 15))
         assertEquals(100, ElderVolumeLogic.percent(15, 15))
     }
+
+    @Test
+    fun `调小音量均匀四步到底且最后一步不缩水`() {
+        // v1.4.8：stepDown 与 stepUp 对偶——从满格往下走同样均匀
+        val seq15 = generateSequence(15) { ElderVolumeLogic.stepDown(it, 15) }.takeWhile { it > 0 }.plus(0).toList()
+        assertEquals(listOf(15, 11, 8, 4, 0), seq15)
+        // 已到底再点保持 0
+        assertEquals(0, ElderVolumeLogic.stepDown(0, 15))
+        assertEquals(0, ElderVolumeLogic.stepDown(-5, 15))
+        assertEquals(0, ElderVolumeLogic.stepDown(3, 0))
+        // 中间值跳到下方最近边界
+        assertEquals(8, ElderVolumeLogic.stepDown(10, 15))
+        assertEquals(11, ElderVolumeLogic.stepDown(13, 15))
+    }
+
+    @Test
+    fun `调小音量播报与已到底提示`() {
+        assertEquals(
+            "音量已调小，现在是适中",
+            ElderVolumeLogic.loweredText(ElderVolumeLogic.VolumeChange(53, changed = true)),
+        )
+        assertEquals(
+            "音量已调到静音",
+            ElderVolumeLogic.loweredText(ElderVolumeLogic.VolumeChange(0, changed = true)),
+        )
+        // 已到底再点不变化，提示「已经是最小声了」
+        assertEquals(
+            "音量已经是最小声了，不用调",
+            ElderVolumeLogic.loweredText(ElderVolumeLogic.VolumeChange(0, changed = false)),
+        )
+        assertEquals(
+            "铃声已调小，现在是有点小",
+            ElderVolumeLogic.loweredText(ElderVolumeLogic.VolumeChange(27, changed = true), "铃声"),
+        )
+    }
+
+    @Test
+    fun `调小磁贴注册完整`() {
+        // v1.4.8：磁贴名、徽标、候选列表都要有，管理桌面磁贴里能添加
+        assertEquals("调小音量", ElderGuard.tileLabel(ElderGuard.ACTION_VOLUME_DOWN, { "" }))
+        assertTrue(ElderGuard.ACTION_KEYS.contains(ElderGuard.ACTION_VOLUME_DOWN))
+        assertTrue(ElderGuard.isActionKey(ElderGuard.ACTION_VOLUME_DOWN))
+    }
 }

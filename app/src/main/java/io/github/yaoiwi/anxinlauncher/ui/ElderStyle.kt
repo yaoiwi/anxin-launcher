@@ -262,6 +262,7 @@ internal fun elderTileSkin(key: String, colorOverride: Int? = null): ElderTileSk
     key == ElderGuard.ACTION_VOLUME_UP -> ElderTileSkin(Color(0xFF0074D2), Color.White) // 音量：蓝
     key == ElderGuard.ACTION_RING_UP -> ElderTileSkin(Color(0xFF0E8A4E), Color.White)  // 铃声：绿
     key == ElderGuard.ACTION_MEDIA_UP -> ElderTileSkin(Color(0xFF1466C9), Color.White) // 媒体音量：深蓝
+    key == ElderGuard.ACTION_VOLUME_DOWN -> ElderTileSkin(Color(0xFFC96A12), Color.White) // 调小音量：橙
     key == ElderGuard.ACTION_FAMILY -> ElderTileSkin(Color(0xFFD83B01), Color.White)   // 家人：橙红
     key == ElderGuard.ACTION_TORCH -> ElderTileSkin(Color(0xFFFFB900), Color(0xFF3E2C00)) // 手电筒：琥珀黄
     key == ElderGuard.ACTION_NIGHT -> ElderTileSkin(Color(0xFF5C2D91), Color.White)     // 夜灯：紫

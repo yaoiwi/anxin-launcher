@@ -18,6 +18,16 @@ object ElderVolume {
         return ElderVolumeLogic.VolumeChange(ElderVolumeLogic.percent(next, max), changed)
     }
 
+    /** v1.4.8：与 [raiseStream] 对偶，按均匀边界往下调 */
+    private fun lowerStream(am: AudioManager, stream: Int): ElderVolumeLogic.VolumeChange {
+        val max = am.getStreamMaxVolume(stream)
+        val cur = am.getStreamVolume(stream)
+        val next = ElderVolumeLogic.stepDown(cur, max)
+        val changed = next != cur
+        if (changed) am.setStreamVolume(stream, next, AudioManager.FLAG_SHOW_UI)
+        return ElderVolumeLogic.VolumeChange(ElderVolumeLogic.percent(next, max), changed)
+    }
+
     private fun withAudio(
         context: Context,
         block: (AudioManager) -> ElderVolumeLogic.VolumeChange,
@@ -42,6 +52,16 @@ object ElderVolume {
     fun raise(context: Context): ElderVolumeLogic.VolumeChange? = withAudio(context) { am ->
         val ring = raiseStream(am, AudioManager.STREAM_RING)
         val music = raiseStream(am, AudioManager.STREAM_MUSIC)
+        ElderVolumeLogic.VolumeChange(
+            minOf(ring.afterPct, music.afterPct),
+            ring.changed || music.changed,
+        )
+    }
+
+    /** v1.4.8：「调小音量」磁贴——两条流一起往下调（电视/视频太吵时一键减音），播报取较低的一条 */
+    fun lower(context: Context): ElderVolumeLogic.VolumeChange? = withAudio(context) { am ->
+        val ring = lowerStream(am, AudioManager.STREAM_RING)
+        val music = lowerStream(am, AudioManager.STREAM_MUSIC)
         ElderVolumeLogic.VolumeChange(
             minOf(ring.afterPct, music.afterPct),
             ring.changed || music.changed,

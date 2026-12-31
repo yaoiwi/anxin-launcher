@@ -369,6 +369,7 @@ class ElderBootReceiver : BroadcastReceiver() {
         ElderMedAlarm.scheduleNext(app)
         ElderReminderAlarm.scheduleNext(app)
         ElderAutoTimeSpeech.scheduleNext(app)
+        ElderAutoCheckIn.scheduleNext(app)
         ElderLog.log(app, "BOOT", "重排闹钟 action=$action 时钟变动=$clockChanged")
     }
 

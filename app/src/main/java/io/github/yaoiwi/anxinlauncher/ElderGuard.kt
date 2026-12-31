@@ -62,6 +62,8 @@ object ElderGuard {
     const val ACTION_RING_UP = "@action/ring_up"
     /** v1.4.2：「调大媒体音量」只调微信语音/视频等媒体声音 */
     const val ACTION_MEDIA_UP = "@action/media_up"
+    /** v1.4.8：「调小音量」两条流一起往下调，电视/视频太吵时一键减音 */
+    const val ACTION_VOLUME_DOWN = "@action/volume_down"
 
     /** 绑定到具体人的卡片 key 前缀（参数化内置动作，键里只存号码或家人 id，姓名放标签覆盖表） */
     private const val PREFIX_CALL_PERSON = "@action/call_person/"
@@ -110,6 +112,7 @@ object ElderGuard {
         ACTION_VOLUME_UP -> "调大音量"
         ACTION_RING_UP -> "调大铃声"
         ACTION_MEDIA_UP -> "调大媒体音量"
+        ACTION_VOLUME_DOWN -> "调小音量"
         else -> callPersonPhone(key)
             ?: wxPersonTarget(key)?.let { if (it.first) "微信语音" else "微信视频" }
             ?: labelResolver(key).ifBlank { key }
@@ -140,6 +143,7 @@ object ElderGuard {
         ACTION_VOLUME_UP -> "音"
         ACTION_RING_UP -> "铃"
         ACTION_MEDIA_UP -> "媒"
+        ACTION_VOLUME_DOWN -> "小"
         else -> when {
             callPersonPhone(key) != null -> "拨"
             wxPersonTarget(key) != null -> if (wxPersonTarget(key)?.first == true) "语" else "视"
@@ -171,6 +175,7 @@ object ElderGuard {
         ACTION_TIME_SPEECH,
         ACTION_RING_UP,
         ACTION_MEDIA_UP,
+        ACTION_VOLUME_DOWN,
     )
 
     /** v0.5.0：哪些动作属于微信/支付宝收款码、付款码与扫一扫 */

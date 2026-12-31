@@ -177,6 +177,10 @@ internal class ElderSettingsState(val context: Context, requestedPanel: String?)
         mutableStateOf(prefs.setupWizardDone && requestedPanel == ElderGuard.PANEL_PERMISSIONS)
     var showVoiceEngine by mutableStateOf(false)
 
+    // v1.4.8：一键自检（紧急求助 / 报平安 / 自动报平安三条短信链路统一检查）与自动报平安时间设置
+    var showSelfCheck by mutableStateOf(false)
+    var showAutoCheckInTime by mutableStateOf(false)
+
     // v0.8.1：默认电话卡选择（-1 跟随系统 / 0 卡1 / 1 卡2）
     var showSimPick by mutableStateOf(false)
     var showLog by mutableStateOf(false)

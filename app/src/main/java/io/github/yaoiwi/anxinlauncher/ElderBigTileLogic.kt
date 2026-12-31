@@ -81,6 +81,7 @@ object ElderBigTileLogic {
         key == ElderGuard.ACTION_VOLUME_UP -> PATH_VOLUME_UP
         key == ElderGuard.ACTION_RING_UP -> PATH_PHONE_CALL
         key == ElderGuard.ACTION_MEDIA_UP -> PATH_MEDIA_VOLUME
+        key == ElderGuard.ACTION_VOLUME_DOWN -> PATH_MEDIA_VOLUME
         key.startsWith("@") -> PATH_APP_WINDOW
         else -> null
     }
@@ -125,6 +126,7 @@ object ElderBigTileLogic {
             key == ElderGuard.ACTION_VOLUME_UP -> Gradient(0xFF4FA3FFL, 0xFF1B5FC7L)
             key == ElderGuard.ACTION_RING_UP -> Gradient(0xFF27C77AL, 0xFF0A7A48L)
             key == ElderGuard.ACTION_MEDIA_UP -> Gradient(0xFF35A7FFL, 0xFF1466C9L)
+            key == ElderGuard.ACTION_VOLUME_DOWN -> Gradient(0xFFFFB13BL, 0xFFC25E0AL)
             key.startsWith("@") -> Gradient(0xFF6E7F93L, 0xFF2F3B4AL)
             else -> Gradient(0xFF2A2E3CL, 0xFF10131AL)
         }

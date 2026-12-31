@@ -2,10 +2,12 @@ package io.github.yaoiwi.anxinlauncher.ui
 
 import android.os.Build
 import androidx.compose.runtime.Composable
+import io.github.yaoiwi.anxinlauncher.ElderAutoCheckIn
 import io.github.yaoiwi.anxinlauncher.ElderBackup
 import io.github.yaoiwi.anxinlauncher.ElderKeepAlive
 import io.github.yaoiwi.anxinlauncher.ElderMedAlarm
 import io.github.yaoiwi.anxinlauncher.ElderPermissions
+import io.github.yaoiwi.anxinlauncher.ElderPrefs
 import io.github.yaoiwi.anxinlauncher.ElderReminderAlarm
 import io.github.yaoiwi.anxinlauncher.ElderRemoteSms
 import io.github.yaoiwi.anxinlauncher.ElderSpeech
@@ -254,6 +256,31 @@ internal fun ElderSettingsDialogs(state: ElderSettingsState, onDarkModeChange: (
             onOpenSpecial = { openSpecialPermissionSettings(state.context, it) },
             onOpenAppSettings = { ElderPermissions.openAppSettings(state.context) },
             onDismiss = { state.showPermissionGuide = false },
+        )
+    }
+    // v1.4.8：一键自检（紧急求助 / 报平安 / 自动报平安统一检查，只看不发）
+    if (state.showSelfCheck) {
+        ElderSelfCheckDialog(
+            onOpenPermissions = { state.showPermissionGuide = true },
+            onDismiss = { state.showSelfCheck = false },
+        )
+    }
+    // v1.4.8：每日自动报平安的发送时间设置
+    if (state.showAutoCheckInTime) {
+        ElderAutoCheckInTimeDialog(
+            currentTime = try { ElderPrefs(state.context).autoCheckInTime } catch (_: Throwable) { ElderAutoCheckIn.DEFAULT_TIME },
+            onSave = { t ->
+                try {
+                    val prefs = ElderPrefs(state.context)
+                    prefs.autoCheckInTime = t
+                    if (prefs.autoCheckInEnabled) ElderAutoCheckIn.scheduleNext(state.context)
+                    elderToast(state.context, "已保存，每天 $t 自动发报平安")
+                } catch (_: Throwable) {
+                    elderToast(state.context, "保存失败，请重试")
+                }
+                state.showAutoCheckInTime = false
+            },
+            onDismiss = { state.showAutoCheckInTime = false },
         )
     }
     if (state.showVoiceEngine) {

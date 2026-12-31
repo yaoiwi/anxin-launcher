@@ -52,6 +52,7 @@ object ElderSettingsKeywords {
     const val TITLE_ABOUT = "关于"
 
     const val HEALTH = "家属配置清单 配置清单 一键体检 体检 检查 诊断 自检 状态 必要设置 缺项"
+    const val SELF_CHECK = "一键自检 自检 体检 检查 紧急求助 求助 报平安 自动报平安 找手机 短信预览 预览 权限 接收人 状态"
     const val PERMISSIONS = "权限管理 权限 授权 允许 申请"
     const val KEEP_ALIVE = "保持运行 保活 电池优化 自启动 后台限制 后台运行 默认桌面 通知 清理 全屏提醒 全屏通知 全屏"
     const val TILES = "管理桌面磁贴 磁贴 卡片 桌面 添加 删除 改名 顺序 配色 排列 付款码 收款码 扫一扫 双开 微信收款码 支付宝 二维码"
@@ -80,6 +81,7 @@ object ElderSettingsKeywords {
     const val WX_AUTO_ANSWER = "微信来电自动接听 自动接听 微信 来电 接听 代接"
     const val WX_DISABLE = "关闭安心桌面通话助手 关闭微信通话助手 关闭 无障碍"
     const val REMOTE_SMS = "短信报平安 找手机 报平安 远程看护 短信 定位 通知使用权 看护"
+    const val AUTO_CHECK_IN = "每日自动报平安 自动报平安 定时报平安 每天报平安 报平安 发送时间"
     const val WEATHER = "天气 天气预报 气温 温度 城市 晴天 下雨 Open-Meteo 定位"
     const val FONT = "桌面字号 字号 字体 大字 特大 大小"
     const val DARK_MODE = "界面颜色 深色模式 深色 浅色 夜间 跟随系统 颜色 主题 暗色 黑色"
@@ -90,7 +92,7 @@ object ElderSettingsKeywords {
     const val CARE_CHECKLIST = "适老化系统设置清单 长辈关怀 简易模式 触控时长 音量 防误装 关怀模式"
     const val CREDITS = "开源致谢 开源 致谢 关于 许可 协议 版权 检查更新 版本 问题反馈 issue 更新日志 隐私政策 使用说明 项目主页"
 
-    val COMMON_ROWS = listOf(HEALTH, PERMISSIONS, KEEP_ALIVE, TILES)
+    val COMMON_ROWS = listOf(HEALTH, SELF_CHECK, PERMISSIONS, KEEP_ALIVE, TILES)
     val DESKTOP_ROWS = listOf(DEFAULT_HOME, PREVIEW_HOME, RETURN_SYSTEM, LOCK_LAYOUT)
     val TILE_ROWS = listOf(TILES)
     val FAMILY_ROWS = listOf(FAMILY)
@@ -104,7 +106,7 @@ object ElderSettingsKeywords {
         DIRECT_DIAL, SIM, ANNOUNCE_CALLER, WARN_STRANGER, RETURN_HOME_CALL,
         WX_HELPER, WX_PROBE, WX_AUTO_ANSWER, WX_DISABLE,
     )
-    val REMOTE_ROWS = listOf(REMOTE_SMS)
+    val REMOTE_ROWS = listOf(REMOTE_SMS, AUTO_CHECK_IN)
     val LOOK_ROWS = listOf(FONT, DARK_MODE, HOME_STYLE, WEATHER)
     val PIN_ROWS = listOf(PIN)
     val BACKUP_ROWS = listOf(EXPORT_BACKUP, IMPORT_BACKUP)

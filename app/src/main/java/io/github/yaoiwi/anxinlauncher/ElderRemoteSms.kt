@@ -198,6 +198,39 @@ object ElderRemoteSms {
         } catch (_: Throwable) { -1 to false }
     }
 
+    /**
+     * v1.4.8：现场组装一条完整报平安正文（电量 / 吃药 / 天气提醒 + 传入的位置文本）。
+     * 家人短信指令回复与每日自动报平安共用，保证两种渠道内容一致；异常时返回 null（调用方跳过发送）。
+     */
+    fun composeStatusNow(context: Context, locationText: String?): String? = try {
+        val app = context.applicationContext
+        val (battery, charging) = batteryStatus(app)
+        val today = java.time.LocalDate.now().toString()
+        val taken = try { ElderMedsStore(app).takenToday(today) } catch (_: Throwable) { emptySet() }
+        val meds = try { ElderMedsStore(app).load() } catch (_: Throwable) { emptyList() }
+        // 天气已开启且有当天取到的「明天」数据时附一句降温 / 高温提醒（本地缓存，不额外联网）
+        val advice = try {
+            val p = ElderPrefs(app)
+            if (p.weatherEnabled) {
+                ElderWeatherLogic.smsAdviceText(
+                    ElderWeatherLogic.fromCacheJson(p.weatherCacheJson),
+                    System.currentTimeMillis(),
+                )
+            } else null
+        } catch (_: Throwable) { null }
+        composeStatus(
+            nowMs = System.currentTimeMillis(),
+            batteryPercent = battery,
+            charging = charging,
+            meds = meds,
+            takenIds = taken,
+            locationText = locationText,
+            weatherAdvice = advice,
+        )
+    } catch (_: Throwable) {
+        null
+    }
+
     fun sendSms(context: Context, rawPhone: String, body: String): Boolean {
         val phone = ElderFamily.normalizePhone(rawPhone)
         if (!ElderFamily.isValidPhone(phone)) return false

@@ -101,29 +101,9 @@ class ElderRemoteSmsService : NotificationListenerService() {
         // v0.15.48：报平安只附「现在的定位」，不附紧急信息卡里的家庭住址；单次定位最多等 8 秒
         ElderSosSms.requestCurrentLocation(app) { location ->
             try {
-                val (battery, charging) = ElderRemoteSms.batteryStatus(app)
-                val taken = try { ElderMedsStore(app).takenToday(LocalDate.now().toString()) } catch (_: Throwable) { emptySet() }
-                val meds = try { ElderMedsStore(app).load() } catch (_: Throwable) { emptyList() }
-                // v1.4.6：天气已开启且有明天数据时，回复里附一句降温 / 高温提醒（本地缓存，不额外联网）
-                val advice = try {
-                    val p = ElderPrefs(app)
-                    if (p.weatherEnabled) {
-                        // v1.4.7：只信当天取到的「明天」预报，隔天旧缓存不再附提醒
-                        ElderWeatherLogic.smsAdviceText(
-                            ElderWeatherLogic.fromCacheJson(p.weatherCacheJson),
-                            System.currentTimeMillis(),
-                        )
-                    } else null
-                } catch (_: Throwable) { null }
-                val body = ElderRemoteSms.composeStatus(
-                    nowMs = System.currentTimeMillis(),
-                    batteryPercent = battery,
-                    charging = charging,
-                    meds = meds,
-                    takenIds = taken,
-                    locationText = location,
-                    weatherAdvice = advice,
-                )
+                // v1.4.8：正文组装抽到 ElderRemoteSms.composeStatusNow，与每日自动报平安共用
+                val body = ElderRemoteSms.composeStatusNow(app, location)
+                    ?: throw IllegalStateException("compose failed")
                 val ok = ElderRemoteSms.sendSms(app, replyPhone, body)
                 val locNote = if (location != null) "附当前位置" else "未获取到当前位置"
                 ElderLog.log(app, "SMS", "收到家人${ElderLog.maskName(contact.name)}「报平安」，${if (ok) "已回复" else "回复失败"}（$locNote）")

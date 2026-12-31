@@ -59,6 +59,15 @@ internal fun ElderSettingsCommonSection(state: ElderSettingsState) {
                 )
                 shown = true
             }
+            if (search.rowVisible(K.SELF_CHECK, state.allCommon)) {
+                if (shown) SectionDivider()
+                ActionRow(
+                    title = "一键自检",
+                    summary = "紧急求助 / 报平安 / 自动报平安三条短信链路的开关、权限、接收人与短信内容预览；只检查不发送",
+                    onClick = { state.showSelfCheck = true },
+                )
+                shown = true
+            }
             if (search.rowVisible(K.KEEP_ALIVE, state.allCommon)) {
                 if (shown) SectionDivider()
                 ActionRow(

@@ -284,6 +284,19 @@ private fun DrawScope.drawGlyph(rawKey: String, tint: Color, bg: Color) {
             }, tint, style = stroke)
         }
 
+        key == ElderGuard.ACTION_VOLUME_DOWN -> {
+            // v1.4.8：喇叭加收拢声波——调小音量
+            drawPath(Path().apply {
+                moveTo(4f, 9f); lineTo(8f, 9f); lineTo(12.5f, 5f)
+                lineTo(12.5f, 19f); lineTo(8f, 15f); lineTo(4f, 15f); close()
+            }, tint, style = stroke)
+            drawPath(Path().apply {
+                moveTo(19.6f, 9.6f)
+                cubicTo(18.2f, 10.7f, 18.2f, 13.3f, 19.6f, 14.4f)
+            }, tint, style = stroke)
+            line(15.5f, 12f, 18f, 12f)
+        }
+
         key == ElderGuard.ACTION_TIME_SPEECH -> {
             circle(12f, 12f, 9f)
             line(12f, 6.5f, 12f, 12f)
