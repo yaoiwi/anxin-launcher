@@ -34,9 +34,15 @@ object ElderVolumeLogic {
         else -> "最大声"
     }
 
-    /** 点按「调大音量」后的提示与语音播报文案 */
-    fun raisedText(percent: Int): String {
-        val label = levelLabel(percent)
+    /** 点按前后的铃声百分比；前后相同即已满格、本次没有变化 */
+    data class VolumeChange(val beforePct: Int, val afterPct: Int) {
+        val changed: Boolean get() = beforePct != afterPct
+    }
+
+    /** 点按「调大音量」后的提示与语音播报文案：先看有没有变化，再报调到了哪一档 */
+    fun raisedText(change: VolumeChange): String {
+        if (!change.changed) return "音量已经是最大声了，不用调"
+        val label = levelLabel(change.afterPct)
         return if (label == "最大声") "音量已调到最大声" else "音量已调大，现在是$label"
     }
 }

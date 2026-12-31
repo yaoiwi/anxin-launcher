@@ -457,11 +457,11 @@ internal fun HomeContent(
                 ElderSpeech.speak(context, ElderTimeSpeech.spokenTime(now))
             }
             key == ElderGuard.ACTION_VOLUME_UP -> {
-                val pct = ElderVolume.raise(context)
-                if (pct == null) {
+                val change = ElderVolume.raise(context)
+                if (change == null) {
                     Toast.makeText(context, "调音量失败，请到系统设置里调", Toast.LENGTH_SHORT).show()
                 } else {
-                    val text = ElderVolumeLogic.raisedText(pct)
+                    val text = ElderVolumeLogic.raisedText(change)
                     Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
                     ElderSpeech.speak(context, text)
                 }

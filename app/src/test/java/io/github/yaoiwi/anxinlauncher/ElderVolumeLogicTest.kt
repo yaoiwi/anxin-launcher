@@ -1,6 +1,7 @@
 package io.github.yaoiwi.anxinlauncher
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -26,8 +27,17 @@ class ElderVolumeLogicTest {
         val labels = listOf(4, 8, 11, 15).map { ElderVolumeLogic.levelLabel(ElderVolumeLogic.percent(it, 15)) }
         assertEquals(listOf("有点小", "适中", "比较响", "最大声"), labels)
         assertEquals("静音", ElderVolumeLogic.levelLabel(0))
-        assertEquals("音量已调大，现在是适中", ElderVolumeLogic.raisedText(53))
-        assertEquals("音量已调到最大声", ElderVolumeLogic.raisedText(100))
+    }
+
+    @Test
+    fun `播报先判断有无变化再报档位`() {
+        assertEquals("音量已调大，现在是有点小", ElderVolumeLogic.raisedText(ElderVolumeLogic.VolumeChange(0, 27)))
+        assertEquals("音量已调大，现在是适中", ElderVolumeLogic.raisedText(ElderVolumeLogic.VolumeChange(27, 53)))
+        assertEquals("音量已调到最大声", ElderVolumeLogic.raisedText(ElderVolumeLogic.VolumeChange(73, 100)))
+        // 已满格再点不变化，不再误报「已调到」
+        assertEquals("音量已经是最大声了，不用调", ElderVolumeLogic.raisedText(ElderVolumeLogic.VolumeChange(100, 100)))
+        assertFalse(ElderVolumeLogic.VolumeChange(100, 100).changed)
+        assertTrue(ElderVolumeLogic.VolumeChange(53, 73).changed)
     }
 
     @Test

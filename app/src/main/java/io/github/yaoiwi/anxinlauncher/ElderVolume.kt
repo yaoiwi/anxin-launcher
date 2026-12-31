@@ -7,20 +7,23 @@ import android.media.AudioManager
 object ElderVolume {
     /**
      * 同时提升铃声音量（来电听得见）与媒体音量（微信语音/视频听得见）。
-     * 返回调整后的铃声音量百分比；系统拒绝写入时返回 null。
+     * v1.3.2：返回点按前后的铃声百分比，供播报区分「没变化」与「调到了哪一档」；
+     * 系统拒绝写入时返回 null。
      */
-    fun raise(context: Context): Int? {
+    fun raise(context: Context): ElderVolumeLogic.VolumeChange? {
         val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return null
         return try {
-            var ringPct = 0
+            var beforePct = 0
+            var afterPct = 0
             for (stream in intArrayOf(AudioManager.STREAM_RING, AudioManager.STREAM_MUSIC)) {
                 val max = am.getStreamMaxVolume(stream)
                 val cur = am.getStreamVolume(stream)
+                if (stream == AudioManager.STREAM_RING) beforePct = ElderVolumeLogic.percent(cur, max)
                 val next = ElderVolumeLogic.stepUp(cur, max)
                 if (next != cur) am.setStreamVolume(stream, next, AudioManager.FLAG_SHOW_UI)
-                if (stream == AudioManager.STREAM_RING) ringPct = ElderVolumeLogic.percent(next, max)
+                if (stream == AudioManager.STREAM_RING) afterPct = ElderVolumeLogic.percent(next, max)
             }
-            ringPct
+            ElderVolumeLogic.VolumeChange(beforePct, afterPct)
         } catch (_: Throwable) {
             null
         }
