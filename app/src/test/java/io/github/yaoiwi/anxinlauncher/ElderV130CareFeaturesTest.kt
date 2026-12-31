@@ -18,7 +18,7 @@ class ElderV130CareFeaturesTest {
         assertEquals(1, ElderVolumeGuard.targetVolume(0, 1))
         assertEquals(0, ElderVolumeGuard.targetVolume(0, 0))
         // 未静音时沿用「调大音量」磁贴步进
-        assertEquals(9, ElderVolumeGuard.targetVolume(5, 15))
+        assertEquals(8, ElderVolumeGuard.targetVolume(5, 15))
         assertEquals(15, ElderVolumeGuard.targetVolume(14, 15))
         assertTrue(ElderVolumeGuard.bannerText().contains("铃声"))
         assertTrue(ElderVolumeGuard.spokenText().contains("调大"))

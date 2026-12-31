@@ -116,6 +116,7 @@ import io.github.yaoiwi.anxinlauncher.ElderSosSms
 import io.github.yaoiwi.anxinlauncher.ElderSpeech
 import io.github.yaoiwi.anxinlauncher.ElderTimeSpeech
 import io.github.yaoiwi.anxinlauncher.ElderVolume
+import io.github.yaoiwi.anxinlauncher.ElderVolumeLogic
 import io.github.yaoiwi.anxinlauncher.ElderStartScreenLogic
 import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 import io.github.yaoiwi.anxinlauncher.ElderTileStore
@@ -460,7 +461,7 @@ internal fun HomeContent(
                 if (pct == null) {
                     Toast.makeText(context, "调音量失败，请到系统设置里调", Toast.LENGTH_SHORT).show()
                 } else {
-                    val text = "音量已调到 $pct%"
+                    val text = ElderVolumeLogic.raisedText(pct)
                     Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
                     ElderSpeech.speak(context, text)
                 }
