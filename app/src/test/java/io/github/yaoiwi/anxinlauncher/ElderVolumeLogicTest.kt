@@ -29,33 +29,53 @@ class ElderVolumeLogicTest {
         assertEquals("静音", ElderVolumeLogic.levelLabel(0))
     }
 
-    /** 两参便捷构造：两条流同步变化，供老用例书写 */
-    private fun vc(ringAfterPct: Int, musicAfterPct: Int, ringChanged: Boolean = ringAfterPct != 100, musicChanged: Boolean = musicAfterPct != 100) =
-        ElderVolumeLogic.VolumeChange(ringAfterPct, musicAfterPct, ringChanged, musicChanged)
-
     @Test
     fun `播报先判断有无变化再报档位`() {
-        assertEquals("音量已调大，现在是有点小", ElderVolumeLogic.raisedText(vc(27, 27)))
-        assertEquals("音量已调大，现在是适中", ElderVolumeLogic.raisedText(vc(53, 53)))
-        assertEquals("音量已调到最大声", ElderVolumeLogic.raisedText(vc(100, 100, ringChanged = true, musicChanged = true)))
-        // 两条流都已在满格再点不变化，不再误报「已调到」
-        assertEquals("音量已经是最大声了，不用调", ElderVolumeLogic.raisedText(vc(100, 100)))
-        assertFalse(ElderVolumeLogic.VolumeChange(100, 100, false, false).changed)
-        assertTrue(ElderVolumeLogic.VolumeChange(53, 73, true, true).changed)
+        assertEquals(
+            "音量已调大，现在是有点小",
+            ElderVolumeLogic.raisedText(ElderVolumeLogic.VolumeChange(27, changed = true)),
+        )
+        assertEquals(
+            "音量已调大，现在是适中",
+            ElderVolumeLogic.raisedText(ElderVolumeLogic.VolumeChange(53, changed = true)),
+        )
+        assertEquals(
+            "音量已调到最大声",
+            ElderVolumeLogic.raisedText(ElderVolumeLogic.VolumeChange(100, changed = true)),
+        )
+        // 已满格再点不变化，不再误报「已调到」
+        assertEquals(
+            "音量已经是最大声了，不用调",
+            ElderVolumeLogic.raisedText(ElderVolumeLogic.VolumeChange(100, changed = false)),
+        )
+        assertFalse(ElderVolumeLogic.VolumeChange(100, changed = false).changed)
+        assertTrue(ElderVolumeLogic.VolumeChange(53, changed = true).changed)
     }
 
     @Test
-    fun `铃声已满媒体没满时不误报最大声`() {
-        // v1.4.1 回归：铃声满格、媒体没满，点按实际调大了媒体音量
-        val change = ElderVolumeLogic.VolumeChange(ringAfterPct = 100, musicAfterPct = 53, ringChanged = false, musicChanged = true)
-        assertTrue(change.changed)
-        assertEquals("音量已调大，现在是适中", ElderVolumeLogic.raisedText(change))
-        // 反过来：媒体满、铃声没满，按较低的铃声档位报
-        val reverse = ElderVolumeLogic.VolumeChange(ringAfterPct = 27, musicAfterPct = 100, ringChanged = true, musicChanged = false)
-        assertEquals("音量已调大，现在是有点小", ElderVolumeLogic.raisedText(reverse))
-        // 一条已满另一条也调到满，才报「已调到最大声」
-        val bothMax = ElderVolumeLogic.VolumeChange(ringAfterPct = 100, musicAfterPct = 100, ringChanged = true, musicChanged = false)
-        assertEquals("音量已调到最大声", ElderVolumeLogic.raisedText(bothMax))
+    fun `铃声与媒体音量分开播报`() {
+        // v1.5.0：独立磁贴分别报「铃声 / 媒体音量」
+        assertEquals(
+            "铃声已调大，现在是有点小",
+            ElderVolumeLogic.raisedText(ElderVolumeLogic.VolumeChange(27, changed = true), "铃声"),
+        )
+        assertEquals(
+            "铃声已经是最大声了，不用调",
+            ElderVolumeLogic.raisedText(ElderVolumeLogic.VolumeChange(100, changed = false), "铃声"),
+        )
+        assertEquals(
+            "媒体音量已调大，现在是适中",
+            ElderVolumeLogic.raisedText(ElderVolumeLogic.VolumeChange(53, changed = true), "媒体音量"),
+        )
+        assertEquals(
+            "媒体音量已调到最大声",
+            ElderVolumeLogic.raisedText(ElderVolumeLogic.VolumeChange(100, changed = true), "媒体音量"),
+        )
+        // 默认仍是「音量」（旧「调大音量」磁贴两条流一起调时用）
+        assertEquals(
+            "音量已调大，现在是有点小",
+            ElderVolumeLogic.raisedText(ElderVolumeLogic.VolumeChange(27, changed = true)),
+        )
     }
 
     @Test

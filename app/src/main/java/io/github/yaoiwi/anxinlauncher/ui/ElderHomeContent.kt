@@ -488,12 +488,24 @@ internal fun HomeContent(
             key == ElderGuard.ACTION_TIME_SPEECH -> {
                 ElderSpeech.speak(context, ElderTimeSpeech.spokenTime(now))
             }
-            key == ElderGuard.ACTION_VOLUME_UP -> {
-                val change = ElderVolume.raise(context)
+            key == ElderGuard.ACTION_RING_UP ||
+                key == ElderGuard.ACTION_MEDIA_UP ||
+                key == ElderGuard.ACTION_VOLUME_UP -> {
+                // v1.5.0：铃声 / 媒体音量拆成独立磁贴，旧「调大音量」磁贴仍两条一起调
+                val change = when (key) {
+                    ElderGuard.ACTION_RING_UP -> ElderVolume.raiseRing(context)
+                    ElderGuard.ACTION_MEDIA_UP -> ElderVolume.raiseMedia(context)
+                    else -> ElderVolume.raise(context)
+                }
                 if (change == null) {
                     Toast.makeText(context, "调音量失败，请到系统设置里调", Toast.LENGTH_SHORT).show()
                 } else {
-                    val text = ElderVolumeLogic.raisedText(change)
+                    val what = when (key) {
+                        ElderGuard.ACTION_RING_UP -> "铃声"
+                        ElderGuard.ACTION_MEDIA_UP -> "媒体音量"
+                        else -> "音量"
+                    }
+                    val text = ElderVolumeLogic.raisedText(change, what)
                     Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
                     ElderSpeech.speak(context, text)
                 }

@@ -35,26 +35,19 @@ object ElderVolumeLogic {
     }
 
     /**
-     * v1.4.1：点按后铃声/媒体两条流的百分比与「是否真的变了」（由调用方按 next != cur 显式记录）。
-     * 旧版只看铃声流的百分比是否相等：铃声已满格、媒体没满时点按其实调大了媒体音量，
-     * 却被误报成「已经是最大声了」。
+     * v1.5.0：一次点按后的播报信息。afterPct 是要报的百分比
+     * （只调一条流时就是该流，旧「调大音量」磁贴两条流一起调时取较低一条）；
+     * changed 由调用方按 next != cur 显式记录，表示这次是否真的调了。
      */
-    data class VolumeChange(
-        val ringAfterPct: Int,
-        val musicAfterPct: Int,
-        val ringChanged: Boolean,
-        val musicChanged: Boolean,
-    ) {
-        val changed: Boolean get() = ringChanged || musicChanged
+    data class VolumeChange(val afterPct: Int, val changed: Boolean)
 
-        /** 播报档位按两条流里音量较低的一条（短板），避免一条已满、另一条没满时误报「最大声」 */
-        val reportPct: Int get() = minOf(ringAfterPct, musicAfterPct)
-    }
-
-    /** 点按「调大音量」后的提示与语音播报文案：先看有没有变化，再报调到了哪一档 */
-    fun raisedText(change: VolumeChange): String {
-        if (!change.changed) return "音量已经是最大声了，不用调"
-        val label = levelLabel(change.reportPct)
-        return if (label == "最大声") "音量已调到最大声" else "音量已调大，现在是$label"
+    /**
+     * 点按「调大音量」类磁贴后的提示与语音播报文案：先看有没有变化，再报调到了哪一档。
+     * what 区分播报对象：「音量」「铃声」「媒体音量」。
+     */
+    fun raisedText(change: VolumeChange, what: String = "音量"): String {
+        if (!change.changed) return "${what}已经是最大声了，不用调"
+        val label = levelLabel(change.afterPct)
+        return if (label == "最大声") "${what}已调到最大声" else "${what}已调大，现在是$label"
     }
 }

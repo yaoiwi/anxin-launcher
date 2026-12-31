@@ -254,6 +254,36 @@ private fun DrawScope.drawGlyph(rawKey: String, tint: Color, bg: Color) {
             line(20f, 12f, 16f, 15f)
         }
 
+        key == ElderGuard.ACTION_RING_UP -> {
+            // v1.5.0：铃铛——来电铃声
+            drawPath(Path().apply {
+                moveTo(6.2f, 15.4f)
+                cubicTo(6.2f, 9.8f, 8.8f, 5.6f, 12f, 5.6f)
+                cubicTo(15.2f, 5.6f, 17.8f, 9.8f, 17.8f, 15.4f)
+                lineTo(18.8f, 17.4f)
+                lineTo(5.2f, 17.4f)
+                close()
+            }, tint, style = stroke)
+            line(10.2f, 20.2f, 13.8f, 20.2f)
+            line(12f, 5.6f, 12f, 3.4f)
+        }
+
+        key == ElderGuard.ACTION_MEDIA_UP -> {
+            // v1.5.0：喇叭加声波——媒体音量
+            drawPath(Path().apply {
+                moveTo(4f, 9f); lineTo(8f, 9f); lineTo(12.5f, 5f)
+                lineTo(12.5f, 19f); lineTo(8f, 15f); lineTo(4f, 15f); close()
+            }, tint, style = stroke)
+            drawPath(Path().apply {
+                moveTo(16.4f, 9.2f)
+                cubicTo(18f, 10.4f, 18f, 13.6f, 16.4f, 14.8f)
+            }, tint, style = stroke)
+            drawPath(Path().apply {
+                moveTo(18.6f, 7f)
+                cubicTo(21f, 9.2f, 21f, 14.8f, 18.6f, 17f)
+            }, tint, style = stroke)
+        }
+
         key == ElderGuard.ACTION_TIME_SPEECH -> {
             circle(12f, 12f, 9f)
             line(12f, 6.5f, 12f, 12f)
