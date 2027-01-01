@@ -99,12 +99,14 @@ class ElderRemoteSmsService : NotificationListenerService() {
                 val body = ElderRemoteSms.composeStatusNow(app, location)
                     ?: throw IllegalStateException("compose failed")
                 val locNote = if (location != null) "附当前位置" else "未获取到当前位置"
-                // v1.4.9：双通道——微信优先（家人在微信里必看），推送失败自动回落短信
-                ElderPushPlus.sendCheckIn(app, body, "报平安", listOf(replyPhone)) { wxOk, smsOk ->
+                // v1.4.14：按设置的优先级发送，任一通道成功即停，失败才切另一条
+                ElderPushPlus.sendCheckIn(app, body, "报平安", listOf(replyPhone)) { wxOk, smsOk, wxFirst ->
                     val via = when {
-                        wxOk -> "微信已送达，未发短信"
-                        smsOk > 0 -> "微信未成功，已回落短信"
-                        else -> "微信未成功，短信回复失败"
+                        wxFirst && wxOk -> "微信已送达，未发短信"
+                        !wxFirst && smsOk > 0 -> "短信已回复，未推微信"
+                        wxFirst && smsOk > 0 -> "微信未成功，已回落短信"
+                        !wxFirst && wxOk -> "短信未成功，已改推微信"
+                        else -> "微信和短信均未成功"
                     }
                     ElderLog.log(app, "SMS", "收到家人${ElderLog.maskName(contact.name)}「报平安」，$via（$locNote）")
                 }

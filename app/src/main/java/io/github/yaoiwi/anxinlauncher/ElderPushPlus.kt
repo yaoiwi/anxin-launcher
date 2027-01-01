@@ -96,6 +96,34 @@ object ElderPushPlus {
         false
     }
 
+    /** 双通道中的一条（v1.4.14） */
+    enum class Channel { WECHAT, SMS }
+
+    /**
+     * v1.4.14：双通道发送计划（纯函数）——按优先级排出尝试顺序，**任一通道成功即停**，只有失败才走下一条。
+     * - 微信优先且微信就绪 → [WECHAT, SMS]；
+     * - 短信优先且短信就绪 → [SMS, WECHAT]；
+     * - 只就绪一条 → 只排那一条；都没就绪 → 空列表。
+     */
+    fun channelPlan(
+        weChatFirst: Boolean,
+        weChatReady: Boolean,
+        smsReady: Boolean,
+    ): List<Channel> {
+        val first = when {
+            weChatFirst && weChatReady -> Channel.WECHAT
+            smsReady -> Channel.SMS
+            weChatReady -> Channel.WECHAT
+            else -> null
+        }
+        val second = when (first) {
+            Channel.WECHAT -> if (smsReady) Channel.SMS else null
+            Channel.SMS -> if (weChatReady) Channel.WECHAT else null
+            else -> null
+        }
+        return listOfNotNull(first, second)
+    }
+
     // —— Android 侧发送 ——
 
     /**
@@ -157,32 +185,40 @@ object ElderPushPlus {
     }
 
     /**
-     * 报平安双通道发送：
-     *  - 微信就绪 → 先推微信，受理成功则不再发短信（省钱且家人在微信里必看）；
-     *  - 推送失败 / 未配置 → 回落短信逐位发送；
-     *  - 回调在主线程：wxOk=微信是否受理，smsOkCount=短信实际发出位数。
+     * 报平安双通道发送（v1.4.14：优先级可配，成功即停，只失败才切另一条）：
+     *  - 按 [channelPlan] 读取 [ElderPrefs.checkInWeChatFirst] 排出顺序（默认微信优先）；
+     *  - 任一通道成功立即结束，不再发另一条；只有失败才尝试下一条；
+     *  - 回调在主线程：wxOk=微信是否受理，smsOkCount=短信实际发出位数，weChatFirst=本次优先顺序。
      */
     fun sendCheckIn(
         app: Context,
         content: String,
         title: String,
         smsPhones: List<String>,
-        onDone: (wxOk: Boolean, smsOkCount: Int) -> Unit,
+        onDone: (wxOk: Boolean, smsOkCount: Int, weChatFirst: Boolean) -> Unit,
     ) {
-        val ready = try { weChatReady(ElderPrefs(app.applicationContext)) } catch (_: Throwable) { false }
-        if (!ready) {
-            val ok = sendSmsToAll(app, content, smsPhones)
-            onDone(false, ok)
-            return
-        }
-        sendAsync(app, content, title) { wxOk ->
-            if (wxOk) {
-                onDone(true, 0)
-            } else {
-                val ok = sendSmsToAll(app, content, smsPhones)
-                onDone(false, ok)
+        val prefs = try { ElderPrefs(app.applicationContext) } catch (_: Throwable) { null }
+        val weChatFirst = prefs?.checkInWeChatFirst ?: true
+        val plan = channelPlan(
+            weChatFirst = weChatFirst,
+            weChatReady = prefs?.let { weChatReady(it) } ?: false,
+            smsReady = smsPhones.isNotEmpty(),
+        )
+        fun step(index: Int, wxOk: Boolean, smsOk: Int) {
+            if (index >= plan.size) {
+                onDone(wxOk, smsOk, weChatFirst)
+                return
+            }
+            val afterAttempt: (Boolean, Int) -> Unit = { nextWx, nextSms ->
+                if (nextWx || nextSms > 0) onDone(nextWx, nextSms, weChatFirst)
+                else step(index + 1, nextWx, nextSms)
+            }
+            when (plan[index]) {
+                Channel.WECHAT -> sendAsync(app, content, title) { ok -> afterAttempt(wxOk || ok, smsOk) }
+                Channel.SMS -> afterAttempt(wxOk, smsOk + sendSmsToAll(app, content, smsPhones))
             }
         }
+        step(0, false, 0)
     }
 
     private fun sendSmsToAll(app: Context, body: String, phones: List<String>): Int =

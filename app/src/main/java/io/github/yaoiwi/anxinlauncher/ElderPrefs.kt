@@ -254,6 +254,20 @@ class ElderPrefs(context: Context) {
             sp.edit { putString("pushPlusToken", v) }
         }
 
+    /** v1.4.14：报平安发送顺序（true=微信优先、成功不发短信；false=短信优先、成功不推微信）；默认微信优先 */
+    var checkInWeChatFirst: Boolean
+        get() = sp.getBoolean("checkInWeChatFirst", true)
+        set(v) {
+            sp.edit { putBoolean("checkInWeChatFirst", v) }
+        }
+
+    /** v1.4.14：紧急求助发送顺序（默认短信优先，保命消息不赌微信；可改为微信优先） */
+    var sosWeChatFirst: Boolean
+        get() = sp.getBoolean("sosWeChatFirst", false)
+        set(v) {
+            sp.edit { putBoolean("sosWeChatFirst", v) }
+        }
+
     /** v0.15.9：双开应用按包名记住的默认启动目标（编码串由 ElderDualAppLogic 解析，v0.15.50 起随备份恢复） */
     var dualAppChoicesRaw: String
         get() = sp.getString("dualAppChoicesV1", "") ?: ""

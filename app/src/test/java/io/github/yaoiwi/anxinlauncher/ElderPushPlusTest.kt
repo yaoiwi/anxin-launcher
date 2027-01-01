@@ -111,4 +111,44 @@ class ElderPushPlusTest {
         assertFalse(ElderPushPlus.weChatReady(true, ""))
         assertFalse(ElderPushPlus.weChatReady(true, "SPT_ab12cd34"))
     }
+
+    // —— channelPlan（v1.4.14：优先级可配，成功即停）——
+
+    @Test
+    fun `顺序_微信优先且双通道就绪先微信后短信`() {
+        assertEquals(
+            listOf(ElderPushPlus.Channel.WECHAT, ElderPushPlus.Channel.SMS),
+            ElderPushPlus.channelPlan(weChatFirst = true, weChatReady = true, smsReady = true),
+        )
+    }
+
+    @Test
+    fun `顺序_短信优先且双通道就绪先短信后微信`() {
+        assertEquals(
+            listOf(ElderPushPlus.Channel.SMS, ElderPushPlus.Channel.WECHAT),
+            ElderPushPlus.channelPlan(weChatFirst = false, weChatReady = true, smsReady = true),
+        )
+    }
+
+    @Test
+    fun `顺序_微信优先但微信未就绪只发短信`() {
+        assertEquals(
+            listOf(ElderPushPlus.Channel.SMS),
+            ElderPushPlus.channelPlan(weChatFirst = true, weChatReady = false, smsReady = true),
+        )
+    }
+
+    @Test
+    fun `顺序_短信优先但短信未就绪只推微信`() {
+        assertEquals(
+            listOf(ElderPushPlus.Channel.WECHAT),
+            ElderPushPlus.channelPlan(weChatFirst = false, weChatReady = true, smsReady = false),
+        )
+    }
+
+    @Test
+    fun `顺序_两条都未就绪返回空计划`() {
+        assertTrue(ElderPushPlus.channelPlan(true, false, false).isEmpty())
+        assertTrue(ElderPushPlus.channelPlan(false, false, false).isEmpty())
+    }
 }
