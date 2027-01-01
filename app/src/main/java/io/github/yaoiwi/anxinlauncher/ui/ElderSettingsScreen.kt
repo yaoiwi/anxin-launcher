@@ -1,5 +1,7 @@
 package io.github.yaoiwi.anxinlauncher.ui
 
+import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -35,8 +37,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yaoiwi.anxinlauncher.ElderKeepAlive
+import io.github.yaoiwi.anxinlauncher.ElderPermissions
+import io.github.yaoiwi.anxinlauncher.ElderReminderAlarm
 import io.github.yaoiwi.anxinlauncher.ElderSettingsTabs
 import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
+import io.github.yaoiwi.anxinlauncher.ElderTileStore
+import io.github.yaoiwi.anxinlauncher.WeChatCallLauncher
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -70,15 +79,26 @@ fun ElderSettingsScreen(
     val settingsScroll = rememberScrollState()
     LaunchedEffect(state.selectedSettingsTab) { settingsScroll.scrollTo(0) }
 
-    // v1.4.12：二级页导航——点进出整页、返回回列表（页面内 BackHandler 接管系统返回键）；
-    // 切换带滑动转场；整页之上仍可叠加权限引导等弹窗（ElderSettingsDialogs 保持渲染）
-    val subPage =
-        when {
-            state.showWxSpt -> SettingsSubPage.WX_NOTIFY
-            state.showSelfCheck -> SettingsSubPage.SELF_CHECK
-            state.showKeepAlive -> SettingsSubPage.KEEP_ALIVE
-            else -> null
-        }
+    // v1.4.13：二级页统一页面栈——活跃页标志按固定层级排序，最后一个是栈顶；
+    // 二级页之间可再叠二级页（如家属配置清单 → 家人管理 / 权限管理），返回键由集中 BackHandler 弹出栈顶。
+    // 切换带滑动转场；轻量弹窗（ElderSettingsDialogs）仍渲染在栈顶页之上。
+    val pageStack =
+        listOfNotNull(
+            if (state.showWxSpt) SettingsSubPage.WX_NOTIFY else null,
+            if (state.showSelfCheck) SettingsSubPage.SELF_CHECK else null,
+            if (state.showKeepAlive) SettingsSubPage.KEEP_ALIVE else null,
+            if (state.showCareChecklist) SettingsSubPage.CARE_CHECKLIST else null,
+            if (state.showHealthCheck) SettingsSubPage.FAMILY_CHECKLIST else null,
+            if (state.showTiles) SettingsSubPage.TILES else null,
+            if (state.showFamily) SettingsSubPage.FAMILY else null,
+            if (state.showInfoCardEdit) SettingsSubPage.INFO_CARD else null,
+            if (state.showMeds) SettingsSubPage.MEDS else null,
+            if (state.showReminders) SettingsSubPage.REMINDERS else null,
+            if (state.showSosRecipients) SettingsSubPage.SOS_RECIPIENTS else null,
+            if (state.showWeatherSettings) SettingsSubPage.WEATHER else null,
+            if (state.showPermissionGuide) SettingsSubPage.PERMISSION_GUIDE else null,
+        )
+    val topPage = pageStack.lastOrNull()
 
     // v0.15.45：平板横屏表单限宽居中，避免一行文字与开关相隔过远；手机保持全宽
     val mainContent: @Composable () -> Unit = {
@@ -207,10 +227,9 @@ fun ElderSettingsScreen(
     }
     }
 
-    // v1.4.12：设置列表 ↔ 二级页切换带滑动转场（进：新页从右滑入；退：旧页向右滑出），
-    // 与主流 NavHost / Miuix NavDisplay 的页面转场观感一致
+    // v1.4.12：设置列表 ↔ 二级页切换带滑动转场（进：新页从右滑入；退：旧页向右滑出）
     AnimatedContent(
-        targetState = subPage,
+        targetState = topPage,
         transitionSpec = {
             val forward = targetState != null
             val enter = slideInHorizontally(tween(220)) { full -> if (forward) full else -full / 2 } +
@@ -251,13 +270,172 @@ fun ElderSettingsScreen(
                     },
                     onBack = { state.showKeepAlive = false },
                 )
+            SettingsSubPage.CARE_CHECKLIST ->
+                ElderCareChecklistPage(
+                    doneRaw = state.elderCareChecklistDone,
+                    onDoneChange = { raw ->
+                        state.prefs.elderCareChecklistDone = raw
+                        state.elderCareChecklistDone = raw
+                    },
+                    onDismiss = { state.showCareChecklist = false },
+                )
+            SettingsSubPage.FAMILY_CHECKLIST ->
+                // 从叠在上面的一级页（家人 / 权限 / 保活）返回时重建清单，完成状态即时更新
+                state.familyChecklist?.let { checklist ->
+                    LaunchedEffect(pageStack.size) { state.familyChecklist = state.buildCurrentChecklist() }
+                    ElderFamilyChecklistPage(
+                        checklist = checklist,
+                        onAction = { key ->
+                            // v1.4.13：动作改为压栈，不关闭清单——返回键回到清单继续看缺项
+                            when (key) {
+                                "contacts" -> state.showFamily = true
+                                "dial", "permissions" -> state.showPermissionGuide = true
+                                "defaultHome" -> openDefaultHomeSettings(state.context, state.roleLauncher)
+                                "keepalive" -> {
+                                    state.keepAliveStatus = ElderKeepAlive.status(state.context)
+                                    state.showKeepAlive = true
+                                }
+                                "accessibility" ->
+                                    WeChatCallLauncher.openAccessibilitySettings(state.context)
+                                "sosSms" ->
+                                    state.sosPermRepairLauncher.launch(android.Manifest.permission.SEND_SMS)
+                                "backup" -> {
+                                    state.exportPassword = null
+                                    val stamp =
+                                        SimpleDateFormat("yyyyMMdd-HHmm", Locale.getDefault())
+                                            .format(Date())
+                                    state.exportLauncher.launch("安心桌面备份-$stamp.json")
+                                }
+                                "pin" -> state.showPinEdit = true
+                                "wizard" -> state.showWizard = true
+                                else -> {}
+                            }
+                        },
+                        onDismiss = { state.showHealthCheck = false },
+                    )
+                }
+            SettingsSubPage.TILES ->
+                ElderTilesPage(
+                    initialTiles = state.tiles,
+                    initialLabels = state.tileLabels,
+                    initialColors = state.tileColors,
+                    onSave = { newTiles, newLabels, newColors ->
+                        val saved =
+                            try {
+                                ElderTileStore(state.context).save(newTiles, newLabels, newColors)
+                            } catch (_: Throwable) {
+                                ElderTileStore.Snapshot(newTiles, newLabels, newColors)
+                            }
+                        state.tiles = saved.tiles
+                        state.tileLabels = saved.labels
+                        state.tileColors = saved.colors
+                        elderToast(state.context, "卡片已保存，回到长辈桌面即生效")
+                    },
+                    onDismiss = { state.showTiles = false },
+                )
+            SettingsSubPage.FAMILY ->
+                ElderFamilyPage(
+                    onDismiss = { state.showFamily = false },
+                    onCountChanged = { state.familyCount = it },
+                )
+            SettingsSubPage.INFO_CARD ->
+                ElderInfoCardPage(
+                    initial = state.infoCard,
+                    onSave = {
+                        state.infoCard = state.infoCardStore.save(it)
+                        elderToast(state.context, "信息卡已保存")
+                    },
+                    onDismiss = { state.showInfoCardEdit = false },
+                )
+            SettingsSubPage.MEDS ->
+                ElderMedsPage(
+                    onChanged = { state.medsCount = it.size },
+                    onDismiss = { state.showMeds = false },
+                )
+            SettingsSubPage.REMINDERS ->
+                ElderRemindersPage(
+                    initial = state.remindersStore.load(),
+                    onSave = { list ->
+                        val saved = state.remindersStore.save(list)
+                        state.remindersCount = saved.size
+                        ElderReminderAlarm.scheduleNext(state.context)
+                        elderToast(state.context, "通用提醒已保存（${saved.size} 条）")
+                    },
+                    onDismiss = { state.showReminders = false },
+                )
+            SettingsSubPage.SOS_RECIPIENTS ->
+                ElderSosRecipientsPage(
+                    contacts =
+                        try {
+                            state.familyStore.load()
+                        } catch (_: Throwable) {
+                            emptyList()
+                        },
+                    initialSelectedRaw = state.sosRecipientIds,
+                    onSave = { raw ->
+                        state.prefs.sosRecipientIds = raw
+                        state.sosRecipientIds = state.prefs.sosRecipientIds
+                        state.sosRecipientsTick++
+                        state.showSosRecipients = false
+                        elderToast(state.context, "已保存紧急短信接收人")
+                    },
+                    onDismiss = { state.showSosRecipients = false },
+                )
+            SettingsSubPage.WEATHER ->
+                ElderWeatherSettingsPage(
+                    onChanged = { state.weatherTick = state.weatherTick + 1 },
+                    onDismiss = {
+                        state.showWeatherSettings = false
+                        state.weatherTick = state.weatherTick + 1
+                    },
+                )
+            SettingsSubPage.PERMISSION_GUIDE ->
+                ElderPermissionGuidePage(
+                    items = state.permissionItems,
+                    status = state.permissionStatus,
+                    specialItems = state.specialItems,
+                    specialStatus = state.specialStatus,
+                    onGrantAll = {
+                        state.permissionLauncher.launch(
+                            ElderPermissions.allPermissions(Build.VERSION.SDK_INT)
+                        )
+                    },
+                    onGrantItem = { state.permissionLauncher.launch(arrayOf(it.permission)) },
+                    onOpenSpecial = { openSpecialPermissionSettings(state.context, it) },
+                    onOpenAppSettings = { ElderPermissions.openAppSettings(state.context) },
+                    onDismiss = { state.showPermissionGuide = false },
+                )
             null -> mainContent()
         }
     }
 
-    // 全部设置弹窗（导出/导入口令、PIN、磁贴、家人、吃药、提醒、SOS 接收人、体检、天气、保活、权限、自检等；二级页之上也可叠加）
+    // v1.4.13：集中返回键处理——弹出栈顶二级页；无二级页时走系统默认（关闭设置）
+    BackHandler(enabled = topPage != null) {
+        when (topPage) {
+            SettingsSubPage.WX_NOTIFY -> state.showWxSpt = false
+            SettingsSubPage.SELF_CHECK -> state.showSelfCheck = false
+            SettingsSubPage.KEEP_ALIVE -> state.showKeepAlive = false
+            SettingsSubPage.CARE_CHECKLIST -> state.showCareChecklist = false
+            SettingsSubPage.FAMILY_CHECKLIST -> state.showHealthCheck = false
+            SettingsSubPage.TILES -> state.showTiles = false
+            SettingsSubPage.FAMILY -> state.showFamily = false
+            SettingsSubPage.INFO_CARD -> state.showInfoCardEdit = false
+            SettingsSubPage.MEDS -> state.showMeds = false
+            SettingsSubPage.REMINDERS -> state.showReminders = false
+            SettingsSubPage.SOS_RECIPIENTS -> state.showSosRecipients = false
+            SettingsSubPage.WEATHER -> state.showWeatherSettings = false
+            SettingsSubPage.PERMISSION_GUIDE -> state.showPermissionGuide = false
+            null -> {}
+        }
+    }
+
+    // 全部设置弹窗（导出/导入口令、PIN、提醒时间、语音引擎、选卡、日志、关于、首次向导等；渲染在二级页之上）
     ElderSettingsDialogs(state, onDarkModeChange)
 }
 
-/** v1.4.12：设置二级页（整页接管设置界面）；null 表示设置列表主页 */
-private enum class SettingsSubPage { WX_NOTIFY, SELF_CHECK, KEEP_ALIVE }
+/** v1.4.13：设置二级页（整页接管设置界面）；null 表示设置列表主页 */
+private enum class SettingsSubPage {
+    WX_NOTIFY, SELF_CHECK, KEEP_ALIVE,
+    CARE_CHECKLIST, FAMILY_CHECKLIST,
+    TILES, FAMILY, INFO_CARD, MEDS, REMINDERS, SOS_RECIPIENTS, WEATHER, PERMISSION_GUIDE,
+}

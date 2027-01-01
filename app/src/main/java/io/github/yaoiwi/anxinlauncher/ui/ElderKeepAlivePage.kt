@@ -1,17 +1,13 @@
 package io.github.yaoiwi.anxinlauncher.ui
 
 import android.os.Build
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -21,19 +17,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yaoiwi.anxinlauncher.ElderKeepAlive
-import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -117,45 +105,12 @@ internal fun ElderKeepAlivePage(
     onOpenFullScreenSettings: () -> Unit,
     onBack: () -> Unit,
 ) {
-    // 系统返回键 / 返回手势与顶栏返回一致：回到设置页（v1.4.12 修复此前返回键直接关掉整个设置）
-    BackHandler { onBack() }
-    // v1.4.12：平板限宽居中，与设置主页一致
-    val windowWidthDp =
-        with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-    val contentWidthDp = ElderTabletLayout.settingsContentWidthDp(windowWidthDp.value).dp
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(SettingsBg),
-    ) {
-        // —— 顶栏：Miuix 标准返回栏 ——
-        SmallTopAppBar(
-            title = "保持运行（保活检查）",
-            color = SettingsBg,
-            titleColor = SettingsInk,
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(imageVector = MiuixIcons.Back, contentDescription = "返回")
-                }
-            },
-        )
-
-        // —— 内容区独立滚动 + 限宽居中 ——
-        Box(
+    SettingsSubPageScaffold(title = "保持运行（保活检查）", onBack = onBack) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
-            contentAlignment = Alignment.TopCenter,
+                .verticalScroll(rememberScrollState()),
         ) {
-            Column(
-                modifier = Modifier
-                    .width(contentWidthDp)
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp),
-            ) {
             Text(
                 "安心桌面设为默认桌面后，系统会优先保留；再花 1 分钟把下面几项做好，" +
                     "国产手机的一键清理、省电模式才不容易把提醒和微信助手杀掉。" +
@@ -175,7 +130,6 @@ internal fun ElderKeepAlivePage(
                 onOpenFullScreenSettings = onOpenFullScreenSettings,
             )
             Spacer(Modifier.height(24.dp))
-            }
         }
     }
 }

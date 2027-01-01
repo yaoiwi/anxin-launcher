@@ -40,9 +40,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.layout.widthIn
 import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 
-/** 通用提醒（复诊 / 缴费 / 生日）管理弹窗 */
+/** 通用提醒（复诊 / 缴费 / 生日）管理——v1.4.13 由弹窗改为整页 */
 @Composable
-internal fun ElderRemindersDialog(
+internal fun ElderRemindersPage(
     initial: List<ElderReminder>,
     onSave: (List<ElderReminder>) -> Unit,
     onDismiss: () -> Unit,
@@ -56,15 +56,8 @@ internal fun ElderRemindersDialog(
     var err by remember { mutableStateOf("") }
     val context = LocalContext.current
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).heightIn(max = elderDialogMaxHeightDp(680f).dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(MiuixTheme.colorScheme.surface)
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-        ) {
-            Text("通用提醒（${items.size}/${ElderReminders.MAX_REMINDERS}）", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(4.dp))
+    SettingsSubPageScaffold(title = "通用提醒（${items.size}/${ElderReminders.MAX_REMINDERS}）", onBack = onDismiss) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Text(
                 "复诊、缴费、生日等日程，到点锁屏全屏大字提醒。仅一次填完整日期（2026-12-30），每月/每年填月日（12-30）。",
                 fontSize = 12.sp, lineHeight = 18.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -87,7 +80,7 @@ internal fun ElderRemindersDialog(
                 })
             }
             Spacer(Modifier.height(2.dp))
-            LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
+            LazyColumn(modifier = Modifier.weight(1f)) {
                 items(items, key = { it.id }) { r ->
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
@@ -184,8 +177,7 @@ internal fun ElderRemindersDialog(
             }
             Spacer(Modifier.height(10.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                AppButton(text = "取消", onClick = onDismiss)
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.weight(1f))
                 AppButton(text = "保存", onClick = { onSave(items); onDismiss() })
             }
         }

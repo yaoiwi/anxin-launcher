@@ -1,17 +1,11 @@
 package io.github.yaoiwi.anxinlauncher.ui
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -21,21 +15,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yaoiwi.anxinlauncher.ElderPrefs
 import io.github.yaoiwi.anxinlauncher.ElderPushPlus
-import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -46,7 +32,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  *  - 令牌：粘贴家人在 pushplus.plus 官网复制的推送令牌（token），保存前实时校验格式
  *  - 发送测试：一条测试消息验证令牌与接收渠道
  *  - 说明：设置步骤、双通道规则与隐私提示（正文经 PushPlus 中转、需实名认证）
- * 返回键 / 顶栏「返回」回到设置页，改动即时生效（开关直接写偏好）。
+ * 顶栏「返回」或系统返回键回到设置页（v1.4.13 起骨架 + 设置页集中 BackHandler 统一处理），
+ * 改动即时生效（开关直接写偏好）。
  */
 @Composable
 internal fun ElderWxNotifyPage(onBack: () -> Unit) {
@@ -56,45 +43,13 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
     var token by remember { mutableStateOf(prefs.pushPlusToken) }
     val tokenValid = ElderPushPlus.isValidToken(token)
     val tokenChanged = token.trim() != prefs.pushPlusToken
-    // 系统返回键 / 返回手势与顶栏返回一致：回到设置页（v1.4.12 修复此前返回键直接关掉整个设置）
-    BackHandler { onBack() }
-    // v1.4.12：平板限宽居中，与设置主页一致，避免横屏一行文字过长
-    val windowWidthDp =
-        with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-    val contentWidthDp = ElderTabletLayout.settingsContentWidthDp(windowWidthDp.value).dp
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(SettingsBg),
-    ) {
-        // —— 顶栏：Miuix 标准返回栏（v1.4.12 从手写「‹ 返回」文本改为官方组件）——
-        SmallTopAppBar(
-            title = "微信通知",
-            color = SettingsBg,
-            titleColor = SettingsInk,
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(imageVector = MiuixIcons.Back, contentDescription = "返回")
-                }
-            },
-        )
-
-        // —— 内容区独立滚动 + 限宽居中 ——
-        Box(
+    SettingsSubPageScaffold(title = "微信通知", onBack = onBack) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
-            contentAlignment = Alignment.TopCenter,
+                .verticalScroll(rememberScrollState()),
         ) {
-            Column(
-                modifier = Modifier
-                    .width(contentWidthDp)
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp),
-            ) {
             Text(
                 "报平安和紧急求助除了短信，还可以推送到家人微信：免费、不容易漏看，短信永远兜底。",
                 fontSize = 13.sp,
@@ -257,7 +212,6 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(24.dp))
-            }
         }
     }
 }

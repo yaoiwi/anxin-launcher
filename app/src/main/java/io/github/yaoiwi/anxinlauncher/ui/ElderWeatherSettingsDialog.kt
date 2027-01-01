@@ -42,13 +42,14 @@ import androidx.compose.foundation.layout.widthIn
 import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 
 /**
- * v0.15.0：天气设置与城市选择弹窗（仅子女在 PIN 验证后的设置页进入）。
+ * v0.15.0：天气设置与城市选择（仅子女在 PIN 验证后的设置页进入）。
  * - 城市离线索引搜索（内置字典），也可以直接点常用城市快捷项，无需打字；
  * - 选定城市即保存固定经纬度并开启天气，同时自动做一次「立即刷新测试」，当场验证网络能否连通 Open-Meteo；
  * - 全程不需要、也不申请手机定位权限。
+ * v1.4.13：由弹窗改为整页（SettingsSubPageScaffold），城市列表占满剩余高度。
  */
 @Composable
-internal fun ElderWeatherSettingsDialog(
+internal fun ElderWeatherSettingsPage(
     onChanged: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -108,16 +109,8 @@ internal fun ElderWeatherSettingsDialog(
         if (idx == null) emptyList() else codes.mapNotNull { idx.byAdcode(it) }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth(0.94f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(MiuixTheme.colorScheme.surface)
-                .padding(20.dp),
-        ) {
-            Text("桌面天气设置", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = MiuixTheme.colorScheme.onSurface)
-            Spacer(Modifier.height(4.dp))
+    SettingsSubPageScaffold(title = "桌面天气设置", onBack = onDismiss) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Text(
                 "显示在开始屏幕「大时间」右侧：大号温度与天气 + 最低~最高温。纯展示不可点、不语音播报；不获取手机定位。",
                 fontSize = 13.sp,
@@ -206,7 +199,7 @@ internal fun ElderWeatherSettingsDialog(
             Spacer(Modifier.height(8.dp))
 
             LazyColumn(
-                modifier = Modifier.heightIn(max = 192.dp),
+                modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (query.isBlank()) {
@@ -265,7 +258,6 @@ internal fun ElderWeatherSettingsDialog(
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
             Spacer(Modifier.height(10.dp))
-            AppButton(text = "返回设置", modifier = Modifier.fillMaxWidth(), onClick = onDismiss)
         }
     }
 }

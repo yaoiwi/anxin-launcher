@@ -59,6 +59,39 @@ fun ElderFamilyDialog(
     onDismiss: () -> Unit,
     onCountChanged: (Int) -> Unit = {},
 ) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.94f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp)
+                .heightIn(max = elderDialogMaxHeightDp(700f).dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(MiuixTheme.colorScheme.surface)
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+        ) {
+            ElderFamilyContent(onDismiss, onCountChanged)
+        }
+    }
+}
+
+/**
+ * v1.4.13：家人管理整页——与弹窗共用同一内容（长辈桌面「家人」磁贴编辑仍用弹窗形态，
+ * 整页只在子女设置里使用，操作面积更大）。
+ */
+@Composable
+internal fun ElderFamilyPage(
+    onDismiss: () -> Unit,
+    onCountChanged: (Int) -> Unit = {},
+) {
+    SettingsSubPageScaffold(title = "管理家人", onBack = onDismiss) {
+        ElderFamilyContent(onDismiss, onCountChanged)
+    }
+}
+
+@Composable
+private fun ElderFamilyContent(
+    onDismiss: () -> Unit,
+    onCountChanged: (Int) -> Unit,
+) {
     val context = LocalContext.current
     val store = remember { ElderFamilyStore(context) }
     var contacts by remember { mutableStateOf(store.load()) }
@@ -156,15 +189,7 @@ fun ElderFamilyDialog(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth(0.94f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp)
-                .heightIn(max = elderDialogMaxHeightDp(700f).dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(MiuixTheme.colorScheme.surface)
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-        ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
             Text("家人（${contacts.size} 位）", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
             Text(
@@ -324,7 +349,6 @@ fun ElderFamilyDialog(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 AppButton(text = "完成", onClick = onDismiss)
             }
-        }
     }
 
     val editing = editingWx

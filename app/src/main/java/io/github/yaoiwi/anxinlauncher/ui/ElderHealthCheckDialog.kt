@@ -34,25 +34,18 @@ import androidx.compose.foundation.layout.widthIn
 import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 
 /**
- * v0.15.0：家属配置清单弹窗——只列缺项（必要在前、建议在后），已完成项默认折叠可展开核对。
+ * v0.15.0：家属配置清单——只列缺项（必要在前、建议在后），已完成项默认折叠可展开核对。
+ * v1.4.13：由弹窗改为整页；清单项的动作（家人 / 权限 / 保活等）直接压栈进入对应二级页。
  */
 @Composable
-internal fun ElderFamilyChecklistDialog(
+internal fun ElderFamilyChecklistPage(
     checklist: io.github.yaoiwi.anxinlauncher.FamilyChecklist,
     onAction: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var showDone by remember { mutableStateOf(false) }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(MiuixTheme.colorScheme.surface)
-                .padding(20.dp),
-        ) {
-            Text("家属配置清单", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = MiuixTheme.colorScheme.onSurface)
-            Spacer(Modifier.height(4.dp))
+    SettingsSubPageScaffold(title = "家属配置清单", onBack = onDismiss) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Text(
                 "先配齐必要 2 项就能给老人使用；只列出还没完成的项，已完成项默认收起。",
                 fontSize = 13.sp,
@@ -69,7 +62,7 @@ internal fun ElderFamilyChecklistDialog(
             Spacer(Modifier.height(8.dp))
 
             LazyColumn(
-                modifier = Modifier.heightIn(max = 380.dp),
+                modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item(key = "essential_header") {
@@ -158,7 +151,6 @@ internal fun ElderFamilyChecklistDialog(
             }
 
             Spacer(Modifier.height(12.dp))
-            AppButton(text = "完成", modifier = Modifier.fillMaxWidth(), onClick = onDismiss)
         }
     }
 }

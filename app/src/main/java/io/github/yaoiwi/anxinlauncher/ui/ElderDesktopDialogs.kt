@@ -119,9 +119,10 @@ private fun querySelectableApps(context: android.content.Context): List<Launchab
 /**
  * 桌面磁贴管理（v0.3.0）：最多 12 个，支持上移/下移、编辑名称与目标、删除，以及生成指定联系人拨号卡。
  * 独立于防护模块：保存回调由设置页写回本 App 的 config.json。
+ * v1.4.13：由弹窗改为整页（SettingsSubPageScaffold），列表占满剩余高度。
  */
 @Composable
-fun ElderTilesDialog(
+fun ElderTilesPage(
     initialTiles: List<String>,
     initialLabels: Map<String, String>,
     initialColors: Map<String, Int> = emptyMap(),
@@ -174,13 +175,9 @@ fun ElderTilesDialog(
         else hint = "没读到这位联系人的号码，可换一位重试"
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            modifier = Modifier.fillMaxWidth(0.94f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).heightIn(max = elderDialogMaxHeightDp(700f).dp).clip(RoundedCornerShape(24.dp))
-                .background(MiuixTheme.colorScheme.surface).padding(horizontal = 20.dp, vertical = 18.dp),
-        ) {
-            Text("桌面卡片（${selected.size} 张）", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(4.dp))
+    // v1.4.13：改为整页（弹窗操作面积太小）；顶部标题放进返回栏，内容列表占满剩余高度
+    SettingsSubPageScaffold(title = "桌面卡片（${selected.size} 张）", onBack = onDismiss) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Text(
                 "点「编辑」可改名、换应用、绑定微信家人；长按首页卡片也能直接编辑。至少保留 1 张。",
                 fontSize = 12.sp, lineHeight = 18.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -191,7 +188,7 @@ fun ElderTilesDialog(
             TextField(value = query, onValueChange = { query = it }, label = "搜索应用名、包名或功能（如：微信）", modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(8.dp))
 
-            LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
+            LazyColumn(modifier = Modifier.weight(1f)) {
                 // —— 分区一：已在桌面的卡片（带真实磁贴外观预览） ——
                 item {
                     SectionHeader("已在桌面（${selected.size} 张）")
@@ -390,9 +387,7 @@ fun ElderTilesDialog(
                     selected = ElderGuard.DEFAULT_TILES.toList()
                     labels = emptyMap()
                 })
-                Spacer(Modifier.width(6.dp))
-                AppButton(text = "取消", onClick = onDismiss)
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.weight(1f))
                 AppButton(text = "保存", onClick = {
                     onSave(selected.toList(), labels, colors)
                     onDismiss()

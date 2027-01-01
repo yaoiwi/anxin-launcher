@@ -33,30 +33,17 @@ import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** v1.1.5：适老化系统设置清单弹窗。系统开关由子女在本机或微信内逐项设置， 这里只提供跳转、文字指引与完成进度（只存本机，不联网、不代改系统设置）。 */
+/** v1.1.5：适老化系统设置清单。系统开关由子女在本机或微信内逐项设置， 这里只提供跳转、文字指引与完成进度（只存本机，不联网、不代改系统设置）。 v1.4.13：由弹窗改为整页。 */
 @Composable
-internal fun ElderCareChecklistDialog(
+internal fun ElderCareChecklistPage(
     doneRaw: String,
     onDoneChange: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var done by remember { mutableStateOf(ElderCareChecklist.parseDone(doneRaw)) }
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Column(
-            modifier =
-                Modifier.fillMaxWidth(0.92f)
-                    .widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp)
-                    .heightIn(max = elderDialogMaxHeightDp(640f).dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(MiuixTheme.colorScheme.surface)
-                    .padding(horizontal = 20.dp, vertical = 18.dp)
-        ) {
-            Text("适老化系统设置清单", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
+    SettingsSubPageScaffold(title = "适老化系统设置清单", onBack = onDismiss) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Text(
                 "这些开关在系统设置或微信里，本应用不代改。点「去设置」跳转后按说明调好，回来勾选即可；进度只存本机。",
                 fontSize = 13.sp,
@@ -71,7 +58,7 @@ internal fun ElderCareChecklistDialog(
                 color = MiuixTheme.colorScheme.primary,
             )
             Spacer(Modifier.height(8.dp))
-            LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
+            LazyColumn(modifier = Modifier.weight(1f)) {
                 items(ElderCareChecklist.ITEMS, key = { it.id }) { item ->
                     val doneItem = item.id in done
                     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
@@ -101,10 +88,7 @@ internal fun ElderCareChecklistDialog(
                     SectionDivider()
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                AppButton(text = "完成", onClick = onDismiss)
-            }
+            Spacer(Modifier.height(8.dp))
         }
     }
 }

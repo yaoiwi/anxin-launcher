@@ -1,16 +1,12 @@
 package io.github.yaoiwi.anxinlauncher.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -25,8 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -40,13 +34,8 @@ import io.github.yaoiwi.anxinlauncher.ElderRemoteSms
 import io.github.yaoiwi.anxinlauncher.ElderSosSms
 import io.github.yaoiwi.anxinlauncher.ElderSelfCheck
 import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -118,45 +107,12 @@ internal fun ElderSelfCheckPage(
         ElderRemoteSms.composeStatusNow(context, "当前位置：高德地图链接（发送时实时获取）")
     }
 
-    // 系统返回键 / 返回手势与顶栏返回一致：回到设置页（v1.4.12 修复此前返回键直接关掉整个设置）
-    BackHandler { onBack() }
-    // v1.4.12：平板限宽居中，与设置主页一致
-    val windowWidthDp =
-        with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-    val contentWidthDp = ElderTabletLayout.settingsContentWidthDp(windowWidthDp.value).dp
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(SettingsBg),
-    ) {
-        // —— 顶栏：Miuix 标准返回栏 ——
-        SmallTopAppBar(
-            title = "一键自检",
-            color = SettingsBg,
-            titleColor = SettingsInk,
-            navigationIcon = {
-                IconButton(onClick = onBack) {
-                    Icon(imageVector = MiuixIcons.Back, contentDescription = "返回")
-                }
-            },
-        )
-
-        // —— 内容区独立滚动 + 限宽居中 ——
-        Box(
+    SettingsSubPageScaffold(title = "一键自检", onBack = onBack) {
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f),
-            contentAlignment = Alignment.TopCenter,
+                .verticalScroll(rememberScrollState()),
         ) {
-            Column(
-                modifier = Modifier
-                    .width(contentWidthDp)
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp),
-            ) {
             Text(
                 "紧急求助、报平安、自动报平安三条短信链路的状态都在这里；只做检查与预览，不会真的发短信。",
                 fontSize = 13.sp,
@@ -235,7 +191,6 @@ internal fun ElderSelfCheckPage(
                 )
             }
             Spacer(Modifier.height(24.dp))
-            }
         }
     }
 }

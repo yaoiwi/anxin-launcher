@@ -226,11 +226,12 @@ internal fun InfoCardOverlay(
 }
 
 /**
- * 紧急信息卡编辑弹窗（子女设置里用）：7 个字段全部选填，
+ * 紧急信息卡编辑（子女设置里用）：7 个字段全部选填，
  * 留空的字段在长辈桌面的信息卡上不显示。
+ * v1.4.13：由弹窗改为整页（SettingsSubPageScaffold），表单占满剩余高度。
  */
 @Composable
-internal fun ElderInfoCardDialog(
+internal fun ElderInfoCardPage(
     initial: ElderInfoCard,
     onSave: (ElderInfoCard) -> Unit,
     onDismiss: () -> Unit,
@@ -243,17 +244,8 @@ internal fun ElderInfoCardDialog(
     var medications by remember { mutableStateOf(initial.medications) }
     var note by remember { mutableStateOf(initial.note) }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth(0.94f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp)
-                .heightIn(max = elderDialogMaxHeightDp(680f).dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(MiuixTheme.colorScheme.surface)
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-        ) {
-            Text("紧急信息卡", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(4.dp))
+    SettingsSubPageScaffold(title = "紧急信息卡", onBack = onDismiss) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Text(
                 "走失或突发状况时给路人/急救人员看。全部选填，留空的字段不会显示在信息卡上；只存在这台手机里，不联网。",
                 fontSize = 12.sp, lineHeight = 18.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -282,18 +274,19 @@ internal fun ElderInfoCardDialog(
             }
 
             Spacer(Modifier.height(10.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                AppButton(text = "取消", onClick = onDismiss)
-                Spacer(Modifier.width(8.dp))
-                AppButton(text = "保存", onClick = {
+            AppButton(
+                text = "保存",
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
                     onSave(
                         ElderInfoCards.sanitize(
                             ElderInfoCard(name, address, bloodType, diseases, allergies, medications, note)
                         )
                     )
                     onDismiss()
-                })
-            }
+                },
+            )
+            Spacer(Modifier.height(8.dp))
         }
     }
 }

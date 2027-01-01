@@ -84,9 +84,9 @@ internal fun ElderPermissionRow(
     Spacer(Modifier.height(6.dp))
 }
 
-/** 设置页「权限管理」弹窗：随时回顾用途、补齐授权 */
+/** 设置页「权限管理」：随时回顾用途、补齐授权。v1.4.13：由弹窗改为整页。 */
 @Composable
-internal fun ElderPermissionGuideDialog(
+internal fun ElderPermissionGuidePage(
     items: List<ElderPermissions.Item>,
     status: Map<String, Boolean>,
     specialItems: List<ElderPermissions.SpecialItem>,
@@ -97,20 +97,15 @@ internal fun ElderPermissionGuideDialog(
     onOpenAppSettings: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).clip(RoundedCornerShape(24.dp))
-                .background(MiuixTheme.colorScheme.surface).padding(20.dp),
-        ) {
-            Text("权限管理", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(6.dp))
+    SettingsSubPageScaffold(title = "权限管理", onBack = onDismiss) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Text(
                 "每项权限都可以单独允许或拒绝；不给权限，打电话、微信、家人、手电筒等基础功能仍可正常使用。",
                 fontSize = 13.sp, lineHeight = 19.sp,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
             Spacer(Modifier.height(12.dp))
-            LazyColumn(modifier = Modifier.heightIn(max = 380.dp)) {
+            LazyColumn(modifier = Modifier.weight(1f)) {
                 items(items, key = { it.key }) { item ->
                     ElderPermissionRow(
                         item = item,
@@ -132,14 +127,8 @@ internal fun ElderPermissionGuideDialog(
             Spacer(Modifier.height(12.dp))
             AppButton(text = "一次允许全部", modifier = Modifier.fillMaxWidth(), onClick = onGrantAll)
             Spacer(Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                AppButton(text = "去系统设置", onClick = onOpenAppSettings)
-                Spacer(Modifier.weight(1f))
-                AppButton(text = "完成", onClick = onDismiss)
-            }
+            AppButton(text = "去系统设置", modifier = Modifier.fillMaxWidth(), onClick = onOpenAppSettings)
+            Spacer(Modifier.height(8.dp))
         }
     }
 }

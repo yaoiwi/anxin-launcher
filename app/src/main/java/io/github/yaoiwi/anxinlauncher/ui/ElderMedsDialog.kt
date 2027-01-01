@@ -65,9 +65,10 @@ import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
  * 吃药提醒管理弹窗（子女设置 → 吃药提醒，v0.4.1）：
  * 录入药名 + 每天服药时间（系统时间选择器），可选药盒照片和备注；
  * 任何改动立即保存并重排闹钟。最多 ${ElderMeds.MAX_MEDS} 种药。
+ * v1.4.13：由弹窗改为整页（SettingsSubPageScaffold），列表与表单占满剩余高度。
  */
 @Composable
-internal fun ElderMedsDialog(
+internal fun ElderMedsPage(
     onChanged: (List<ElderMed>) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -102,15 +103,8 @@ internal fun ElderMedsDialog(
         onChanged(meds)
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp).heightIn(max = elderDialogMaxHeightDp(660f).dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(MiuixTheme.colorScheme.surface)
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-        ) {
-            Text("吃药提醒（${meds.size}/${ElderMeds.MAX_MEDS}）", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(4.dp))
+    SettingsSubPageScaffold(title = "吃药提醒（${meds.size}/${ElderMeds.MAX_MEDS}）", onBack = onDismiss) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Text(
                 "到点会在锁屏上全屏弹出大字提醒，老人点「已服用」即可。药名和时间都在这里改。",
                 fontSize = 12.sp, lineHeight = 18.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -134,7 +128,7 @@ internal fun ElderMedsDialog(
             }
             Spacer(Modifier.height(2.dp))
 
-            LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
+            LazyColumn(modifier = Modifier.weight(1f)) {
                 if (meds.isEmpty()) {
                     item {
                         Text(

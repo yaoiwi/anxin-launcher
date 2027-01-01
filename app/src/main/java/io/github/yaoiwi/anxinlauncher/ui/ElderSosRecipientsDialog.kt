@@ -37,11 +37,12 @@ import androidx.compose.foundation.layout.widthIn
 import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 
 /**
- * v0.15.3：紧急求助自动短信「指定接收人」选择弹窗——最多勾选 3 位；
+ * v0.15.3：紧急求助自动短信「指定接收人」选择——最多勾选 3 位；
  * 不指定（空串）时沿用家人排序最靠前的 3 位有手机号联系人。
+ * v1.4.13：由弹窗改为整页（SettingsSubPageScaffold）。
  */
 @Composable
-internal fun ElderSosRecipientsDialog(
+internal fun ElderSosRecipientsPage(
     contacts: List<FamilyContact>,
     initialSelectedRaw: String,
     onSave: (String) -> Unit,
@@ -54,16 +55,8 @@ internal fun ElderSosRecipientsDialog(
     }
     var limitHint by remember { mutableStateOf<String?>(null) }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth(0.92f).widthIn(max = ElderTabletLayout.DIALOG_MAX_WIDTH_DP.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(MiuixTheme.colorScheme.surface)
-                .padding(20.dp),
-        ) {
-            Text("紧急短信接收人", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = MiuixTheme.colorScheme.onSurface)
-            Spacer(Modifier.height(4.dp))
+    SettingsSubPageScaffold(title = "紧急短信接收人", onBack = onDismiss) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Text(
                 "最多选 3 位有手机号的家人。不选则自动发给家人排序最前 3 位；勾选时按勾选顺序发送。",
                 fontSize = 13.sp,
@@ -82,7 +75,7 @@ internal fun ElderSosRecipientsDialog(
                 Text("还没有添加家人，请先到「家人 → 管理家人」里添加。", fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(contacts, key = { it.id }) { c ->
@@ -139,11 +132,12 @@ internal fun ElderSosRecipientsDialog(
                 onClick = { selected = emptyList(); limitHint = null },
             )
             Spacer(Modifier.height(8.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                AppButton(text = "取消", onClick = onDismiss)
-                Spacer(Modifier.width(8.dp))
-                AppButton(text = "保存", onClick = { onSave(ElderSosSms.formatRecipientIds(selected)) })
-            }
+            AppButton(
+                text = "保存",
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { onSave(ElderSosSms.formatRecipientIds(selected)) },
+            )
+            Spacer(Modifier.height(8.dp))
         }
     }
 }
