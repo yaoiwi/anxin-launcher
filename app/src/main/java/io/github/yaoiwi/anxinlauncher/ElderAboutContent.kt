@@ -52,14 +52,63 @@ object ElderAboutContent {
             "• 子女设置 PIN 以 PBKDF2 31 万轮加盐哈希保存；备份文件可选口令加密。\n" +
             "• 删除数据：子女设置 → 数据与备份 → 清空全部数据，或系统「应用信息 → 清除数据」；卸载应用即全部删除。"
 
+    /** 更新日志的一个版本块（纯数据，供界面按版本排版） */
+    data class ChangelogEntry(val heading: String, val items: List<String>)
+
+    private val VERSION_HEADING = Regex("^##\\s+(v\\d+\\.\\d+\\.\\d+.*)$")
+    private val INLINE_LINK = Regex("\\[([^\\]]+)\\]\\([^)]+\\)")
+
+    /** 清理行内 Markdown 标记（粗体、行内代码、链接），只留长辈能直接读的文字 */
+    private fun plainLine(line: String): String = line
+        .replace(INLINE_LINK) { it.groupValues[1] }
+        .replace("**", "")
+        .replace("`", "")
+        .trim()
+
     /**
-     * 更新日志展示：跳过标题与顶部说明，从第一个版本行 `## vX.Y.Z` 起展示，去掉空行。
+     * 更新日志展示：跳过 `# 更新日志` 与顶部维护说明（说明里也含 `## vX.Y.Z` 示例，不能用 indexOf("## ")），
+     * 从第一个**行首**版本行 `## vX.Y.Z` 起展示；去掉空行与 Markdown 标记，列表项统一为「• 」。
      * 纯函数便于单测；assets 读取失败时由调用方使用 [changelogFallback]。
      */
     fun displayChangelog(raw: String): String {
-        val first = raw.indexOf("## ")
-        val body = if (first >= 0) raw.substring(first) else raw
-        return body.lines().filter { it.isNotBlank() }.joinToString("\n")
+        val lines = raw.lines()
+        val start = lines.indexOfFirst { VERSION_HEADING.containsMatchIn(it.trim()) }
+        if (start < 0) {
+            return lines.map { plainLine(it) }.filter { it.isNotEmpty() }.joinToString("\n")
+        }
+        val body = lines.drop(start)
+        val out = ArrayList<String>()
+        for (line in body) {
+            val trimmed = line.trim()
+            if (trimmed.isEmpty()) continue
+            val heading = VERSION_HEADING.find(trimmed)?.groupValues?.get(1)
+            if (heading != null) {
+                out.add("## " + plainLine(heading))
+                continue
+            }
+            val item = trimmed.removePrefix("- ").removePrefix("* ").let { plainLine(it) }
+            if (item.isNotEmpty()) out.add("• $item")
+        }
+        return out.joinToString("\n")
+    }
+
+    /** 把 [displayChangelog] 的结果拆成按版本分组的条目，供界面分段展示 */
+    fun parseChangelog(displayed: String): List<ChangelogEntry> {
+        val entries = ArrayList<ChangelogEntry>()
+        for (line in displayed.lines()) {
+            val trimmed = line.trim()
+            if (trimmed.isEmpty()) continue
+            if (trimmed.startsWith("## ")) {
+                entries.add(ChangelogEntry(trimmed.removePrefix("## ").trim(), emptyList()))
+            } else if (entries.isNotEmpty()) {
+                val text = trimmed.removePrefix("• ").trim()
+                if (text.isNotEmpty()) {
+                    val last = entries.removeAt(entries.size - 1)
+                    entries.add(last.copy(items = last.items + text))
+                }
+            }
+        }
+        return entries
     }
 
     /** changelog 读不到（构建产物缺失等）时的兜底文案 */

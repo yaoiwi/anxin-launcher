@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -21,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import io.github.yaoiwi.anxinlauncher.ElderAboutContent
 import io.github.yaoiwi.anxinlauncher.ElderTabletLayout
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -35,6 +37,10 @@ internal fun ElderAboutTextDialog(
     body: String,
     onDismiss: () -> Unit,
 ) {
+    // 更新日志按版本分段排版（版本标题 + 条目），不再把 Markdown 原文堆给长辈看
+    val changelogEntries = remember(title, body) {
+        if (title == "更新日志") ElderAboutContent.parseChangelog(body) else emptyList()
+    }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             modifier = Modifier
@@ -53,12 +59,41 @@ internal fun ElderAboutTextDialog(
                     .heightIn(max = 470.dp)
                     .verticalScroll(rememberScrollState()),
             ) {
-                Text(
-                    body,
-                    fontSize = 13.sp,
-                    lineHeight = 20.sp,
-                    color = SettingsSubInk,
-                )
+                if (changelogEntries.isNotEmpty()) {
+                    changelogEntries.forEachIndexed { index, entry ->
+                        if (index > 0) {
+                            Spacer(Modifier.height(14.dp))
+                            Spacer(
+                                Modifier.fillMaxWidth().height(1.dp)
+                                    .background(SettingsSubInk.copy(alpha = 0.16f)),
+                            )
+                            Spacer(Modifier.height(14.dp))
+                        }
+                        Text(
+                            entry.heading,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = SettingsInk,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        entry.items.forEach { item ->
+                            Text(
+                                "• $item",
+                                fontSize = 14.sp,
+                                lineHeight = 21.sp,
+                                color = SettingsSubInk,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                        }
+                    }
+                } else {
+                    Text(
+                        body,
+                        fontSize = 13.sp,
+                        lineHeight = 20.sp,
+                        color = SettingsSubInk,
+                    )
+                }
             }
             Spacer(Modifier.height(12.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
