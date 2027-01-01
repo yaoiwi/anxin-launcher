@@ -486,7 +486,7 @@ internal fun ElderSettingsRemoteSection(state: ElderSettingsState) {
                         wxEnabledNow -> "微信通知：已开启（令牌未设置）"
                         else -> "微信通知：未开启"
                     },
-                    summary = "报平安和求助可推送到家人微信（免费、不容易漏看），两条链路各自选优先通道，成功即停、失败才切另一条；点这里进整页设置令牌、开关、顺序与测试",
+                    summary = "报平安和求助可推送到家人微信（免费、不容易漏看）：报平安选优先通道、成功即停，紧急求助短信与微信同时发；点这里进整页设置令牌、开关与测试",
                     onClick = { state.showWxSpt = true },
                 )
             }

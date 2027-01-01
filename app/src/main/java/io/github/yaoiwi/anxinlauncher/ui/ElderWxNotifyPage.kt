@@ -28,7 +28,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * v1.4.10：微信通知整页设置（替代 v1.4.9 的弹窗——弹窗窗口太小，说明文字挤在一起）。
  *
  * 从「子女设置 → 远程看护 → 微信通知」点进来，整页滚动排版：
- *  - 开关：微信通知总开关；发送顺序：报平安与紧急求助各自选择优先通道，成功即停、失败才切另一条
+ *  - 开关：微信通知总开关；发送顺序：报平安选优先通道（成功即停），紧急求助两条通道同时发送
  *  - 令牌：粘贴家人在 pushplus.plus 官网复制的推送令牌（token），保存前实时校验格式
  *  - 发送测试：一条测试消息验证令牌与接收渠道
  *  - 说明：设置步骤、双通道规则与隐私提示（正文经 PushPlus 中转、需实名认证）
@@ -42,7 +42,6 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
     var enabled by remember { mutableStateOf(prefs.wxNotifyEnabled) }
     var token by remember { mutableStateOf(prefs.pushPlusToken) }
     var checkInWxFirst by remember { mutableStateOf(prefs.checkInWeChatFirst) }
-    var sosWxFirst by remember { mutableStateOf(prefs.sosWeChatFirst) }
     val tokenValid = ElderPushPlus.isValidToken(token)
     val tokenChanged = token.trim() != prefs.pushPlusToken
 
@@ -53,7 +52,7 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                 .verticalScroll(rememberScrollState()),
         ) {
             Text(
-                "报平安和紧急求助除了短信，还可以推送到家人微信：免费、不容易漏看；按下方顺序二选一，成功即停、失败才切另一条。",
+                "报平安和紧急求助除了短信，还可以推送到家人微信：免费、不容易漏看。报平安按下方选优先通道（成功即停）；紧急求助一旦触发，短信和微信两条通道同时发送，最大程度确保家人收到。",
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
                 color = SettingsSubInk,
@@ -77,9 +76,9 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                             Spacer(Modifier.height(3.dp))
                             Text(
                                 if (enabled)
-                                    "报平安 / 每日自动报平安与紧急求助各自按下方「发送顺序」选一条先发，成功即停，失败才切另一条"
+                                    "报平安 / 每日自动报平安按下方的优先通道发一条，紧急求助短信与微信同时发"
                                 else
-                                    "开启后报平安和求助除了短信，还会推送到家人微信；需先在下方填入家人的 PushPlus 推送令牌",
+                                    "开启后报平安按优先通道二选一，紧急求助短信与微信同时发；需先在下方填入家人的 PushPlus 推送令牌",
                                 fontSize = 13.sp,
                                 lineHeight = 19.sp,
                                 color = SettingsSubInk,
@@ -97,7 +96,7 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                                     enabled = next
                                     elderToast(
                                         context,
-                                        if (next) "已开启微信通知：按下方发送顺序二选一发送"
+                                        if (next) "已开启微信通知：紧急求助将同时发短信与微信"
                                         else "已关闭微信通知，全部走短信",
                                     )
                                 }
@@ -108,18 +107,18 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
             }
             Spacer(Modifier.height(12.dp))
 
-            // —— 发送顺序（v1.4.14：两条链路各自可配，任一成功即停）——
+            // —— 报平安发送顺序（成功即停）；紧急求助固定双通道同发 ——
             AppCard {
                 Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
                     Text(
-                        "发送顺序（成功即停）",
+                        "报平安发送顺序（成功即停）",
                         fontSize = 19.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = SettingsInk,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "每条链路选一个优先通道：先发优先通道，成功就不再发另一条；只有失败才切另一条补发。",
+                        "报平安 / 每日自动报平安选一个优先通道：先发优先通道，成功就不再发另一条；只有失败才切另一条补发。",
                         fontSize = 13.sp,
                         lineHeight = 19.sp,
                         color = SettingsSubInk,
@@ -148,28 +147,14 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                         )
                     }
                     Spacer(Modifier.height(14.dp))
-                    Text("紧急求助", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = SettingsInk)
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                        AppButton(
-                            text = if (!sosWxFirst) "短信优先 ✓" else "短信优先",
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                prefs.sosWeChatFirst = false
-                                sosWxFirst = false
-                                elderToast(context, "紧急求助改为短信优先：短信成功就不推微信")
-                            },
-                        )
-                        AppButton(
-                            text = if (sosWxFirst) "微信优先 ✓" else "微信优先",
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                prefs.sosWeChatFirst = true
-                                sosWxFirst = true
-                                elderToast(context, "紧急求助改为微信优先：微信成功就不发短信，失败才回落短信")
-                            },
-                        )
-                    }
+                    Text("紧急求助：双通道同时发送", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = SettingsInk)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "保命消息不赌单条链路：一旦触发紧急求助，短信和微信同时发，任一通道失败都不影响另一条；微信未配置时照常发短信。",
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        color = SettingsSubInk,
+                    )
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -214,7 +199,7 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                             modifier = Modifier.weight(1f),
                             onClick = {
                                 prefs.pushPlusToken = token.trim()
-                                elderToast(context, "令牌已保存；可按下方顺序选择优先通道")
+                                elderToast(context, "令牌已保存；紧急求助将同时发短信与微信")
                             },
                         )
                     }
@@ -232,7 +217,7 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                             elderToast(context, "正在发送测试消息…")
                             ElderPushPlus.sendAsync(
                                 context,
-                                "【安心桌面】微信通知测试成功：报平安和紧急求助会先推送到这里；推送不成功时会自动回落短信。",
+                                "【安心桌面】微信通知测试成功：报平安按设置的优先通道发送，紧急求助会同时发短信和微信。",
                                 "微信通知测试",
                             ) { ok ->
                                 elderToast(
@@ -260,11 +245,9 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                     Text(
                         "· 报平安 / 每日自动报平安：" +
                             (if (checkInWxFirst) "微信优先，成功不发短信，失败回落短信" else "短信优先，成功不推微信，失败改推微信") + "\n" +
-                            "· 紧急求助：" +
-                            (if (sosWxFirst) "微信优先，成功不发短信，失败回落短信" else "短信优先（保命消息不赌微信），成功不推微信，短信全部失败才改推微信") + "\n" +
-                            "· 每条链路只发成功的那一条，不会微信和短信重复发\n" +
-                            "· 微信公众号渠道每人每天约 10 条额度，超限自动切另一条\n" +
-                            "· 未配置令牌或关闭开关时，行为与之前完全一致（只发短信）",
+                            "· 紧急求助：短信与微信两条通道同时发送，任一成功即保底、互不等待也不互相取消\n" +
+                            "· 微信公众号渠道每人每天约 10 条额度，超限只影响微信那条，短信照常发\n" +
+                            "· 未配置令牌或关闭开关时，紧急求助照常发短信，行为与之前一致",
                         fontSize = 13.sp,
                         lineHeight = 20.sp,
                         color = SettingsSubInk,

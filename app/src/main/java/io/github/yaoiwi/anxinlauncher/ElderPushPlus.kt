@@ -13,8 +13,8 @@ import java.net.URL
  * 微信登录后在首页复制自己的 token 填进设置页即可，不用安装任何 App。
  * 本 App 只发一条 HTTPS 请求，全程不登录、不读取微信。
  *
- *  - 报平安 / 每日自动报平安：微信优先，推送失败自动回落短信（省短信费且家人必看）；
- *  - 紧急求助：短信永远先发（保命消息不能赌微信），配置了微信时同时尽力推一条到家人微信；
+ *  - 报平安 / 每日自动报平安：默认微信优先，可改短信优先，成功即停、失败才切另一条；
+ *  - 紧急求助：短信与微信两条可用通道同时发送、互不等待，任一通道未配置也不影响另一条；
  *  - 注意：PushPlus 要求完成实名认证后才能调用发送接口（2024-08 起），免费条数有限，
  *    超限由短信兜底，不影响保命链路；
  *  - 隐私：开启并配置 token 后，报平安/求助正文（含位置链接）经 PushPlus 服务器中转，
@@ -177,10 +177,11 @@ object ElderPushPlus {
         }
     }
 
-    /** 紧急求助专用：短信已在前面发出，这里同时尽力推一条微信，失败只记日志不回落（避免重复短信） */
-    fun sendBestEffort(app: Context, content: String, title: String) {
+    /** 紧急求助专用：与短信并行发送，不等待、不依赖短信结果；失败只记日志，不重复补发短信 */
+    fun sendSosWeChat(app: Context, content: String, title: String, onDone: ((Boolean) -> Unit)? = null) {
         sendAsync(app, content, title) { ok ->
-            if (!ok) ElderLog.log(app, "WX", "求助微信推送未成功（短信已兜底）")
+            if (!ok) ElderLog.log(app, "WX", "求助微信推送未成功（短信通道独立发送，不受影响）")
+            onDone?.invoke(ok)
         }
     }
 

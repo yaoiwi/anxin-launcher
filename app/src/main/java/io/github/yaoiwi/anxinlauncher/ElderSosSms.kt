@@ -86,11 +86,11 @@ object ElderSosSms {
     @Volatile
     var onStatusUpdate: ((SosSmsStatus) -> Unit)? = null
 
-    /** v1.4.14：微信优先成功时的状态，供 30 秒冷却期内再次进入求助页展示 */
+    /** 仅微信通道可用时的状态，供 30 秒冷却期内再次进入求助页展示 */
     @Volatile
     private var lastWeChatStatus: SosSmsStatus? = null
 
-    /** 微信通道是否就绪（v1.4.14）：开关打开且 PushPlus token 有效 */
+    /** 微信通道是否就绪：开关打开且 PushPlus token 有效 */
     private fun weChatReadyForSos(app: Context): Boolean = try {
         val p = ElderPrefs(app)
         p.wxNotifyEnabled && ElderPushPlus.weChatReady(p)
@@ -98,18 +98,16 @@ object ElderSosSms {
         false
     }
 
-    /** 紧急求助双通道计划（v1.4.14）：按 sosWeChatFirst 排序，任一成功即停 */
-    private fun sosChannelPlan(
-        app: Context,
-        prefs: ElderPrefs,
-        autoSmsEnabled: Boolean,
-        permissionGranted: Boolean,
-        targets: List<String>,
-    ): List<ElderPushPlus.Channel> = ElderPushPlus.channelPlan(
-        weChatFirst = try { prefs.sosWeChatFirst } catch (_: Throwable) { false },
-        weChatReady = weChatReadyForSos(app),
-        smsReady = autoSmsEnabled && permissionGranted && targets.isNotEmpty(),
-    )
+    /**
+     * 紧急求助通道计划（纯函数）：两条可用通道**同时发送**、互不等待，保命消息不赌单条链路。
+     * 任一通道未配置 / 无权限时，另一条照常发送。
+     */
+    fun sosChannels(weChatReady: Boolean, smsReady: Boolean): List<ElderPushPlus.Channel> {
+        val out = ArrayList<ElderPushPlus.Channel>(2)
+        if (smsReady) out.add(ElderPushPlus.Channel.SMS)
+        if (weChatReady) out.add(ElderPushPlus.Channel.WECHAT)
+        return out
+    }
 
     fun hasSmsPermission(context: Context): Boolean = try {
         context.checkSelfPermission(android.Manifest.permission.SEND_SMS) ==
@@ -415,9 +413,12 @@ object ElderSosSms {
         val nowMs = System.currentTimeMillis()
         val permissionGranted = hasSmsPermission(app)
         val targets = if (permissionGranted && autoSmsEnabled) recipients(contacts, selectedIdsRaw) else emptyList()
-        val plan = sosChannelPlan(app, prefs, autoSmsEnabled, permissionGranted, targets)
+        val plan = sosChannels(
+            weChatReady = weChatReadyForSos(app),
+            smsReady = autoSmsEnabled && permissionGranted && targets.isNotEmpty(),
+        )
         val initial = initialStatus(autoSmsEnabled, permissionGranted, targets.size)
-        if (!autoSmsEnabled || plan.isEmpty()) {
+        if (plan.isEmpty()) {
             synchronized(lock) { currentBatch = null }
             return initial
         }
@@ -427,57 +428,56 @@ object ElderSosSms {
         }
 
         val body = composeBody(resolveSosPlace(locationOverride, lastKnownLocationText(app), addressFallback), medicalSummary)
+        val smsReady = ElderPushPlus.Channel.SMS in plan
+        val weChatReady = ElderPushPlus.Channel.WECHAT in plan
 
-        // v1.4.14：微信优先——先推微信，受理成功即停（不再发短信）；失败才回落短信
-        if (plan.first() == ElderPushPlus.Channel.WECHAT) {
+        // 仅微信通道可用：按微信状态展示，受理成功即写冷却
+        if (weChatReady && !smsReady) {
             val waiting = SosSmsStatus("正在通过微信发送紧急求助…", false)
             lastWeChatStatus = waiting
             notifyStatus(waiting)
             try {
-                ElderPushPlus.sendAsync(app, body, "紧急求助") { wxOk ->
+                ElderPushPlus.sendSosWeChat(app, body, "紧急求助") { wxOk ->
                     if (wxOk) {
                         try { prefs.lastSosSmsSentAtMs = System.currentTimeMillis() } catch (_: Throwable) {}
                         val done = SosSmsStatus(
-                            "紧急求助已推送到家人微信，不再重复发短信；紧急时请直接拨打电话确认",
+                            "紧急求助已推送到家人微信；紧急时请直接拨打电话确认",
                             false,
                         )
                         lastWeChatStatus = done
                         notifyStatus(done)
                     } else {
                         lastWeChatStatus = null
-                        if (ElderPushPlus.Channel.SMS in plan) {
-                            try {
-                                sendSmsBatch(app, prefs, autoSmsEnabled, targets, body, fallbackWeChat = false)
-                            } catch (_: Throwable) {}
-                        } else {
-                            notifyStatus(afterResultsStatus(targets.size, 0, targets.size))
-                        }
+                        notifyStatus(SosSmsStatus("紧急求助微信发送失败，请直接拨打紧急电话或下方家人电话", true))
                     }
                 }
             } catch (_: Throwable) {
                 lastWeChatStatus = null
-                if (ElderPushPlus.Channel.SMS in plan) {
-                    sendSmsBatch(app, prefs, autoSmsEnabled, targets, body, fallbackWeChat = false)
-                }
+                notifyStatus(SosSmsStatus("紧急求助微信发送失败，请直接拨打紧急电话或下方家人电话", true))
             }
             return waiting
         }
 
-        // 短信优先（默认）：先发短信，只要至少一位提交成功即停；全部失败才尽力推微信
-        return sendSmsBatch(
-            app, prefs, autoSmsEnabled, targets, body,
-            fallbackWeChat = ElderPushPlus.Channel.WECHAT in plan,
-        )
+        // 双通道同时发送：微信并行发起、结果只记日志，不等待、不覆盖短信回执状态
+        if (weChatReady) {
+            try {
+                ElderPushPlus.sendSosWeChat(app, body, "紧急求助") { wxOk ->
+                    if (wxOk) {
+                        try { prefs.lastSosSmsSentAtMs = System.currentTimeMillis() } catch (_: Throwable) {}
+                    }
+                }
+            } catch (_: Throwable) {}
+        }
+        return sendSmsBatch(app, prefs, autoSmsEnabled, targets, body)
     }
 
-    /** 原有短信批次发送（带 sentIntent 回执跟踪）；v1.4.14 抽出以便微信优先失败时复用 */
+    /** 短信批次发送（带 sentIntent 回执跟踪），与微信通道互不依赖 */
     private fun sendSmsBatch(
         app: Context,
         prefs: ElderPrefs,
         autoSmsEnabled: Boolean,
         targets: List<String>,
         body: String,
-        fallbackWeChat: Boolean,
     ): SosSmsStatus {
         val nowMs = System.currentTimeMillis()
         val permissionGranted = hasSmsPermission(app)
@@ -532,9 +532,6 @@ object ElderSosSms {
         // 若全部同步抛异常（一条都没交出去），不写冷却时间，允许老人立刻重试。
         if (batch.submittedSync > 0) {
             try { prefs.lastSosSmsSentAtMs = nowMs } catch (_: Throwable) {}
-        } else if (fallbackWeChat) {
-            // v1.4.14：短信优先但一条都没交出去 → 才切微信，成功即不再补发短信
-            try { ElderPushPlus.sendBestEffort(app, body, "紧急求助") } catch (_: Throwable) {}
         }
 
         // 超时兜底：若 ROM 没回调部分 sentIntent，按未确认收尾，避免界面一直停在「正在发送」
@@ -578,9 +575,12 @@ object ElderSosSms {
         val nowMs = System.currentTimeMillis()
         val permissionGranted = hasSmsPermission(app)
         val targets = if (permissionGranted && autoSmsEnabled) recipients(contacts, selectedIdsRaw) else emptyList()
-        val plan = sosChannelPlan(app, prefs, autoSmsEnabled, permissionGranted, targets)
+        val plan = sosChannels(
+            weChatReady = weChatReadyForSos(app),
+            smsReady = autoSmsEnabled && permissionGranted && targets.isNotEmpty(),
+        )
         val initial = initialStatus(autoSmsEnabled, permissionGranted, targets.size)
-        if (!autoSmsEnabled || plan.isEmpty()) {
+        if (plan.isEmpty()) {
             synchronized(lock) { currentBatch = null }
             return initial
         }
@@ -590,9 +590,15 @@ object ElderSosSms {
         if (!locatingInProgress.compareAndSet(false, true)) {
             return locatingStatus(targets.size)
         }
-        val status = if (plan.first() == ElderPushPlus.Channel.WECHAT) {
-            SosSmsStatus("正在获取当前位置并通过微信发送紧急求助…", false)
-        } else locatingStatus(targets.size)
+        val weChatOnly = ElderPushPlus.Channel.WECHAT in plan && ElderPushPlus.Channel.SMS !in plan
+        val status = when {
+            weChatOnly -> SosSmsStatus("正在获取当前位置并通过微信发送紧急求助…", false)
+            plan.size == 2 -> SosSmsStatus(
+                "正在获取当前位置并同时通过短信和微信发送紧急求助…紧急时请同时拨打 120/110",
+                false,
+            )
+            else -> locatingStatus(targets.size)
+        }
         notifyStatus(status)
         requestCurrentLocation(app, timeoutMs) { location ->
             try {
@@ -606,7 +612,7 @@ object ElderSosSms {
                 notifyStatus(sent)
             } catch (_: Throwable) {
                 notifyStatus(
-                    if (plan.first() == ElderPushPlus.Channel.WECHAT)
+                    if (weChatOnly)
                         SosSmsStatus("紧急求助微信发送失败，请直接拨打紧急电话", true)
                     else afterResultsStatus(targets.size, 0, targets.size),
                 )

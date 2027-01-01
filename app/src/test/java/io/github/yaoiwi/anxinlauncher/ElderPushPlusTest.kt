@@ -151,4 +151,31 @@ class ElderPushPlusTest {
         assertTrue(ElderPushPlus.channelPlan(true, false, false).isEmpty())
         assertTrue(ElderPushPlus.channelPlan(false, false, false).isEmpty())
     }
+
+    // —— sosChannels（紧急求助：双通道同时发送，成功即停不适用）——
+
+    @Test
+    fun `求助_两条都就绪时短信与微信都要发`() {
+        assertEquals(
+            listOf(ElderPushPlus.Channel.SMS, ElderPushPlus.Channel.WECHAT),
+            ElderSosSms.sosChannels(weChatReady = true, smsReady = true),
+        )
+    }
+
+    @Test
+    fun `求助_只有一条就绪时发那一条`() {
+        assertEquals(
+            listOf(ElderPushPlus.Channel.SMS),
+            ElderSosSms.sosChannels(weChatReady = false, smsReady = true),
+        )
+        assertEquals(
+            listOf(ElderPushPlus.Channel.WECHAT),
+            ElderSosSms.sosChannels(weChatReady = true, smsReady = false),
+        )
+    }
+
+    @Test
+    fun `求助_两条都未就绪返回空计划`() {
+        assertTrue(ElderSosSms.sosChannels(false, false).isEmpty())
+    }
 }
