@@ -238,9 +238,9 @@ class ElderPrefs(context: Context) {
             sp.edit { putString("lastAutoCheckInDate", v) }
         }
 
-    // —— v1.4.9/v1.4.11：微信通知（PushPlus 双通道，默认关闭；报平安/求助优先微信，短信兜底） ——
+    // —— v1.4.9/v1.5.0：远程推送（多渠道，默认关闭；报平安全通道同时发，全失败回落短信；紧急求助短信与推送同时发） ——
 
-    /** 微信通知开关（PushPlus，默认关闭） */
+    /** 远程推送总开关（默认关闭；v1.4.17 起覆盖所有推送通道，键名沿用 wxNotifyEnabled 兼容旧配置） */
     var wxNotifyEnabled: Boolean
         get() = sp.getBoolean("wxNotifyEnabled", false)
         set(v) {
@@ -254,12 +254,42 @@ class ElderPrefs(context: Context) {
             sp.edit { putString("pushPlusToken", v) }
         }
 
-    /** v1.4.14：报平安发送顺序（true=微信优先、成功不发短信；false=短信优先、成功不推微信）；默认微信优先 */
-    var checkInWeChatFirst: Boolean
-        get() = sp.getBoolean("checkInWeChatFirst", true)
-        set(v) {
-            sp.edit { putBoolean("checkInWeChatFirst", v) }
+    // —— v1.4.17：多渠道推送（Bark / 企业微信 / 钉钉 / 飞书 / Server酱 / PushPlus / Telegram / Webhook） ——
+
+    /** 某个推送通道是否启用；PushPlus 未单独设置过时沿用旧逻辑（填过有效 token 即视为启用） */
+    fun isPushChannelEnabled(provider: PushProvider): Boolean {
+        val key = "pushChannel_${provider.id}_enabled"
+        if (sp.contains(key)) return sp.getBoolean(key, false)
+        return provider == PushProvider.PUSHPLUS && ElderPushPlus.isValidToken(pushPlusToken)
+    }
+
+    fun setPushChannelEnabled(provider: PushProvider, enabled: Boolean) {
+        sp.edit { putBoolean("pushChannel_${provider.id}_enabled", enabled) }
+    }
+
+    /** 读取通道的某个配置字段（PushPlus 的 token 沿用旧键 pushPlusToken，兼容已有用户） */
+    fun pushField(provider: PushProvider, key: String): String {
+        if (provider == PushProvider.PUSHPLUS && key == "token") return pushPlusToken
+        return sp.getString("pushCfg_${provider.id}_$key", "") ?: ""
+    }
+
+    /** 读取通道完整配置（字段名 → 用户填写值） */
+    fun pushConfig(provider: PushProvider): Map<String, String> =
+        provider.fields.associate { it.key to pushField(provider, it.key) }
+
+    /** 保存通道全部配置字段（末尾 trim）；PushPlus token 写回旧键保证兼容 */
+    fun setPushFields(provider: PushProvider, values: Map<String, String>) {
+        val clean = provider.fields.associate { it.key to values[it.key].orEmpty().trim() }
+        if (provider == PushProvider.PUSHPLUS && clean.containsKey("token")) {
+            pushPlusToken = clean["token"].orEmpty()
         }
+        sp.edit {
+            for ((k, v) in clean) {
+                if (provider == PushProvider.PUSHPLUS && k == "token") continue
+                putString("pushCfg_${provider.id}_$k", v)
+            }
+        }
+    }
 
     /** v0.15.9：双开应用按包名记住的默认启动目标（编码串由 ElderDualAppLogic 解析，v0.15.50 起随备份恢复） */
     var dualAppChoicesRaw: String

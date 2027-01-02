@@ -82,7 +82,7 @@ object ElderSettingsKeywords {
     const val WX_DISABLE = "关闭安心桌面通话助手 关闭微信通话助手 关闭 无障碍"
     const val REMOTE_SMS = "短信报平安 找手机 报平安 远程看护 短信 定位 通知使用权 看护"
     const val AUTO_CHECK_IN = "每日自动报平安 自动报平安 定时报平安 每天报平安 报平安 发送时间"
-    const val WX_NOTIFY = "微信通知 微信推送 PushPlus 推送加 微信公众号 推送令牌 token pushplus 报平安微信 求助微信 微信提醒 双通道"
+    const val WX_NOTIFY = "消息推送 微信通知 微信推送 PushPlus 推送加 微信公众号 推送令牌 token pushplus Bark 企业微信 机器人 钉钉 飞书 Server酱 ServerChan Telegram 电报 自定义 Webhook 报平安推送 求助推送 微信提醒 双通道 多渠道"
     const val WEATHER = "天气 天气预报 气温 温度 城市 晴天 下雨 Open-Meteo 定位"
     const val FONT = "桌面字号 字号 字体 大字 特大 大小"
     const val DARK_MODE = "界面颜色 深色模式 深色 浅色 夜间 跟随系统 颜色 主题 暗色 黑色"

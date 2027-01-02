@@ -1,5 +1,7 @@
 package io.github.yaoiwi.anxinlauncher.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,51 +17,54 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yaoiwi.anxinlauncher.ElderPrefs
-import io.github.yaoiwi.anxinlauncher.ElderPushPlus
+import io.github.yaoiwi.anxinlauncher.ElderPush
+import io.github.yaoiwi.anxinlauncher.PushProvider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * v1.4.10：微信通知整页设置（替代 v1.4.9 的弹窗——弹窗窗口太小，说明文字挤在一起）。
+ * v1.4.10：推送通知整页设置（替代 v1.4.9 的弹窗——弹窗窗口太小，说明文字挤在一起）。
+ * v1.4.17 起从只支持 PushPlus 扩展为多渠道推送；v1.5.0 报平安改为全通道同时发送——Bark、企业微信机器人、钉钉、飞书、Server酱、
+ * PushPlus、Telegram、自定义 Webhook，每个通道可展开配置、启用 / 停用与单独发送测试。
  *
- * 从「子女设置 → 远程看护 → 微信通知」点进来，整页滚动排版：
- *  - 开关：微信通知总开关；发送顺序：报平安选优先通道（成功即停），紧急求助两条通道同时发送
- *  - 令牌：粘贴家人在 pushplus.plus 官网复制的推送令牌（token），保存前实时校验格式
- *  - 发送测试：一条测试消息验证令牌与接收渠道
- *  - 说明：设置步骤、双通道规则与隐私提示（正文经 PushPlus 中转、需实名认证）
+ * 从「子女设置 → 远程看护 → 消息推送」点进来，整页滚动排版：
+ *  - 开关：远程推送总开关；
+ *  - 发送规则：报平安所有已启用推送通道同时发、任一成功就不发短信、全失败才回落短信；紧急求助短信与所有已启用推送同时发；
+ *  - 推送通道：8 个通道折叠列表，点开填配置、保存并启用、发送测试；
+ *  - 说明：发送规则与隐私提示。
  * 顶栏「返回」或系统返回键回到设置页（v1.4.13 起骨架 + 设置页集中 BackHandler 统一处理），
- * 改动即时生效（开关直接写偏好）。
+ * 改动即时生效（保存通道配置时直接写偏好）。
  */
 @Composable
 internal fun ElderWxNotifyPage(onBack: () -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val prefs = remember { ElderPrefs(context) }
     var enabled by remember { mutableStateOf(prefs.wxNotifyEnabled) }
-    var token by remember { mutableStateOf(prefs.pushPlusToken) }
-    var checkInWxFirst by remember { mutableStateOf(prefs.checkInWeChatFirst) }
-    val tokenValid = ElderPushPlus.isValidToken(token)
-    val tokenChanged = token.trim() != prefs.pushPlusToken
+    var expanded by remember { mutableStateOf<PushProvider?>(null) }
+    var editValues by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var refresh by remember { mutableStateOf(0) }
 
-    SettingsSubPageScaffold(title = "微信通知", onBack = onBack) {
+    SettingsSubPageScaffold(title = "消息推送", onBack = onBack) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState()),
         ) {
             Text(
-                "报平安和紧急求助除了短信，还可以推送到家人微信：免费、不容易漏看。报平安按下方选优先通道（成功即停）；紧急求助一旦触发，短信和微信两条通道同时发送，最大程度确保家人收到。",
+                "报平安和紧急求助除了短信，还可以推送到家人手机：支持 Bark、企业微信机器人、钉钉、飞书、Server酱、PushPlus、Telegram 和自定义 Webhook，免费、不容易漏看。报平安和自动报平安会把所有已添加的通道都发一遍，任一成功就不发短信，全部失败才回落短信；紧急求助一旦触发，短信和所有已启用的推送通道同时发送，最大程度确保家人收到。",
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
                 color = SettingsSubInk,
             )
             Spacer(Modifier.height(12.dp))
 
-            // —— 开关 ——
+            // —— 总开关 ——
             AppCard {
                 Column {
                     Row(
@@ -68,7 +73,7 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                if (enabled) "微信通知：已开启" else "微信通知：未开启",
+                                if (enabled) "远程推送：已开启" else "远程推送：未开启",
                                 fontSize = 19.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = SettingsInk,
@@ -76,9 +81,9 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                             Spacer(Modifier.height(3.dp))
                             Text(
                                 if (enabled)
-                                    "报平安 / 每日自动报平安按下方的优先通道发一条，紧急求助短信与微信同时发"
+                                    "报平安所有已启用通道同时发、任一成功就不发短信；紧急求助短信与所有通道同时发"
                                 else
-                                    "开启后报平安按优先通道二选一，紧急求助短信与微信同时发；需先在下方填入家人的 PushPlus 推送令牌",
+                                    "开启后报平安所有已启用通道同时发、任一成功就不发短信；需先在下方配置并启用至少一个通道",
                                 fontSize = 13.sp,
                                 lineHeight = 19.sp,
                                 color = SettingsSubInk,
@@ -89,15 +94,16 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                             text = if (enabled) "关闭" else "开启",
                             onClick = {
                                 val next = !enabled
-                                if (next && !ElderPushPlus.isValidToken(prefs.pushPlusToken)) {
-                                    elderToast(context, "先在下方填入微信推送令牌再开启")
+                                if (next && ElderPush.enabledProviders(prefs).isEmpty()) {
+                                    elderToast(context, "先在下方配置并启用至少一个推送通道")
                                 } else {
                                     prefs.wxNotifyEnabled = next
                                     enabled = next
+                                    refresh++
                                     elderToast(
                                         context,
-                                        if (next) "已开启微信通知：紧急求助将同时发短信与微信"
-                                        else "已关闭微信通知，全部走短信",
+                                        if (next) "已开启远程推送：紧急求助将同时发短信与推送"
+                                        else "已关闭远程推送，全部走短信",
                                     )
                                 }
                             },
@@ -107,132 +113,7 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
             }
             Spacer(Modifier.height(12.dp))
 
-            // —— 报平安发送顺序（成功即停）；紧急求助固定双通道同发 ——
-            AppCard {
-                Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
-                    Text(
-                        "报平安发送顺序（成功即停）",
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = SettingsInk,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "报平安 / 每日自动报平安选一个优先通道：先发优先通道，成功就不再发另一条；只有失败才切另一条补发。",
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                        color = SettingsSubInk,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text("报平安 / 每日自动报平安", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = SettingsInk)
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                        AppButton(
-                            text = if (checkInWxFirst) "微信优先 ✓" else "微信优先",
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                prefs.checkInWeChatFirst = true
-                                checkInWxFirst = true
-                                elderToast(context, "报平安改为微信优先：微信成功就不发短信")
-                            },
-                        )
-                        AppButton(
-                            text = if (!checkInWxFirst) "短信优先 ✓" else "短信优先",
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                prefs.checkInWeChatFirst = false
-                                checkInWxFirst = false
-                                elderToast(context, "报平安改为短信优先：短信成功就不推微信")
-                            },
-                        )
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    Text("紧急求助：双通道同时发送", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = SettingsInk)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "保命消息不赌单条链路：一旦触发紧急求助，短信和微信同时发，任一通道失败都不影响另一条；微信未配置时照常发短信。",
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                        color = SettingsSubInk,
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-
-            // —— 令牌（token）——
-            AppCard {
-                Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
-                    Text(
-                        "微信推送令牌（PushPlus token）",
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = SettingsInk,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "设置步骤：\n1. 家人用微信扫码关注公众号「pushplus 推送加」；\n2. 在官网 www.pushplus.plus 用微信登录，首页复制自己的推送令牌（token）；\n3. 粘贴到下面保存。注意：PushPlus 要求完成实名认证后才能发消息。公众号只用来收消息，平时免打扰。",
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                        color = SettingsSubInk,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    TextField(
-                        value = token,
-                        onValueChange = { token = it },
-                        label = "PushPlus 推送令牌（token）",
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    if (token.trim().isNotEmpty() && !tokenValid) {
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            "令牌格式不对：应为官网复制的 token（8–64 位字母数字）",
-                            fontSize = 12.sp,
-                            lineHeight = 17.sp,
-                            color = MiuixTheme.colorScheme.error,
-                        )
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Row {
-                        AppButton(
-                            text = "保存令牌",
-                            enabled = tokenValid && tokenChanged,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                prefs.pushPlusToken = token.trim()
-                                elderToast(context, "令牌已保存；紧急求助将同时发短信与微信")
-                            },
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-
-            // —— 发送测试 ——
-            AppCard {
-                Column {
-                    ActionRow(
-                        title = "发送测试微信",
-                        summary = "给家人微信推一条测试消息，验证令牌与接收渠道；失败时短信兜底不受影响",
-                        onClick = {
-                            elderToast(context, "正在发送测试消息…")
-                            ElderPushPlus.sendAsync(
-                                context,
-                                "【安心桌面】微信通知测试成功：报平安按设置的优先通道发送，紧急求助会同时发短信和微信。",
-                                "微信通知测试",
-                            ) { ok ->
-                                elderToast(
-                                    context,
-                                    if (ok) "测试消息已受理，请在家人的微信「pushplus 推送加」公众号里确认收到"
-                                    else "测试消息未受理：请检查令牌、实名认证和网络；短信兜底不受影响",
-                                )
-                            }
-                        },
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-
-            // —— 说明 ——
+            // —— 发送规则（v1.5.0：报平安与紧急求助规则固定，无需选择顺序） ——
             AppCard {
                 Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
                     Text(
@@ -243,16 +124,187 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "· 报平安 / 每日自动报平安：" +
-                            (if (checkInWxFirst) "微信优先，成功不发短信，失败回落短信" else "短信优先，成功不推微信，失败改推微信") + "\n" +
-                            "· 紧急求助：短信与微信两条通道同时发送，任一成功即保底、互不等待也不互相取消\n" +
-                            "· 微信公众号渠道每人每天约 10 条额度，超限只影响微信那条，短信照常发\n" +
-                            "· 未配置令牌或关闭开关时，紧急求助照常发短信，行为与之前一致",
+                        "· 报平安 / 每日自动报平安：所有已启用推送通道同时发送，任一通道成功就不再发短信；全部失败才回落短信\n" +
+                            "· 紧急求助：短信与所有已启用推送通道同时发送，保命消息不赌单条链路，任一通道失败都不影响其它通道\n" +
+                            "· 可同时启用多个通道；各平台有免费额度或频率限制，某个通道超限只影响该通道，短信照常兜底\n" +
+                            "· 未配置推送通道或关闭总开关时，报平安与紧急求助照常只发短信",
                         fontSize = 13.sp,
                         lineHeight = 20.sp,
                         color = SettingsSubInk,
                     )
-                    Spacer(Modifier.height(10.dp))
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+
+            // —— 推送通道列表 ——
+            AppCard {
+                Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+                    Text(
+                        "推送通道（可同时启用多个）",
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = SettingsInk,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "点通道展开填写配置：保存后自动启用；可单独发送测试验证。添加并启用多个通道后，报平安与紧急求助都会发给所有已启用的通道。",
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        color = SettingsSubInk,
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+
+            for (provider in PushProvider.values()) {
+                val open = expanded == provider
+                val configured = remember(refresh, provider) {
+                    ElderPush.isConfigured(provider, prefs.pushConfig(provider))
+                }
+                val channelEnabled = remember(refresh, provider) {
+                    prefs.isPushChannelEnabled(provider)
+                }
+                AppCard {
+                    Column(Modifier.fillMaxWidth()) {
+                        // 通道标题行：点击展开 / 收起
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    if (open) {
+                                        expanded = null
+                                    } else {
+                                        expanded = provider
+                                        editValues = provider.fields.associate {
+                                            it.key to prefs.pushField(provider, it.key)
+                                        }
+                                    }
+                                }
+                                .padding(horizontal = 18.dp, vertical = 12.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    provider.label,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = SettingsInk,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    when {
+                                        channelEnabled && configured -> "已启用 ▾"
+                                        channelEnabled && !configured -> "配置不完整 ▾"
+                                        configured -> "已配置未启用 ▾"
+                                        else -> "未配置 ▾"
+                                    },
+                                    fontSize = 13.sp,
+                                    color = SettingsSubInk,
+                                )
+                            }
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                provider.summary,
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                color = SettingsSubInk,
+                            )
+                        }
+
+                        if (open) {
+                            val error = ElderPush.validateConfig(provider, editValues)
+                            val anyInput = editValues.values.any { it.trim().isNotEmpty() }
+                            Column(Modifier.padding(horizontal = 18.dp).padding(bottom = 14.dp)) {
+                                Text(
+                                    provider.guide,
+                                    fontSize = 13.sp,
+                                    lineHeight = 19.sp,
+                                    color = SettingsSubInk,
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                for (field in provider.fields) {
+                                    TextField(
+                                        value = editValues[field.key].orEmpty(),
+                                        onValueChange = { v ->
+                                            editValues = editValues + (field.key to v)
+                                        },
+                                        label = field.label,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        "示例：${field.placeholder}",
+                                        fontSize = 11.sp,
+                                        lineHeight = 15.sp,
+                                        color = SettingsSubInk,
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                }
+                                if (anyInput && error != null) {
+                                    Text(
+                                        error,
+                                        fontSize = 12.sp,
+                                        lineHeight = 17.sp,
+                                        color = MiuixTheme.colorScheme.error,
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    AppButton(
+                                        text = "保存并启用",
+                                        enabled = error == null,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = {
+                                            prefs.setPushFields(provider, editValues)
+                                            prefs.setPushChannelEnabled(provider, true)
+                                            refresh++
+                                            elderToast(context, "已保存并启用：${provider.label}")
+                                        },
+                                    )
+                                    AppButton(
+                                        text = "发送测试",
+                                        enabled = error == null,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = {
+                                            elderToast(context, "正在通过${provider.label}发送测试…")
+                                            ElderPush.sendToProvider(
+                                                context,
+                                                provider,
+                                                editValues,
+                                                "【安心桌面】推送测试：${provider.label} 配置可用。报平安与紧急求助将按设置通过该通道推送。",
+                                                "推送测试",
+                                            ) { ok ->
+                                                elderToast(
+                                                    context,
+                                                    if (ok) "${provider.label}测试已受理，请在接收端确认收到"
+                                                    else "${provider.label}测试未受理：请检查配置和网络；短信兜底不受影响",
+                                                )
+                                            }
+                                        },
+                                    )
+                                }
+                                if (channelEnabled) {
+                                    Spacer(Modifier.height(8.dp))
+                                    AppButton(
+                                        text = "停用此通道",
+                                        modifier = Modifier.fillMaxWidth(),
+                                        onClick = {
+                                            prefs.setPushChannelEnabled(provider, false)
+                                            refresh++
+                                            elderToast(context, "已停用：${provider.label}")
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            Spacer(Modifier.height(4.dp))
+
+            // —— 隐私说明 ——
+            AppCard {
+                Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
                     Text(
                         "隐私说明",
                         fontSize = 19.sp,
@@ -261,7 +313,7 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "开启并配置令牌后，报平安正文（电量、吃药、位置链接）与求助正文会经 PushPlus 服务器中转到家人微信；除 PushPlus 外不经任何第三方，令牌只保存在本机。未配置时完全不联网。",
+                        "开启并配置通道后，报平安正文（电量、吃药、位置链接）与求助正文会经所选推送服务（Bark、企业微信、钉钉、飞书、Server酱、PushPlus、Telegram 或你填写的 Webhook 地址）中转给家人；各通道配置只保存在本机，不会上传到别处。未配置时完全不联网。",
                         fontSize = 13.sp,
                         lineHeight = 20.sp,
                         color = SettingsSubInk,

@@ -21,7 +21,7 @@ import io.github.yaoiwi.anxinlauncher.ElderPrefs
 import io.github.yaoiwi.anxinlauncher.ElderRemoteSms
 import io.github.yaoiwi.anxinlauncher.ElderSettingsKeywords as K
 import io.github.yaoiwi.anxinlauncher.ElderSettingsTabs
-import io.github.yaoiwi.anxinlauncher.ElderPushPlus
+import io.github.yaoiwi.anxinlauncher.ElderPush
 import io.github.yaoiwi.anxinlauncher.WeChatCallAccessibilityService
 import io.github.yaoiwi.anxinlauncher.WeChatCallLauncher
 import java.text.SimpleDateFormat
@@ -474,19 +474,19 @@ internal fun ElderSettingsRemoteSection(state: ElderSettingsState) {
                     }
                 }
             }
-            // v1.4.10：微信通知整页设置（替代弹窗与三行设置）——入口行点进整页
+            // v1.4.17：消息推送整页设置（多渠道：Bark / 企业微信 / 钉钉 / 飞书 / Server酱 / PushPlus / Telegram / Webhook）
             if (search.rowVisible(K.WX_NOTIFY, state.allRemote)) {
                 SectionDivider()
-                // 返回设置页时状态变化触发重组，直接读偏好拿最新开关值
+                // 返回设置页时状态变化触发重组，直接读偏好拿最新开关值与已启用通道数
                 val wxEnabledNow = try { autoPrefs.wxNotifyEnabled } catch (_: Throwable) { false }
-                val wxTokenSetNow = try { ElderPushPlus.isValidToken(autoPrefs.pushPlusToken) } catch (_: Throwable) { false }
+                val pushCountNow = try { ElderPush.enabledProviders(autoPrefs).size } catch (_: Throwable) { 0 }
                 ActionRow(
                     title = when {
-                        wxEnabledNow && wxTokenSetNow -> "微信通知：已开启"
-                        wxEnabledNow -> "微信通知：已开启（令牌未设置）"
-                        else -> "微信通知：未开启"
+                        wxEnabledNow && pushCountNow > 0 -> "消息推送：已开启（$pushCountNow 个通道）"
+                        wxEnabledNow -> "消息推送：已开启（未配置通道）"
+                        else -> "消息推送：未开启"
                     },
-                    summary = "报平安和求助可推送到家人微信（免费、不容易漏看）：报平安选优先通道、成功即停，紧急求助短信与微信同时发；点这里进整页设置令牌、开关与测试",
+                    summary = "报平安和求助可推送到家人手机：支持 Bark、企业微信机器人、钉钉、飞书、Server酱、PushPlus、Telegram、自定义 Webhook；报平安所有已启用通道同时发、任一成功就不发短信、全失败回落短信，紧急求助短信与所有通道同时发；点这里配置通道与测试",
                     onClick = { state.showWxSpt = true },
                 )
             }

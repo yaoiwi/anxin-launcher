@@ -13,8 +13,7 @@ import java.util.Calendar
  * 老人不会主动发「报平安」，家人只能每天主动问。开启后每天固定时间（默认 20:00）自动给
  * 「紧急短信接收人」（最多 3 位，未指定时取排序前 3 位家人）发一条报平安，内容与家人
  * 发「报平安」指令的回复完全一致（[ElderRemoteSms.composeStatusNow]：电量 / 吃药确认 /
- * 当前位置）；v1.4.14 起按设置的优先通道发送（默认微信优先，可改短信优先），
- * 任一通道成功即停，失败才切另一条。
+ * 当前位置）；v1.5.0 起所有已启用推送通道同时发送，任一成功即不发短信，全部失败才回落短信。
  *
  *  - 用 AlarmManager.setAlarmClock 精确触发（与吃药提醒同一模式，免特殊权限，锁定/省电也尽量准时）；
  *  - 触发后自动排下一天；重启 / 改时间 / 换时区 / 覆盖升级后由 [ElderBootReceiver] 重排；
@@ -122,17 +121,16 @@ class ElderAutoCheckInReceiver : BroadcastReceiver() {
             return
         }
         val targets = ElderAutoCheckIn.targetPhones(app)
-        // v1.4.14：按优先级检查是否有可用通道；微信优先且微信就绪时，没短信权限/号码也能发微信
+        // v1.5.0：所有已启用推送通道同时发，任一成功就不发短信；全部失败才回落短信
         val smsReady = targets.isNotEmpty() && ElderSosSms.hasSmsPermission(app)
-        val wxReady = try { ElderPushPlus.weChatReady(prefs) } catch (_: Throwable) { false }
-        val wxFirst = try { prefs.checkInWeChatFirst } catch (_: Throwable) { true }
-        val plan = ElderPushPlus.channelPlan(wxFirst, wxReady, smsReady)
-        if (plan.isEmpty()) {
-            ElderLog.log(app, "SMS", "自动报平安跳过：没有可用通道（无家人手机号 / 无短信权限 / 微信未配置）")
+        val pushReady = try { ElderPush.pushReady(prefs) } catch (_: Throwable) { false }
+        val pushChannels = try { ElderPush.enabledProviders(prefs).size } catch (_: Throwable) { 0 }
+        if (!smsReady && !pushReady) {
+            ElderLog.log(app, "SMS", "自动报平安跳过：没有可用通道（无家人手机号 / 无短信权限 / 推送未配置）")
             ElderAutoCheckIn.scheduleNext(app, System.currentTimeMillis() + 60_000L)
             return
         }
-        ElderLog.log(app, "SMS", "自动报平安触发：${plan.joinToString("→")}（短信目标 ${targets.size} 位）")
+        ElderLog.log(app, "SMS", "自动报平安触发：推送通道 $pushChannels 个 + 短信目标 ${targets.size} 位（仅推送全部失败时回落短信）")
         // 与「报平安」指令回复一致：先取一次当前位置（最多 10 秒），拿不到照发（附「未获取到」）
         ElderSosSms.requestCurrentLocation(app) { location ->
             try {
@@ -140,18 +138,16 @@ class ElderAutoCheckInReceiver : BroadcastReceiver() {
                 if (body == null) {
                     ElderLog.log(app, "SMS", "自动报平安发送失败：正文组装异常")
                 } else {
-                    // v1.4.14：按设置的优先级发送，任一成功即停；无论成败都记当天并排下一天
+                    // v1.5.0：所有已启用推送通道同时发，任一成功即不发短信；无论成败都记当天并排下一天
                     val locNote = if (location != null) "附当前位置" else "未获取到当前位置"
-                    ElderPushPlus.sendCheckIn(
+                    ElderPush.sendCheckIn(
                         app, body, "每日报平安",
                         if (smsReady) targets else emptyList(),
-                    ) { wxOk, smsOk, firstWx ->
+                    ) { pushOkCount, smsOk ->
                         val via = when {
-                            firstWx && wxOk -> "微信已送达，未发短信"
-                            !firstWx && smsOk > 0 -> "短信已发 $smsOk/${targets.size} 位，未推微信"
-                            firstWx && smsOk > 0 -> "微信未成功，已回落短信 $smsOk/${targets.size} 位"
-                            !firstWx && wxOk -> "短信未成功，已改推微信"
-                            else -> "微信和短信均未成功"
+                            pushOkCount > 0 -> "推送成功 $pushOkCount 个通道，未发短信"
+                            smsOk > 0 -> "推送全部失败，已回落短信 $smsOk/${targets.size} 位"
+                            else -> "推送和短信均未成功"
                         }
                         ElderLog.log(app, "SMS", "自动报平安：$via（$locNote）")
                     }
