@@ -87,6 +87,8 @@
     <!-- v0.13.0 提醒加固：提醒/找手机响铃时临时提高媒体音量并在响铃期间持续震动（均为普通权限，安装即授予） -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- v1.5.1：推送前快速判断是否有可用网络，断网时直接回落短信，不再逐个等连接超时 -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <!--

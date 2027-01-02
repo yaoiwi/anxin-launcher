@@ -291,6 +291,28 @@ class ElderPrefs(context: Context) {
         }
     }
 
+    /** v1.5.1：导出备份用——收集所有推送通道的启用状态与非空配置字段 */
+    fun exportPushChannels(): Map<String, ElderBackup.PushChannelSnapshot> =
+        PushProvider.values().associate { p ->
+            p.id to ElderBackup.PushChannelSnapshot(
+                enabled = isPushChannelEnabled(p),
+                fields = pushConfig(p).filterValues { it.isNotBlank() },
+            )
+        }
+
+    /**
+     * v1.5.1：恢复备份里的推送通道配置（覆盖对应通道字段与启停）。
+     * 旧备份没有通道块时保持现状，避免误清已有令牌。
+     */
+    fun restorePushChannels(channels: Map<String, ElderBackup.PushChannelSnapshot>) {
+        if (channels.isEmpty()) return
+        for (p in PushProvider.values()) {
+            val ch = channels[p.id] ?: continue
+            setPushFields(p, ch.fields)
+            setPushChannelEnabled(p, ch.enabled)
+        }
+    }
+
     /** v0.15.9：双开应用按包名记住的默认启动目标（编码串由 ElderDualAppLogic 解析，v0.15.50 起随备份恢复） */
     var dualAppChoicesRaw: String
         get() = sp.getString("dualAppChoicesV1", "") ?: ""

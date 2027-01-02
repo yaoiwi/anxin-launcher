@@ -45,6 +45,7 @@ internal fun ElderImportConfirmDialog(
                 "将恢复 ${data.tiles.size} 张桌面卡片、${data.family.size} 位家人" +
                     (if (data.avatars.isNotEmpty()) "（含 ${data.avatars.size} 张头像）" else "") +
                     (if (!io.github.yaoiwi.anxinlauncher.ElderInfoCards.isEmpty(data.infoCard)) "、1 张信息卡" else "") +
+                    (if (data.prefs.pushChannels.isNotEmpty()) "、消息推送与自动报平安设置" else "") +
                     "，并覆盖当前配置。PIN 密码不受影响。",
                 fontSize = 14.sp, lineHeight = 21.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )

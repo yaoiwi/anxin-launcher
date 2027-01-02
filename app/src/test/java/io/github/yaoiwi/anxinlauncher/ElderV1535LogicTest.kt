@@ -12,7 +12,7 @@ class ElderV1535LogicTest {
 
     @Test
     fun backup_v10_roundTripsNewlyCoveredPrefs() {
-        assertEquals(15, ElderBackup.BACKUP_VERSION)
+        assertEquals(16, ElderBackup.BACKUP_VERSION)
         val data = ElderBackup.BackupData(
             tiles = listOf(ElderGuard.ACTION_WX_RECEIVE_QR),
             labels = emptyMap(),

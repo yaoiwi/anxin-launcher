@@ -1,12 +1,16 @@
 package io.github.yaoiwi.anxinlauncher
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Handler
 import android.os.Looper
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
 import java.net.URLEncoder
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 /** 推送通道的一个输入项（纯数据，供设置页与校验复用） */
@@ -26,6 +30,8 @@ data class PushHttpRequest(
 
 /**
  * v1.5.0：支持的远程推送通道；可同时启用多个，报平安与紧急求助都会发往所有已启用通道。
+ * v1.5.1：断网直接回落短信、任一通道成功提前决策（其余继续在后台发完）、整体 12 秒超时兜底、
+ *          连接用后断开并限制响应读取长度；Server酱 SendKey 强制 SCT 开头。
  */
 enum class PushProvider(
     val id: String,
@@ -34,6 +40,15 @@ enum class PushProvider(
     val guide: String,
     val fields: List<PushField>,
 ) {
+    PUSHPLUS(
+        id = "pushplus",
+        label = "PushPlus（微信）",
+        summary = "推送到微信公众号「pushplus 推送加」",
+        guide = "1. 家人用微信关注公众号「pushplus 推送加」；\n2. 在官网 www.pushplus.plus 微信登录，首页复制推送令牌（token）；\n3. 粘贴到下面保存。注意：需完成实名认证后才能发消息。",
+        fields = listOf(
+            PushField("token", "PushPlus 推送令牌（token）", "pushplus.plus 官网复制的 token"),
+        ),
+    ),
     BARK(
         id = "bark",
         label = "Bark（iPhone 推送）",
@@ -79,15 +94,6 @@ enum class PushProvider(
             PushField("sendkey", "Server酱 SendKey", "SCT 开头的 SendKey"),
         ),
     ),
-    PUSHPLUS(
-        id = "pushplus",
-        label = "PushPlus（微信）",
-        summary = "推送到微信公众号「pushplus 推送加」",
-        guide = "1. 家人用微信关注公众号「pushplus 推送加」；\n2. 在官网 www.pushplus.plus 微信登录，首页复制推送令牌（token）；\n3. 粘贴到下面保存。注意：需完成实名认证后才能发消息。",
-        fields = listOf(
-            PushField("token", "PushPlus 推送令牌（token）", "pushplus.plus 官网复制的 token"),
-        ),
-    ),
     TELEGRAM(
         id = "telegram",
         label = "Telegram",
@@ -127,6 +133,10 @@ data class BarkTarget(val baseUrl: String, val key: String)
 object ElderPush {
     private const val CONNECT_TIMEOUT_MS = 8_000
     private const val READ_TIMEOUT_MS = 12_000
+    /** v1.5.1：整轮并行推送的硬上限——到点按已有结果决策，不再无休止等最慢通道 */
+    private const val TOTAL_TIMEOUT_MS = 12_000L
+    /** v1.5.1：只读取响应前这么多字符用于判定，避免异常大响应占满内存或卡住线程 */
+    private const val MAX_RESPONSE_CHARS = 8_192
 
     private val mainHandler: Handler by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { Handler(Looper.getMainLooper()) }
 
@@ -135,7 +145,7 @@ object ElderPush {
     private val KEY_RE = Regex("[A-Za-z0-9_-]{8,128}")
     private val TELEGRAM_TOKEN_RE = Regex("\\d{5,}:[A-Za-z0-9_-]{20,}")
     private val TELEGRAM_CHAT_RE = Regex("-?\\d{1,20}|@[A-Za-z0-9_]{3,64}")
-    private val SERVERCHAN_KEY_RE = Regex("[A-Za-z0-9_-]{8,80}")
+    private val SERVERCHAN_KEY_RE = Regex("(?i)SCT[A-Za-z0-9_-]{5,77}")
 
     private fun isHttpsUrl(raw: String): Boolean {
         val s = raw.trim()
@@ -245,11 +255,11 @@ object ElderPush {
             )
             PushProvider.SERVERCHAN -> {
                 val key = v("sendkey")
-                val host = if (key.startsWith("sct", ignoreCase = true)) "https://sctapi.ftqq.com" else "https://sc.ftqq.com"
+                // v1.5.1：校验已强制 SCT 开头，固定走当前域名（旧 sc.ftqq.com 已停用）
                 val form = "title=" + URLEncoder.encode(t.ifEmpty { "安心桌面" }.take(50), "UTF-8") +
                     "&desp=" + URLEncoder.encode(content, "UTF-8")
                 PushHttpRequest(
-                    url = "$host/$key.send",
+                    url = "https://sctapi.ftqq.com/$key.send",
                     contentType = "application/x-www-form-urlencoded; charset=utf-8",
                     body = form,
                 )
@@ -342,10 +352,30 @@ object ElderPush {
     }
 
     /**
-     * 紧急求助：所有已启用通道并行发送、互不等待；回调在主线程给出成功通道数 / 尝试通道数。
+     * v1.5.1：是否有可用网络（普通权限 ACCESS_NETWORK_STATE）；查询异常时按可用处理，照常尝试。
+     */
+    fun isNetworkAvailable(context: Context): Boolean = try {
+        val cm: ConnectivityManager? = context.applicationContext.getSystemService(ConnectivityManager::class.java)
+        val network = cm?.activeNetwork
+        val caps = if (network != null) cm.getNetworkCapabilities(network) else null
+        caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ?: false
+    } catch (_: Throwable) {
+        true
+    }
+
+    /**
+     * 所有已启用通道并行发送；回调保证只触发一次（主线程）：
+     *  - 任一通道受理成功立即回调（其余通道继续在后台发完，不取消，保证「所有渠道都发」）；
+     *  - 全部失败时等最后一个失败，或整体超时 [TOTAL_TIMEOUT_MS] 兜底；
+     *  - 设备无网络时立即回调 (0, 0)，让报平安直接回落短信，不再逐个等连接超时。
      */
     fun sendAll(app: Context, content: String, title: String, onDone: (okCount: Int, total: Int) -> Unit) {
         val ctx = app.applicationContext
+        if (!isNetworkAvailable(ctx)) {
+            ElderLog.log(ctx, "PUSH", "当前无可用网络，跳过推送")
+            mainHandler.post { try { onDone(0, 0) } catch (_: Throwable) {} }
+            return
+        }
         val requests = try {
             val prefs = ElderPrefs(ctx)
             enabledProviders(prefs).mapNotNull { p ->
@@ -361,13 +391,23 @@ object ElderPush {
         val total = requests.size
         val remaining = AtomicInteger(total)
         val okCount = AtomicInteger(0)
+        val delivered = AtomicBoolean(false)
+        val finishOnce: () -> Unit = {
+            if (delivered.compareAndSet(false, true)) {
+                val ok = okCount.get()
+                mainHandler.post { try { onDone(ok, total) } catch (_: Throwable) {} }
+            }
+        }
+        // 硬上限兜底：最慢的通道即使还在等超时，也先按已有结果做短信决策
+        mainHandler.postDelayed(finishOnce, TOTAL_TIMEOUT_MS)
         for ((provider, req) in requests) {
             Thread {
-                if (execute(ctx, provider, req)) okCount.incrementAndGet()
-                if (remaining.decrementAndGet() == 0) {
-                    val ok = okCount.get()
-                    mainHandler.post { try { onDone(ok, total) } catch (_: Throwable) {} }
+                val ok = execute(ctx, provider, req)
+                if (ok) {
+                    okCount.incrementAndGet()
+                    finishOnce()
                 }
+                if (remaining.decrementAndGet() == 0) finishOnce()
             }.start()
         }
     }
@@ -415,22 +455,24 @@ object ElderPush {
     private fun sendSmsToAll(app: Context, body: String, phones: List<String>): Int =
         phones.count { ElderRemoteSms.sendSms(app, it, body) }
 
-    /** 同步执行一条推送请求（工作线程内调用） */
+    /** 同步执行一条推送请求（工作线程内调用）；用后断开连接，只读响应前若干字符 */
     private fun execute(app: Context, provider: PushProvider, req: PushHttpRequest): Boolean {
+        var conn: HttpURLConnection? = null
         return try {
-            val conn = URL(req.url).openConnection() as HttpURLConnection
-            conn.requestMethod = "POST"
-            conn.connectTimeout = CONNECT_TIMEOUT_MS
-            conn.readTimeout = READ_TIMEOUT_MS
-            conn.doOutput = true
-            conn.setRequestProperty("Content-Type", req.contentType)
-            for ((k, v) in req.headers) conn.setRequestProperty(k, v)
-            conn.outputStream.use { it.write(req.body.toByteArray(Charsets.UTF_8)) }
-            val code = try { conn.responseCode } catch (_: Throwable) { -1 }
+            val c = URL(req.url).openConnection() as HttpURLConnection
+            conn = c
+            c.requestMethod = "POST"
+            c.connectTimeout = CONNECT_TIMEOUT_MS
+            c.readTimeout = READ_TIMEOUT_MS
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", req.contentType)
+            for ((k, v) in req.headers) c.setRequestProperty(k, v)
+            c.outputStream.use { it.write(req.body.toByteArray(Charsets.UTF_8)) }
+            val code = try { c.responseCode } catch (_: Throwable) { -1 }
             val body = try {
-                conn.inputStream.bufferedReader().readText()
+                readLimited(c.inputStream)
             } catch (_: Throwable) {
-                try { conn.errorStream?.bufferedReader()?.readText().orEmpty() } catch (_: Throwable) { "" }
+                try { c.errorStream?.let { readLimited(it) }.orEmpty() } catch (_: Throwable) { "" }
             }
             val ok = isAccepted(provider, code, body)
             ElderLog.log(app, "PUSH", "${provider.label}推送${if (ok) "已受理" else "未受理（HTTP $code）"}")
@@ -438,6 +480,23 @@ object ElderPush {
         } catch (t: Throwable) {
             ElderLog.log(app, "PUSH", "${provider.label}推送异常：${t.javaClass.simpleName}")
             false
+        } finally {
+            try { conn?.disconnect() } catch (_: Throwable) {}
+        }
+    }
+
+    /** v1.5.1：最多读取 [MAX_RESPONSE_CHARS] 个字符，防止异常大响应拖慢线程或占满内存 */
+    private fun readLimited(stream: InputStream): String {
+        stream.bufferedReader(Charsets.UTF_8).use { reader ->
+            val sb = StringBuilder()
+            val buf = CharArray(1_024)
+            while (sb.length < MAX_RESPONSE_CHARS) {
+                val want = minOf(buf.size, MAX_RESPONSE_CHARS - sb.length)
+                val n = reader.read(buf, 0, want)
+                if (n <= 0) break
+                sb.append(buf, 0, n)
+            }
+            return sb.toString()
         }
     }
 }

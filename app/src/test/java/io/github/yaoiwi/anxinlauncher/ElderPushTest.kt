@@ -8,19 +8,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * v1.4.17：多渠道推送（Bark / 企业微信 / 钉钉 / 飞书 / Server酱 / PushPlus / Telegram / Webhook）纯逻辑单测。
+ * v1.4.17：多渠道推送（PushPlus / Bark / 企业微信 / 钉钉 / 飞书 / Server酱 / Telegram / Webhook）纯逻辑单测。
  */
 class ElderPushTest {
 
     // —— 通道清单 ——
 
     @Test
-    fun `通道清单_八种通道齐全且id唯一`() {
+    fun `通道清单_八种通道齐全且PushPlus排首位`() {
         val all = PushProvider.values()
         assertEquals(8, all.size)
         assertEquals(8, all.map { it.id }.toSet().size)
         assertEquals(8, all.map { it.label }.toSet().size)
         assertTrue(all.all { it.fields.isNotEmpty() && it.guide.isNotBlank() && it.summary.isNotBlank() })
+        assertEquals(PushProvider.PUSHPLUS, all.first())
     }
 
     // —— Bark 解析 ——
@@ -161,8 +162,13 @@ class ElderPushTest {
         assertTrue(req.body.contains("&desp="))
         assertTrue(req.body.contains("80%25"))
 
+        // v1.5.1：非 SCT 开头的旧 key 不再放行（旧 sc.ftqq.com 已停用，避免静默失败）
         val legacy = ElderPush.buildRequest(PushProvider.SERVERCHAN, mapOf("sendkey" to "abcdef123456"), "t", "c", 0L)
-        assertEquals("https://sc.ftqq.com/abcdef123456.send", legacy!!.url)
+        assertNull(legacy)
+        assertNotNull(ElderPush.validateConfig(PushProvider.SERVERCHAN, mapOf("sendkey" to "abcdef123456")))
+        // 大小写不敏感也要放行并统一走新域名
+        val lower = ElderPush.buildRequest(PushProvider.SERVERCHAN, mapOf("sendkey" to "sct123456tabcdef"), "t", "c", 0L)
+        assertEquals("https://sctapi.ftqq.com/sct123456tabcdef.send", lower!!.url)
     }
 
     @Test

@@ -180,6 +180,8 @@ internal class ElderSettingsState(val context: Context, requestedPanel: String?)
     // v1.4.8：一键自检（紧急求助 / 报平安 / 自动报平安三条短信链路统一检查）与自动报平安时间设置
     var showSelfCheck by mutableStateOf(false)
     var showAutoCheckInTime by mutableStateOf(false)
+    // v1.5.1：导入备份恢复自动报平安后自增，让设置页那一行重新读偏好
+    var autoCheckInTick by mutableIntStateOf(0)
 
     // v1.4.10/v1.4.17：消息推送（多渠道）整页设置开关（v1.4.9 弹窗窗口太小，改为点进整页）
     var showWxSpt by mutableStateOf(false)

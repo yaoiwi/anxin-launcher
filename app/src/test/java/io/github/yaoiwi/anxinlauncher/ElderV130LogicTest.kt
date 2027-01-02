@@ -85,7 +85,7 @@ class ElderV130LogicTest {
         val parsed = ElderBackup.parse(json)
         assertNotNull(parsed)
         assertTrue(parsed!!.prefs.lockHomeLayout)
-        assertEquals(15, ElderBackup.BACKUP_VERSION)
+        assertEquals(16, ElderBackup.BACKUP_VERSION)
 
         // 旧备份没有 lockHomeLayout 字段时默认 false
         val obj = JSONObject(json)

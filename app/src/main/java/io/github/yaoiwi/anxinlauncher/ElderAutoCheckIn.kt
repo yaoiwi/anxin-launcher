@@ -5,7 +5,10 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import java.util.Calendar
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * v1.4.8：每日自动报平安（默认关闭，子女显式开启）。
@@ -18,6 +21,7 @@ import java.util.Calendar
  *  - 用 AlarmManager.setAlarmClock 精确触发（与吃药提醒同一模式，免特殊权限，锁定/省电也尽量准时）；
  *  - 触发后自动排下一天；重启 / 改时间 / 换时区 / 覆盖升级后由 [ElderBootReceiver] 重排；
  *  - 一天最多发一次（lastAutoCheckInDate 去重，深睡延迟触发跨天后也不重复发）；
+ *  - v1.5.1：广播用 goAsync 保持存活到定位 + 推送结束，并提前占位当天，进程被回收也不漏发；
  *  - 不发不吃药确认之外的新数据：只读本机状态，不联网不上传（天气提醒用本地缓存）。
  */
 object ElderAutoCheckIn {
@@ -130,6 +134,19 @@ class ElderAutoCheckInReceiver : BroadcastReceiver() {
             ElderAutoCheckIn.scheduleNext(app, System.currentTimeMillis() + 60_000L)
             return
         }
+        // v1.5.1：先占位当天防止定位期间重复触发双发；goAsync 让进程在定位 + 推送期间保持存活，
+        // 否则 onReceive 返回后进程可能被回收，当天的报平安就丢了（且排好的下一次已是明天，不会补发）
+        prefs.lastAutoCheckInDate = today
+        val pending = goAsync()
+        val main = Handler(Looper.getMainLooper())
+        val finished = AtomicBoolean(false)
+        val finish: () -> Unit = {
+            if (finished.compareAndSet(false, true)) {
+                try { pending.finish() } catch (_: Throwable) {}
+            }
+        }
+        // 兜底：定位 + 推送全部超时也要结束广播，避免系统等待超时
+        main.postDelayed(finish, 25_000L)
         ElderLog.log(app, "SMS", "自动报平安触发：推送通道 $pushChannels 个 + 短信目标 ${targets.size} 位（仅推送全部失败时回落短信）")
         // 与「报平安」指令回复一致：先取一次当前位置（最多 10 秒），拿不到照发（附「未获取到」）
         ElderSosSms.requestCurrentLocation(app) { location ->
@@ -137,6 +154,7 @@ class ElderAutoCheckInReceiver : BroadcastReceiver() {
                 val body = ElderRemoteSms.composeStatusNow(app, location)
                 if (body == null) {
                     ElderLog.log(app, "SMS", "自动报平安发送失败：正文组装异常")
+                    finish()
                 } else {
                     // v1.5.0：所有已启用推送通道同时发，任一成功即不发短信；无论成败都记当天并排下一天
                     val locNote = if (location != null) "附当前位置" else "未获取到当前位置"
@@ -150,11 +168,12 @@ class ElderAutoCheckInReceiver : BroadcastReceiver() {
                             else -> "推送和短信均未成功"
                         }
                         ElderLog.log(app, "SMS", "自动报平安：$via（$locNote）")
+                        finish()
                     }
-                    prefs.lastAutoCheckInDate = today
                 }
             } catch (e: Throwable) {
                 ElderLog.log(app, "SMS", "自动报平安异常：${e.javaClass.simpleName} ${e.message.orEmpty()}")
+                finish()
             } finally {
                 // 无论成败都排下一天，链条不断
                 ElderAutoCheckIn.scheduleNext(app, System.currentTimeMillis() + 60_000L)

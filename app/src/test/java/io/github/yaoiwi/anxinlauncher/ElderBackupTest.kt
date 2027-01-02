@@ -135,6 +135,55 @@ class ElderBackupTest {
     }
 
     @Test
+    fun `备份_v151消息推送与自动报平安往返并清洗坏数据`() {
+        val data = ElderBackup.BackupData(
+            tiles = ElderGuard.DEFAULT_TILES,
+            labels = emptyMap(),
+            infoCard = ElderInfoCard(),
+            family = emptyList(),
+            prefs = ElderBackup.PrefsSnapshot(
+                pushEnabled = true,
+                autoCheckInEnabled = true,
+                autoCheckInTime = "7:05",
+                pushChannels = mapOf(
+                    "pushplus" to ElderBackup.PushChannelSnapshot(true, mapOf("token" to "tok12345678")),
+                    "bark" to ElderBackup.PushChannelSnapshot(false, mapOf("key" to "https://api.day.app/abc12345")),
+                ),
+            ),
+        )
+        val json = JSONObject(ElderBackup.build(data, "2027-01-02").toString())
+        val parsed = ElderBackup.parse(json.toString())!!
+        assertTrue(parsed.prefs.pushEnabled)
+        assertTrue(parsed.prefs.autoCheckInEnabled)
+        assertEquals("07:05", parsed.prefs.autoCheckInTime)
+        assertEquals("tok12345678", parsed.prefs.pushChannels["pushplus"]?.fields?.get("token"))
+        assertTrue(parsed.prefs.pushChannels["pushplus"]?.enabled == true)
+        assertEquals("https://api.day.app/abc12345", parsed.prefs.pushChannels["bark"]?.fields?.get("key"))
+        assertFalse(parsed.prefs.pushChannels["bark"]?.enabled ?: true)
+
+        // 坏数据清洗：未知通道、未知字段、超长值一律忽略
+        val dirty = JSONObject(json.toString())
+        val ch = dirty.getJSONObject("prefs").getJSONObject("pushChannels")
+        ch.put("unknown_channel", JSONObject().put("enabled", true).put("fields", JSONObject().put("token", "x")))
+        ch.getJSONObject("pushplus").getJSONObject("fields").put("token", "x".repeat(600))
+        ch.getJSONObject("pushplus").getJSONObject("fields").put("evil", "1")
+        val cleaned = ElderBackup.parse(dirty.toString())!!
+        assertNull(cleaned.prefs.pushChannels["unknown_channel"])
+        assertNull(cleaned.prefs.pushChannels["pushplus"]?.fields?.get("token"))
+        assertNull(cleaned.prefs.pushChannels["pushplus"]?.fields?.get("evil"))
+
+        // 旧备份（无推送字段）：按默认关闭、无通道配置、时间 20:00
+        val legacy = JSONObject(json.toString())
+        val lp = legacy.getJSONObject("prefs")
+        lp.remove("pushEnabled"); lp.remove("autoCheckInEnabled"); lp.remove("autoCheckInTime"); lp.remove("pushChannels")
+        val old = ElderBackup.parse(legacy.toString())!!
+        assertFalse(old.prefs.pushEnabled)
+        assertFalse(old.prefs.autoCheckInEnabled)
+        assertEquals("20:00", old.prefs.autoCheckInTime)
+        assertTrue(old.prefs.pushChannels.isEmpty())
+    }
+
+    @Test
     fun `信息卡存储的配置字段随Config往返`() {
         val cfg = Config().apply {
             elderInfoCard = ElderInfoCard(name = "王秀兰", address = "北京市朝阳区幸福小区")

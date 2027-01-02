@@ -50,7 +50,7 @@ fun ElderBackupExportDialog(
             Text("导出备份", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             Text(
-                "备份里有住址、病史、用药和家人头像。通过微信发给子女时，可以设一个 6~12 位字母或数字口令加密" +
+                "备份里有住址、病史、用药、家人头像和推送令牌。通过微信发给子女时，可以设一个 6~12 位字母或数字口令加密" +
                     "（建议加字母，更难被猜出），导入时需输入同一口令；口令不填则直接导出（旧版本也能导入）。",
                 fontSize = 13.sp, lineHeight = 20.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )

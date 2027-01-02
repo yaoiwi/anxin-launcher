@@ -30,13 +30,14 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * v1.4.10：推送通知整页设置（替代 v1.4.9 的弹窗——弹窗窗口太小，说明文字挤在一起）。
- * v1.4.17 起从只支持 PushPlus 扩展为多渠道推送；v1.5.0 报平安改为全通道同时发送——Bark、企业微信机器人、钉钉、飞书、Server酱、
- * PushPlus、Telegram、自定义 Webhook，每个通道可展开配置、启用 / 停用与单独发送测试。
+ * v1.4.17 起从只支持 PushPlus 扩展为多渠道推送；v1.5.0 报平安改为全通道同时发送——PushPlus、Bark、企业微信机器人、钉钉、飞书、Server酱、
+ * Telegram、自定义 Webhook，每个通道可展开配置、启用 / 停用与单独发送测试。
  *
  * 从「子女设置 → 远程看护 → 消息推送」点进来，整页滚动排版：
  *  - 开关：远程推送总开关；
  *  - 发送规则：报平安所有已启用推送通道同时发、任一成功就不发短信、全失败才回落短信；紧急求助短信与所有已启用推送同时发；
- *  - 推送通道：8 个通道折叠列表，点开填配置、保存并启用、发送测试；
+ *  - 推送通道：8 个通道折叠列表（顶部显示已启用数量与名称），点开填配置、保存并启用、发送测试；
+ *    v1.5.1 起发送测试受理成功会自动保存并启用该通道，避免填完误以为已生效；
  *  - 说明：发送规则与隐私提示。
  * 顶栏「返回」或系统返回键回到设置页（v1.4.13 起骨架 + 设置页集中 BackHandler 统一处理），
  * 改动即时生效（保存通道配置时直接写偏好）。
@@ -57,7 +58,7 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                 .verticalScroll(rememberScrollState()),
         ) {
             Text(
-                "报平安和紧急求助除了短信，还可以推送到家人手机：支持 Bark、企业微信机器人、钉钉、飞书、Server酱、PushPlus、Telegram 和自定义 Webhook，免费、不容易漏看。报平安和自动报平安会把所有已添加的通道都发一遍，任一成功就不发短信，全部失败才回落短信；紧急求助一旦触发，短信和所有已启用的推送通道同时发送，最大程度确保家人收到。",
+                "报平安和紧急求助除了短信，还可以推送到家人手机：支持 PushPlus、Bark、企业微信机器人、钉钉、飞书、Server酱、Telegram 和自定义 Webhook，免费、不容易漏看。报平安和自动报平安会把所有已添加的通道都发一遍，任一成功就不发短信，全部失败才回落短信；紧急求助一旦触发，短信和所有已启用的推送通道同时发送，最大程度确保家人收到。",
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
                 color = SettingsSubInk,
@@ -137,6 +138,7 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
             Spacer(Modifier.height(12.dp))
 
             // —— 推送通道列表 ——
+            val enabledList = remember(refresh) { ElderPush.enabledProviders(prefs) }
             AppCard {
                 Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
                     Text(
@@ -151,6 +153,15 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                         fontSize = 13.sp,
                         lineHeight = 19.sp,
                         color = SettingsSubInk,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (enabledList.isEmpty()) "当前没有已启用的通道"
+                        else "已启用 ${enabledList.size} 个：${enabledList.joinToString("、") { it.label }}",
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        fontWeight = if (enabledList.isEmpty()) FontWeight.Normal else FontWeight.SemiBold,
+                        color = if (enabledList.isEmpty()) SettingsSubInk else MiuixTheme.colorScheme.primary,
                     )
                 }
             }
@@ -198,7 +209,8 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                                         else -> "未配置 ▾"
                                     },
                                     fontSize = 13.sp,
-                                    color = SettingsSubInk,
+                                    fontWeight = if (channelEnabled && configured) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (channelEnabled && configured) MiuixTheme.colorScheme.primary else SettingsSubInk,
                                 )
                             }
                             Spacer(Modifier.height(2.dp))
@@ -265,6 +277,9 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                                         enabled = error == null,
                                         modifier = Modifier.weight(1f),
                                         onClick = {
+                                            // v1.5.1：先保存配置；测试受理成功后自动启用，避免填完测试通过却忘了点「保存并启用」
+                                            prefs.setPushFields(provider, editValues)
+                                            refresh++
                                             elderToast(context, "正在通过${provider.label}发送测试…")
                                             ElderPush.sendToProvider(
                                                 context,
@@ -273,11 +288,16 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                                                 "【安心桌面】推送测试：${provider.label} 配置可用。报平安与紧急求助将按设置通过该通道推送。",
                                                 "推送测试",
                                             ) { ok ->
-                                                elderToast(
-                                                    context,
-                                                    if (ok) "${provider.label}测试已受理，请在接收端确认收到"
-                                                    else "${provider.label}测试未受理：请检查配置和网络；短信兜底不受影响",
-                                                )
+                                                if (ok) {
+                                                    prefs.setPushChannelEnabled(provider, true)
+                                                    refresh++
+                                                    elderToast(context, "${provider.label}测试已受理并已自动启用，请在接收端确认收到")
+                                                } else {
+                                                    elderToast(
+                                                        context,
+                                                        "${provider.label}测试未受理：配置已保存但未启用，请检查配置和网络；短信兜底不受影响",
+                                                    )
+                                                }
                                             }
                                         },
                                     )
@@ -313,7 +333,7 @@ internal fun ElderWxNotifyPage(onBack: () -> Unit) {
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "开启并配置通道后，报平安正文（电量、吃药、位置链接）与求助正文会经所选推送服务（Bark、企业微信、钉钉、飞书、Server酱、PushPlus、Telegram 或你填写的 Webhook 地址）中转给家人；各通道配置只保存在本机，不会上传到别处。未配置时完全不联网。",
+                        "开启并配置通道后，报平安正文（电量、吃药、位置链接）与求助正文会经所选推送服务（PushPlus、Bark、企业微信、钉钉、飞书、Server酱、Telegram 或你填写的 Webhook 地址）中转给家人；各通道配置只保存在本机，不会上传到别处。未配置时完全不联网。",
                         fontSize = 13.sp,
                         lineHeight = 20.sp,
                         color = SettingsSubInk,

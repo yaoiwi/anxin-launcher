@@ -317,6 +317,11 @@ internal fun rememberElderSettingsState(
                                 ringSilentGuardEnabled = prefs.ringSilentGuardEnabled,
                                 familySmsAlertEnabled = prefs.familySmsAlertEnabled,
                                 autoTimeSpeechEnabled = prefs.autoTimeSpeechEnabled,
+                                // v1.5.1：消息推送（含令牌）与每日自动报平安，换机后不用重填 token / Webhook
+                                pushEnabled = prefs.wxNotifyEnabled,
+                                autoCheckInEnabled = prefs.autoCheckInEnabled,
+                                autoCheckInTime = prefs.autoCheckInTime,
+                                pushChannels = prefs.exportPushChannels(),
                             ),
                     )
                 val now = System.currentTimeMillis()
@@ -347,7 +352,8 @@ internal fun rememberElderSettingsState(
                 state.lastBackupAt = prefs.lastBackupAtMs
                 elderToast(
                     context,
-                    if (pw != null) "备份已加密导出（含家人头像；PIN 不在备份内；请记牢口令）" else "备份已导出（含家人头像；PIN 不在备份内）",
+                    if (pw != null) "备份已加密导出（含家人头像与推送令牌；PIN 不在备份内；请记牢口令）"
+                    else "备份已导出（含家人头像与推送令牌；PIN 不在备份内，建议下次加口令加密）",
                 )
             } catch (_: Throwable) {
                 elderToast(context, "导出失败，请重试或换一个位置保存")

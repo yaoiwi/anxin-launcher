@@ -24,13 +24,14 @@ import javax.crypto.spec.SecretKeySpec
 object ElderBackup {
     const val BACKUP_TYPE = "anxin-elder-backup"
     /**
+     * v16（v1.5.1）补齐消息推送（总开关、8 个通道的配置与启停，含推送令牌）与每日自动报平安（开关 / 时间）；
      * v15（v1.3.0）补齐铃声静音提醒、家人新短信提醒、白天整点自动报时开关；
      * v14（v1.2.0）补齐服药日报与安心签到开关（签到功能已移除，字段保留兼容旧备份）；
      * v13（v1.1.6）补齐 SOS 自动免提拨号与适老化清单完成项（旧 v12 备份缺字段回落默认）；
      * v12（v1.1.2）去掉已废弃的 videoCallAuto 字段（旧 v11 备份里的该字段仍可正常解析、直接忽略）；
      * v11（v0.15.50）补齐双开应用记忆；v10（v0.15.35）补齐默认卡/来电播报/陌生提醒/重复响铃/短信看护；旧备份缺字段回落默认值
      */
-    const val BACKUP_VERSION = 15
+    const val BACKUP_VERSION = 16
     /** 单张头像 base64 上限（与 FamilyAvatars.MAX_B64_CHARS 对齐，纯逻辑层防坏备份） */
     const val MAX_AVATAR_B64_CHARS = 940_000
 
@@ -82,6 +83,19 @@ object ElderBackup {
         val autoTimeSpeechEnabled: Boolean = false,
         /** v1.1.5 / v1.1.6：适老化系统设置清单已完成项（逗号分隔），换机后保留勾选进度 */
         val elderCareChecklistDone: String = "",
+        /** v1.5.1：消息推送总开关；通道配置见 [pushChannels]。旧备份缺省按关闭 */
+        val pushEnabled: Boolean = false,
+        /** v1.5.1：每日自动报平安开关与发送时间；旧备份缺省按关闭 / 20:00 */
+        val autoCheckInEnabled: Boolean = false,
+        val autoCheckInTime: String = "20:00",
+        /** v1.5.1：各推送通道的启用状态与字段值（key = PushProvider.id）；旧备份为空表 */
+        val pushChannels: Map<String, PushChannelSnapshot> = emptyMap(),
+    )
+
+    /** v1.5.1：备份里的单个推送通道快照（启用状态 + 该通道已配置的字段） */
+    data class PushChannelSnapshot(
+        val enabled: Boolean = false,
+        val fields: Map<String, String> = emptyMap(),
     )
 
     data class BackupData(
@@ -98,6 +112,44 @@ object ElderBackup {
         /** v0.8.0：家人头像 base64（联系人 id -> PNG 小图），只保留在 family 里存在的 id */
         val avatars: Map<String, String> = emptyMap(),
     )
+
+    /** v1.5.1：单个推送配置字段的长度上限（令牌 / Webhook 地址都够用，坏备份不会写进超长字符串） */
+    private const val MAX_PUSH_FIELD_CHARS = 512
+
+    /** v1.5.1：只输出已知通道的已知字段，空值与超长值直接丢弃 */
+    private fun pushChannelsObj(channels: Map<String, PushChannelSnapshot>): JSONObject {
+        val out = JSONObject()
+        for (provider in PushProvider.values()) {
+            val ch = channels[provider.id] ?: continue
+            val fieldsObj = JSONObject()
+            for (f in provider.fields) {
+                val value = ch.fields[f.key].orEmpty().trim()
+                if (value.isNotEmpty() && value.length <= MAX_PUSH_FIELD_CHARS) fieldsObj.put(f.key, value)
+            }
+            out.put(provider.id, JSONObject().put("enabled", ch.enabled).put("fields", fieldsObj))
+        }
+        return out
+    }
+
+    /** v1.5.1：解析推送通道快照，未知通道 / 未知字段 / 超长值一律忽略 */
+    private fun parsePushChannels(obj: JSONObject?): Map<String, PushChannelSnapshot> {
+        if (obj == null) return emptyMap()
+        val out = mutableMapOf<String, PushChannelSnapshot>()
+        for (provider in PushProvider.values()) {
+            val ch = obj.optJSONObject(provider.id) ?: continue
+            val fieldsObj = ch.optJSONObject("fields")
+            val fields = mutableMapOf<String, String>()
+            for (f in provider.fields) {
+                val raw = fieldsObj?.optString(f.key, "").orEmpty().trim()
+                if (raw.isNotEmpty() && raw.length <= MAX_PUSH_FIELD_CHARS) fields[f.key] = raw
+            }
+            out[provider.id] = PushChannelSnapshot(
+                enabled = ch.optBoolean("enabled", false),
+                fields = fields,
+            )
+        }
+        return out
+    }
 
     /** v0.15.50：清洗双开记忆，防止坏备份把异常包名/超长字符串写进偏好 */
     fun sanitizeDualAppChoices(raw: String?): String {
@@ -157,7 +209,15 @@ object ElderBackup {
                     .put(
                         "elderCareChecklistDone",
                         ElderCareChecklist.formatDone(ElderCareChecklist.parseDone(data.prefs.elderCareChecklistDone)),
-                    ),
+                    )
+                    // v1.5.1：消息推送（含令牌）与每日自动报平安，换机后不用重新填 token / Webhook
+                    .put("pushEnabled", data.prefs.pushEnabled)
+                    .put("autoCheckInEnabled", data.prefs.autoCheckInEnabled)
+                    .put(
+                        "autoCheckInTime",
+                        ElderAutoCheckIn.normalizeTime(data.prefs.autoCheckInTime),
+                    )
+                    .put("pushChannels", pushChannelsObj(data.prefs.pushChannels)),
             )
             .put("tiles", JSONArray(sanitizeTiles(data.tiles)))
             .put("tileLabels", labelsObj)
@@ -232,6 +292,12 @@ object ElderBackup {
                 elderCareChecklistDone = ElderCareChecklist.formatDone(
                     ElderCareChecklist.parseDone(prefsObj.optString("elderCareChecklistDone", "")),
                 ),
+                pushEnabled = prefsObj.optBoolean("pushEnabled", false),
+                autoCheckInEnabled = prefsObj.optBoolean("autoCheckInEnabled", false),
+                autoCheckInTime = ElderAutoCheckIn.normalizeTime(
+                    prefsObj.optString("autoCheckInTime", ElderAutoCheckIn.DEFAULT_TIME),
+                ),
+                pushChannels = parsePushChannels(prefsObj.optJSONObject("pushChannels")),
             )
             val tiles = sanitizeTiles(
                 (0 until o.optJSONArray("tiles")?.length().let { len -> len ?: 0 })

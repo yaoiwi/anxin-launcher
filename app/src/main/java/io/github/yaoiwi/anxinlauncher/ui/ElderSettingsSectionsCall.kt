@@ -418,8 +418,10 @@ internal fun ElderSettingsRemoteSection(state: ElderSettingsState) {
     if (!state.sRemote) return
     // v1.4.8：每日自动报平安——开关与时间直接读写偏好，改动即重排闹钟
     val autoPrefs = remember { ElderPrefs(state.context) }
-    var autoEnabled by remember { mutableStateOf(autoPrefs.autoCheckInEnabled) }
-    var autoTime by remember { mutableStateOf(autoPrefs.autoCheckInTime) }
+    // v1.5.1：导入备份后可立刻刷新这一行的开关与时间
+    val autoCheckInTick = state.autoCheckInTick
+    var autoEnabled by remember(autoCheckInTick) { mutableStateOf(autoPrefs.autoCheckInEnabled) }
+    var autoTime by remember(autoCheckInTick) { mutableStateOf(autoPrefs.autoCheckInTime) }
     // —— 远程看护（v0.12.0：短信报平安 / 找手机） ——
     Text("远程看护", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SettingsSubInk)
     Spacer(Modifier.height(6.dp))
@@ -486,7 +488,7 @@ internal fun ElderSettingsRemoteSection(state: ElderSettingsState) {
                         wxEnabledNow -> "消息推送：已开启（未配置通道）"
                         else -> "消息推送：未开启"
                     },
-                    summary = "报平安和求助可推送到家人手机：支持 Bark、企业微信机器人、钉钉、飞书、Server酱、PushPlus、Telegram、自定义 Webhook；报平安所有已启用通道同时发、任一成功就不发短信、全失败回落短信，紧急求助短信与所有通道同时发；点这里配置通道与测试",
+                    summary = "报平安和求助可推送到家人手机：支持 PushPlus、Bark、企业微信机器人、钉钉、飞书、Server酱、Telegram、自定义 Webhook；报平安所有已启用通道同时发、任一成功就不发短信、全失败回落短信，紧急求助短信与所有通道同时发；点这里配置通道与测试",
                     onClick = { state.showWxSpt = true },
                 )
             }

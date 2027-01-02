@@ -323,6 +323,17 @@ internal fun ElderSettingsDialogs(state: ElderSettingsState, onDarkModeChange: (
                     }
                     state.prefs.elderCareChecklistDone = data.prefs.elderCareChecklistDone
                     state.elderCareChecklistDone = state.prefs.elderCareChecklistDone
+                    // v1.5.1：恢复消息推送（总开关、各通道配置含令牌）与每日自动报平安
+                    state.prefs.wxNotifyEnabled = data.prefs.pushEnabled
+                    state.prefs.restorePushChannels(data.prefs.pushChannels)
+                    state.prefs.autoCheckInEnabled = data.prefs.autoCheckInEnabled
+                    state.prefs.autoCheckInTime = data.prefs.autoCheckInTime
+                    state.autoCheckInTick++
+                    if (data.prefs.autoCheckInEnabled) {
+                        io.github.yaoiwi.anxinlauncher.ElderAutoCheckIn.scheduleNext(state.context)
+                    } else {
+                        io.github.yaoiwi.anxinlauncher.ElderAutoCheckIn.cancel(state.context)
+                    }
                     state.prefs.lockHomeLayout = data.prefs.lockHomeLayout
                     state.lockLayout = state.prefs.lockHomeLayout
                     state.prefs.tileSizeMode = data.prefs.tileSizeMode
